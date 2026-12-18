@@ -32,7 +32,8 @@
     - `ContextRouter` 分层接口（M1.2-2）：`loadValidatedFeatureMap` / `resolveFeatureMetadata` / `resolveFeatureInvariants` / `resolveFeatureContent` 按 `projectRoot` 隔离缓存并逐次 `realpath + dev/ino/size/mtimeMs/ctimeMs` 复核，`includeContent: false` 零正文 I/O、零哈希（省略 `fileHash`/`title`，保留 `byteLength`）；
     - 集中式 `VerificationSessionStore` 与漂移失效（M1.2-3）：统一持有每个会话的 `plan`、`baselineRef`、`observation`、`externalEvidence`、`invariants`、`writeAudit`、`hmrTimer` 与漂移记录，支持 `create / get / update / invalidateOnDrift / pruneExpired / disposeAll`，淘汰零泄漏并保留有界过期 tombstone；二次改码自动将旧证据标为 `superseded`（不复用旧绿灯）；
     - 共享增量异步 `WorkspaceBaselineStore`（M1.2-4）：按 SHA-256 共享只读内容池、核对 `realpath + dev/ino/size/mtimeMs/ctimeMs` 增量复用、`refCount` 与全局内存预算 LRU 防并发重入竞态、全异步 I/O 不阻塞事件循环，`ExternalVerificationSession.baselineCoverage` 透明披露未覆盖文件。
-  - **尚未落地的后续演进（勿误报）**：`M1.2-5` 剩余大模块拆分（`overlay-app.ts` 等）、`M1.2-6` 外部会话真实浏览器自动观测闭环（当前外部会话 `viewport` 仍为占位）、`M1.2-7` 100/1000/10000 文件微基准尚未实现。
+  - **v0.3 M1.2-5 已落地（daemon 拆分）**：`daemon.ts` 现仅保留生命周期与 facade 委托；`daemon-options.ts` 负责默认值 / 随机 token / 模式校验（含 `MODE_NOT_IMPLEMENTED` 拒启），`daemon-runtime.ts` 组装 fs / verifier / sessionStore / baselineStore / EditCoordinator，`external-verification-coordinator.ts` 承载 `beginExternalVerification` 的路径归一化 + 共享基线捕获 + VerificationPlan 注册，`feature-context-query.ts` 承载只读 Feature Context 查询（`modes.headlessContext` 门禁），`hmr-observation-timeout.ts` 承载 HMR 超时观测，`workspace-scan.ts` 承载导入图与启动基线扫描。公共导出与行为不变，改动请落到对应模块，勿回灌 `daemon.ts`。
+  - **尚未落地的后续演进（勿误报）**：`M1.2-6` 外部会话真实浏览器自动观测闭环（当前外部会话 `viewport` 仍为占位）、`M1.2-7` 100/1000/10000 文件微基准、`M1.2-2.5C` 按需二次拆分尚未实现。
   - Reference Skill（设计蒸馏）与 Feature Skill 严格隔离目录（前期位于 `docs/reference-skills/`，未来 `.agent/reference/`），固定标注 `reference_advisory`，默认不自动注入普通 Bug 修复，严禁自动升格为项目规范或绕过 `feature-map.json` Schema v1。
 
 ## 2. 常见踩坑记录（Gotchas）

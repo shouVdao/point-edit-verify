@@ -92,6 +92,10 @@
         "packages/daemon/src/security.ts",
         "packages/daemon/src/server.ts",
         "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/daemon-options.ts",
+        "packages/daemon/src/daemon-runtime.ts",
+        "packages/daemon/src/external-verification-coordinator.ts",
+        "packages/daemon/src/workspace-scan.ts",
         "packages/daemon/src/tab-registry.ts",
         "packages/daemon/src/edit-coordinator.ts",
         "packages/daemon/src/verification-session-store.ts",
@@ -128,12 +132,20 @@
         "packages/protocol/src/verification.ts",
         "packages/core/src/verifier/",
         "packages/daemon/src/verification-session-store.ts",
+        "packages/daemon/src/hmr-observation-timeout.ts",
         "packages/overlay/src/runtime-observer.ts",
         "packages/overlay/src/crash-rescue.ts",
         "packages/vite/src/hmr-bridge.ts"
       ],
       "files": [
         "packages/overlay/src/overlay-app.ts",
+        "packages/overlay/src/overlay-state.ts",
+        "packages/overlay/src/overlay-session-sync.ts",
+        "packages/overlay/src/overlay-renderer.ts",
+        "packages/overlay/src/overlay-styles.ts",
+        "packages/overlay/src/overlay-drawer-sections.ts",
+        "packages/overlay/src/overlay-editors-section.ts",
+        "packages/overlay/src/overlay-edit-transactions.ts",
         "packages/overlay/src/boot-entry.ts"
       ],
       "invariants": [
@@ -225,6 +237,8 @@
         "packages/daemon/src/audit-coordinator.ts",
         "packages/daemon/src/verification-session-store.ts",
         "packages/daemon/src/workspace-baseline-store.ts",
+        "packages/daemon/src/feature-context-query.ts",
+        "packages/daemon/src/external-verification-coordinator.ts",
         "packages/daemon/src/report-packer.ts",
         "packages/core/src/journal/write-audit.ts"
       ],

@@ -1,0 +1,169 @@
+import { createHash, randomBytes } from "node:crypto";
+import {
+  PathEscapeError,
+  createVerificationPlan,
+  type NodeFileSystemPort,
+  type StaticImportGraph,
+} from "@pev/core";
+import type {
+  ExternalVerificationSession,
+  RuntimeBaseline,
+  VerificationEvidence,
+} from "@pev/protocol";
+import { resolveFeatureInvariants } from "./context-router.js";
+import { isProtectedInternalPath } from "./edit-coordinator.js";
+import { isRequiredInvariantRef } from "./evidence-ingestion.js";
+import type { McpBeginExternalVerifyRequest } from "./mcp-handler.js";
+import type { TabRegistry } from "./tab-registry.js";
+import type { VerificationSessionStore } from "./verification-session-store.js";
+import type { WorkspaceBaselineStore } from "./workspace-baseline-store.js";
+
+export interface ExternalVerificationCoordinatorDeps {
+  projectRoot: string;
+  skillDir: string;
+  fs: NodeFileSystemPort;
+  importGraph: StaticImportGraph;
+  tabRegistry: TabRegistry;
+  sessionStore: VerificationSessionStore;
+  baselineStore: WorkspaceBaselineStore;
+  externalVerifyTtlMs: number;
+  now: () => string;
+  nowMs: () => number;
+  getConnectedTabIds: () => string[];
+  getVerificationEvidence: (changeId: string) => VerificationEvidence;
+}
+
+/**
+ * Opens a lightweight in-memory observation baseline session AND asynchronously
+ * captures a shared, incremental, memory-bounded session file baseline snapshot
+ * before an external Coding Agent edits `watchedFiles`. Performs ZERO disk writes
+ * and ZERO shell commands.
+ */
+export async function beginExternalVerificationForDaemon(
+  input: McpBeginExternalVerifyRequest,
+  deps: ExternalVerificationCoordinatorDeps
+): Promise<ExternalVerificationSession> {
+  deps.sessionStore.pruneExpired();
+
+  const normalizedWatched: string[] = [];
+  const seen = new Set<string>();
+  for (const rawFile of input.watchedFiles) {
+    const normalized = deps.fs.normalizeProjectPath(rawFile);
+    if (isProtectedInternalPath(normalized)) {
+      throw new PathEscapeError(
+        `Path "${normalized}" targets protected internal metadata (.pev / .git) and is forbidden.`
+      );
+    }
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      normalizedWatched.push(normalized);
+    }
+  }
+
+  // Asynchronously capture a shared/incremental baseline snapshot prioritizing watchedFiles
+  // while enforcing global memory budget, symlink/junction containment, and uncovered transparency.
+  const baselineRef = await deps.baselineStore.captureSnapshot({
+    priorityFiles: normalizedWatched,
+  });
+
+  const verificationId = `ext_${randomBytes(8).toString("hex")}`;
+  const connectedTabIds = deps.getConnectedTabIds();
+  const resolvedTabId =
+    input.tabId ?? (connectedTabIds.length === 1 ? connectedTabIds[0] : undefined);
+  const trackedTab = resolvedTabId
+    ? deps.tabRegistry.get(resolvedTabId)
+    : undefined;
+  const nowIso = deps.now();
+  const expiresAtMs = deps.nowMs() + deps.externalVerifyTtlMs;
+  const expiresAt = new Date(expiresAtMs).toISOString();
+
+  // Up-front FeatureMap invariant resolution & VerificationPlan registration (v0.3 M1.1-5 / P0-4):
+  // Decouples what MUST be verified from whichever reports happen to be uploaded later.
+  const linkedInvariants = resolveFeatureInvariants({
+    projectRoot: deps.projectRoot,
+    skillDir: deps.skillDir,
+    files: normalizedWatched,
+    importGraph: deps.importGraph,
+    includeImportGraph: true,
+  });
+  const requiredInvariantRefs = linkedInvariants.filter(
+    isRequiredInvariantRef
+  );
+
+  const baselineDigest = createHash("sha256");
+  baselineDigest.update(`${verificationId}\0${nowIso}\0`);
+  for (const file of [...normalizedWatched].sort()) {
+    const fileHash = baselineRef.getFileHash(file);
+    if (fileHash !== undefined) {
+      baselineDigest.update(`${file}\0${fileHash}\0`);
+    } else {
+      const uncoveredReason = baselineRef.getUncoveredReason(file);
+      baselineDigest.update(
+        `${file}\0${uncoveredReason ? `<uncovered:${uncoveredReason}>` : "<missing>"}\0`
+      );
+    }
+  }
+  const baselineVersion = `ext:${verificationId}:${baselineDigest.digest("hex").slice(0, 12)}`;
+
+  const plan = createVerificationPlan({
+    changeId: verificationId,
+    watchedFiles: normalizedWatched,
+    origin: "external_agent",
+    invariants: linkedInvariants,
+    hasConnectedBrowser: connectedTabIds.length > 0,
+    baselineVersion,
+    createdAt: nowIso,
+  });
+
+  const runtimeBaseline: RuntimeBaseline | undefined = trackedTab
+    ? {
+        changeId: verificationId,
+        tabId: trackedTab.registration.tabId,
+        documentId: trackedTab.registration.documentId,
+        pageGeneration: trackedTab.registration.pageGeneration,
+        capturedAt: nowIso,
+        expectedFiles: normalizedWatched,
+        viewport: { width: 0, height: 0 },
+        existingFingerprints: [],
+      }
+    : undefined;
+
+  const baselineCoverage = baselineRef.coverage;
+  const draftSession: ExternalVerificationSession = {
+    verificationId,
+    origin: "external_agent",
+    watchedFiles: normalizedWatched,
+    ...(resolvedTabId !== undefined ? { tabId: resolvedTabId } : {}),
+    baselineCapturedAt: nowIso,
+    expiresAt,
+    status: "waiting_for_runtime",
+    sessionBaselineFileCount: baselineRef.size,
+    baselineCoverage,
+    plan,
+  };
+
+  deps.sessionStore.create({
+    changeId: verificationId,
+    origin: "external_agent",
+    session: draftSession,
+    plan,
+    baselineRef,
+    ...(runtimeBaseline ? { runtimeBaseline } : {}),
+    ...(requiredInvariantRefs.length > 0
+      ? { invariants: requiredInvariantRefs }
+      : {}),
+    baselineVersion,
+    expiresAtMs,
+  });
+
+  const initialEvidence = deps.getVerificationEvidence(verificationId);
+  const finalizedSession: ExternalVerificationSession = {
+    ...draftSession,
+    status: initialEvidence.status,
+  };
+  deps.sessionStore.update(verificationId, (rec) => {
+    rec.session = structuredClone(finalizedSession);
+  });
+
+  return structuredClone(finalizedSession);
+}
