@@ -1,11 +1,4 @@
 import { createHash, randomBytes } from "node:crypto";
-import {
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-} from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -25,8 +18,6 @@ import {
   PathEscapeError,
   StaticImportGraph,
   createVerificationPlan,
-  normalizeWorktreeRoot,
-  sha256,
 } from "@pev/core";
 import type {
   DaemonHealthResponse,
@@ -45,13 +36,7 @@ import type {
   VerificationEvidence,
   WriteAuditReport,
 } from "@pev/protocol";
-import {
-  IGNORED_SCAN_DIRS,
-  MAX_BASELINE_FILE_BYTES,
-  auditWorkspaceForDaemon,
-  collectProjectFiles,
-  readTextFileForBaseline,
-} from "./audit-coordinator.js";
+import { auditWorkspaceForDaemon } from "./audit-coordinator.js";
 import {
   DEFAULT_SKILL_DIR,
   resolveFeatureContext,
@@ -102,6 +87,18 @@ import {
   TabRegistry,
   sanitizePropsShape,
 } from "./tab-registry.js";
+import {
+  DEFAULT_EXTERNAL_VERIFY_TTL_MS,
+  VerificationSessionStore,
+  type InvalidateOnDriftInput,
+  type SessionDriftRecord,
+  type VerificationSessionStoreStats,
+} from "./verification-session-store.js";
+import {
+  WorkspaceBaselineStore,
+  type WorkspaceBaselineSnapshotRef,
+  type WorkspaceBaselineStoreStats,
+} from "./workspace-baseline-store.js";
 
 export {
   ALLOWED_PROP_TYPE_NAMES,
@@ -123,11 +120,7 @@ const IMPORT_GRAPH_EXTENSIONS: ReadonlySet<string> = new Set([
   ".json",
 ]);
 
-const MAX_SESSION_BASELINE_TOTAL_BYTES = 32 * 1024 * 1024; // 32 MiB per session snapshot
 const DEFAULT_HMR_TIMEOUT_MS = 5_000;
-const DEFAULT_EXTERNAL_VERIFY_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const DEFAULT_MAX_EXTERNAL_VERIFY_SESSIONS = 64;
-const DEFAULT_MAX_EXPIRED_SESSION_TOMBSTONES = 512;
 
 export interface PevDaemonOptions {
   projectRoot: string;
@@ -164,6 +157,12 @@ export interface PevDaemonOptions {
   skillDir?: string;
   /** Maximum age of an in-memory external verification session (default 10 minutes). */
   externalVerifyTtlMs?: number;
+  /** Maximum concurrent in-memory external verification sessions (default 64). */
+  maxExternalVerifySessions?: number;
+  /** Global memory budget in bytes for WorkspaceBaselineStore (default 64 MiB). */
+  baselineMemoryBudgetBytes?: number;
+  /** Maximum single-file byte size captured by WorkspaceBaselineStore (default 2 MiB). */
+  baselineMaxFileBytes?: number;
   /**
    * Explicit opt-in mode configuration (all default to false in Core Mode).
    * See `docs/optional-modes-guide.md` for transparent pros, cons, and costs.
@@ -171,105 +170,6 @@ export interface PevDaemonOptions {
   modes?: PevModesConfig;
   now?: () => string;
   nowMs?: () => number;
-}
-
-interface TrackedExternalVerifySession {
-  session: ExternalVerificationSession;
-  expiresAtMs: number;
-  /** Session-scoped workspace text snapshot captured when `beginExternalVerification` ran. */
-  fileBaseline: Map<string, string>;
-  /**
-   * Live SHA-256 hashes of observed watched frontend files captured at the moment
-   * browser runtime confirmed `checks_passed`, used to invalidate stale green verdicts
-   * if those files are modified again without a new observation.
-   */
-  observedFileHashes?: Record<string, string>;
-}
-
-function isFrontendUiRelativePath(normalizedPath: string): boolean {
-  if (
-    /(?:^|\/)(?:test|tests|__tests__|server|backend|api|contracts|scripts)\//i.test(
-      normalizedPath
-    ) ||
-    /\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(normalizedPath)
-  ) {
-    return false;
-  }
-  return /\.(?:tsx|jsx|vue|css|scss|sass|less|html)$/i.test(normalizedPath);
-}
-
-function resolveObservedAppliedFileToRelative(
-  rawPath: string,
-  projectRoot: string
-): string | null {
-  const withoutQuery = (rawPath.split(/[?#]/, 1)[0] ?? rawPath)
-    .replaceAll("\\", "/")
-    .trim();
-  if (withoutQuery.length === 0) {
-    return null;
-  }
-  let absCandidate: string | null = null;
-  if (withoutQuery.startsWith("/@fs/")) {
-    let rest = withoutQuery.slice("/@fs/".length);
-    if (/^\/[A-Za-z]:\//.test(rest)) {
-      rest = rest.slice(1);
-    } else if (!/^[A-Za-z]:\//.test(rest) && !rest.startsWith("/")) {
-      rest = `/${rest}`;
-    }
-    absCandidate = rest.replace(/^([A-Za-z]):\//, (_m, d: string) => `${d.toLowerCase()}:/`);
-  } else if (/^[A-Za-z]:\//.test(withoutQuery)) {
-    absCandidate = withoutQuery.replace(
-      /^([A-Za-z]):\//,
-      (_m, d: string) => `${d.toLowerCase()}:/`
-    );
-  }
-  if (absCandidate !== null) {
-    const normalizedRoot = normalizeWorktreeRoot(projectRoot);
-    if (absCandidate.startsWith(`${normalizedRoot}/`)) {
-      return absCandidate.slice(normalizedRoot.length + 1);
-    }
-    return null;
-  }
-  const rel = withoutQuery.replace(/^\.\//, "").replace(/^\/+/, "");
-  return rel.length > 0 ? rel : null;
-}
-
-/**
- * Strictly read-only, lexical + lstat(no-symlink) + realpath contained live SHA-256
- * reader used to detect post-evidence file drift without risking symlink escape.
- */
-function readContainedFileHashSync(
-  projectRoot: string,
-  fs: NodeFileSystemPort,
-  rawFile: string
-): string | null {
-  try {
-    const normalized = fs.normalizeProjectPath(rawFile);
-    if (isProtectedInternalPath(normalized)) {
-      return null;
-    }
-    const absPath = path.resolve(projectRoot, normalized);
-    const lstatInfo = lstatSync(absPath);
-    if (lstatInfo.isSymbolicLink() || !lstatInfo.isFile()) {
-      return null;
-    }
-    const realRoot = realpathSync(projectRoot);
-    const realTarget = realpathSync(absPath);
-    const rel = path.relative(realRoot, realTarget);
-    if (
-      rel === "" ||
-      rel === "." ||
-      rel === ".." ||
-      rel.startsWith(`..${path.sep}`) ||
-      rel.startsWith("../") ||
-      path.isAbsolute(rel)
-    ) {
-      return null;
-    }
-    return sha256(readFileSync(realTarget, "utf8"));
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -306,104 +206,11 @@ export async function loadDefaultOverlayBootScript(): Promise<string> {
   }
 }
 
-function readTextFileForBaselineSync(absPath: string): string | null {
-  try {
-    const info = statSync(absPath);
-    if (!info.isFile() || info.size > MAX_BASELINE_FILE_BYTES) {
-      return null;
-    }
-    const content = readFileSync(absPath, "utf8");
-    if (content.includes("\0")) {
-      return null;
-    }
-    return content;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Captures a strictly read-only, in-memory session file baseline snapshot synchronously
- * when `pev_begin_external_verify` opens a session, guaranteeing `watchedFiles` are captured
- * first and skipping symlinks, ignored directories, binary files, and oversized files.
- * (Retained here until M1.2-4 replaces it with the shared async `WorkspaceBaselineStore`.)
- */
-function captureWorkspaceBaselineSync(
-  projectRoot: string,
-  fs: NodeFileSystemPort,
-  priorityFiles: readonly string[]
-): Map<string, string> {
-  const snapshot = new Map<string, string>();
-  let totalBytes = 0;
-
-  const tryCapture = (normalized: string): void => {
-    if (snapshot.has(normalized) || isProtectedInternalPath(normalized)) {
-      return;
-    }
-    const absPath = path.resolve(projectRoot, normalized);
-    const content = readTextFileForBaselineSync(absPath);
-    if (content === null) {
-      return;
-    }
-    const bytes = Buffer.byteLength(content, "utf8");
-    if (totalBytes + bytes > MAX_SESSION_BASELINE_TOTAL_BYTES) {
-      return;
-    }
-    snapshot.set(normalized, content);
-    totalBytes += bytes;
-  };
-
-  for (const file of priorityFiles) {
-    tryCapture(file);
-  }
-
-  function walk(currentAbsDir: string, relPrefix: string): void {
-    if (totalBytes >= MAX_SESSION_BASELINE_TOTAL_BYTES) {
-      return;
-    }
-    let entries;
-    try {
-      entries = readdirSync(currentAbsDir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-
-    for (const entry of entries) {
-      if (totalBytes >= MAX_SESSION_BASELINE_TOTAL_BYTES) {
-        return;
-      }
-      if (entry.isSymbolicLink()) {
-        continue;
-      }
-      const relPath =
-        relPrefix.length > 0 ? `${relPrefix}/${entry.name}` : entry.name;
-      const absPath = path.join(currentAbsDir, entry.name);
-
-      if (entry.isDirectory()) {
-        if (IGNORED_SCAN_DIRS.has(entry.name)) {
-          continue;
-        }
-        walk(absPath, relPath);
-      } else if (entry.isFile()) {
-        try {
-          const normalized = fs.normalizeProjectPath(relPath);
-          tryCapture(normalized);
-        } catch {
-          // Skip paths outside root
-        }
-      }
-    }
-  }
-
-  walk(projectRoot, "");
-  return snapshot;
-}
-
 /**
  * Point. Edit. Verify. Project Supervisor Daemon.
  * Coordinates loopback HTTP security, channel isolation, multi-project lockfile,
- * delegated tab/edit/evidence/audit coordinators, static import graph, and
- * per-changeId runtime verification sessions.
+ * delegated tab/edit/evidence/audit coordinators, static import graph, shared
+ * incremental workspace baseline store, and centralized verification sessions.
  */
 export class PevDaemon implements DaemonServerController {
   readonly projectRoot: string;
@@ -432,19 +239,9 @@ export class PevDaemon implements DaemonServerController {
 
   private readonly tabRegistry: TabRegistry;
   private readonly editCoordinator: EditCoordinator;
-
-  // Retained for M1.2-3 (VerificationSessionStore) & M1.2-4 (WorkspaceBaselineStore)
-  private readonly externalVerifySessions = new Map<
-    string,
-    TrackedExternalVerifySession
-  >();
-  private readonly expiredExternalSessionIds = new Set<string>();
-  private readonly observations = new Map<string, RuntimeObservation>();
-  private readonly pendingHmrTimers = new Map<
-    string,
-    ReturnType<typeof setTimeout>
-  >();
-  private readonly workspaceBaseline = new Map<string, string>();
+  private readonly sessionStore: VerificationSessionStore;
+  private readonly baselineStore: WorkspaceBaselineStore;
+  private startupBaselineRef: WorkspaceBaselineSnapshotRef | null = null;
 
   private vitePortValue: number | undefined;
   private server: Server | null = null;
@@ -539,6 +336,27 @@ export class PevDaemon implements DaemonServerController {
       now: this.now,
       nowMs: this.nowMs,
     });
+    this.sessionStore = new VerificationSessionStore({
+      projectRoot: this.projectRoot,
+      fs: this.fs,
+      verifier: this.verifier,
+      ...(options.maxExternalVerifySessions !== undefined
+        ? { maxExternalSessions: options.maxExternalVerifySessions }
+        : {}),
+      now: this.now,
+      nowMs: this.nowMs,
+    });
+    this.baselineStore = new WorkspaceBaselineStore({
+      projectRoot: this.projectRoot,
+      fs: this.fs,
+      ...(options.baselineMemoryBudgetBytes !== undefined
+        ? { maxTotalBytes: options.baselineMemoryBudgetBytes }
+        : {}),
+      ...(options.baselineMaxFileBytes !== undefined
+        ? { maxFileBytes: options.baselineMaxFileBytes }
+        : {}),
+      now: this.now,
+    });
     this.editCoordinator = new EditCoordinator({
       projectRoot: this.projectRoot,
       skillDir: this.skillDir,
@@ -555,15 +373,15 @@ export class PevDaemon implements DaemonServerController {
       now: this.now,
       nowMs: this.nowMs,
       captureBaseline: (baseline) => {
-        this.verifier.captureBaseline(baseline);
+        this.sessionStore.setRuntimeBaseline(baseline);
       },
       onEditApplied: (changeId) => {
-        this.observations.delete(changeId);
+        this.sessionStore.deleteObservation(changeId);
         this.startHmrTimeout(changeId);
         return this.getVerificationEvidence(changeId);
       },
       onEditUndo: (changeId) => {
-        this.cancelHmrTimeout(changeId);
+        this.sessionStore.cancelHmrTimer(changeId);
       },
     });
   }
@@ -674,16 +492,15 @@ export class PevDaemon implements DaemonServerController {
   }
 
   /**
-   * Stops the daemon cleanly, clears timers/sessions, and removes `.pev/daemon.json`
-   * ONLY if the lockfile's `nonce` still matches this daemon instance.
+   * Stops the daemon cleanly, clears timers/sessions/baseline cache, and removes
+   * `.pev/daemon.json` ONLY if the lockfile's `nonce` still matches this daemon instance.
    */
   async stop(): Promise<void> {
-    for (const timer of this.pendingHmrTimers.values()) {
-      clearTimeout(timer);
-    }
-    this.pendingHmrTimers.clear();
+    this.sessionStore.disposeAll();
+    this.startupBaselineRef?.release();
+    this.startupBaselineRef = null;
+    this.baselineStore.clear();
     this.editCoordinator.clearIssuedPlans();
-    this.expiredExternalSessionIds.clear();
     this.sessions.clear();
 
     await this.closeServer();
@@ -706,27 +523,23 @@ export class PevDaemon implements DaemonServerController {
   }
 
   /**
-   * Scans workspace files (ignoring node_modules, .git, dist, .pev) to populate
-   * the Oxc StaticImportGraph and capture the initial baseline for post-hoc write auditing.
+   * Asynchronously scans workspace files via `WorkspaceBaselineStore` (ignoring
+   * node_modules, .git, dist, .pev and symlinks) to populate the Oxc StaticImportGraph
+   * and capture the shared startup baseline for legacy post-hoc write auditing.
    */
   async scanWorkspace(): Promise<void> {
-    const relFiles = await collectProjectFiles(this.projectRoot);
+    this.startupBaselineRef?.release();
+    const snapshot = await this.baselineStore.captureSnapshot();
+    this.startupBaselineRef = snapshot;
+
     const graphFiles: Record<string, string> = {};
-    this.workspaceBaseline.clear();
-
-    for (const relFile of relFiles) {
-      const normalized = this.fs.normalizeProjectPath(relFile);
-      const absPath = path.resolve(this.projectRoot, normalized);
-      const content = await readTextFileForBaseline(absPath);
-      if (content === null) {
-        continue;
-      }
-
-      this.workspaceBaseline.set(normalized, content);
-
+    for (const normalized of snapshot.keys()) {
       const ext = path.posix.extname(normalized).toLowerCase();
       if (IMPORT_GRAPH_EXTENSIONS.has(ext)) {
-        graphFiles[normalized] = content;
+        const content = snapshot.getFile(normalized);
+        if (content !== undefined) {
+          graphFiles[normalized] = content;
+        }
       }
     }
 
@@ -801,18 +614,18 @@ export class PevDaemon implements DaemonServerController {
   }
 
   private cancelHmrTimeout(changeId: string): void {
-    const existing = this.pendingHmrTimers.get(changeId);
-    if (existing) {
-      clearTimeout(existing);
-      this.pendingHmrTimers.delete(changeId);
-    }
+    this.sessionStore.cancelHmrTimer(changeId);
   }
 
   private startHmrTimeout(changeId: string): void {
     this.cancelHmrTimeout(changeId);
     const timer = setTimeout(() => {
-      this.pendingHmrTimers.delete(changeId);
-      if (this.observations.has(changeId)) {
+      const record = this.sessionStore.get(changeId);
+      if (!record) {
+        return;
+      }
+      delete record.hmrTimer;
+      if (record.observation) {
         return;
       }
 
@@ -835,14 +648,14 @@ export class PevDaemon implements DaemonServerController {
         timedOut: true,
         events: [],
       };
-      this.observations.set(changeId, timeoutObservation);
+      this.sessionStore.setObservation(changeId, timeoutObservation);
     }, this.hmrTimeoutMs);
     timer.unref?.();
-    this.pendingHmrTimers.set(changeId, timer);
+    this.sessionStore.setHmrTimer(changeId, timer);
   }
 
   captureVerificationBaseline(baseline: RuntimeBaseline): VerificationEvidence {
-    this.verifier.captureBaseline(baseline);
+    this.sessionStore.setRuntimeBaseline(baseline);
     return this.getVerificationEvidence(baseline.changeId);
   }
 
@@ -850,89 +663,36 @@ export class PevDaemon implements DaemonServerController {
     changeId: string,
     observation: RuntimeObservation
   ): VerificationEvidence {
-    this.observations.set(changeId, structuredClone(observation));
-    const extRecord = this.externalVerifySessions.get(changeId);
-    if (extRecord && observation.updateApplied) {
-      delete extRecord.observedFileHashes;
-    }
+    this.sessionStore.setObservation(changeId, observation);
     const evidence = this.getVerificationEvidence(changeId);
-    if (extRecord && evidence.status === "checks_passed") {
-      const watchedSet = new Set(extRecord.session.watchedFiles);
-      const observedTargets = new Set<string>();
-      if (Array.isArray(observation.appliedFiles)) {
-        for (const rawApplied of observation.appliedFiles) {
-          const rel = resolveObservedAppliedFileToRelative(
-            rawApplied,
-            this.projectRoot
-          );
-          if (rel && watchedSet.has(rel)) {
-            observedTargets.add(rel);
-          }
-        }
-      }
-      if (observedTargets.size === 0 && evidence.crossedFullReload) {
-        for (const wf of extRecord.session.watchedFiles) {
-          if (isFrontendUiRelativePath(wf)) {
-            observedTargets.add(wf);
-          }
-        }
-      }
-      if (observedTargets.size > 0) {
-        const snapshot: Record<string, string> = {};
-        for (const relFile of observedTargets) {
-          const hash = readContainedFileHashSync(
-            this.projectRoot,
-            this.fs,
-            relFile
-          );
-          if (hash !== null) {
-            snapshot[relFile] = hash;
-          }
-        }
-        if (Object.keys(snapshot).length > 0) {
-          extRecord.observedFileHashes = snapshot;
-        }
-      }
-    }
+    this.sessionStore.snapshotObservedFrontendHashes(
+      changeId,
+      observation,
+      evidence
+    );
     if (evidence.status !== "waiting_for_runtime") {
       this.cancelHmrTimeout(changeId);
     }
     return evidence;
   }
 
-  private recordExpiredExternalSession(verificationId: string): void {
-    this.expiredExternalSessionIds.delete(verificationId);
-    this.expiredExternalSessionIds.add(verificationId);
-    while (
-      this.expiredExternalSessionIds.size >
-      DEFAULT_MAX_EXPIRED_SESSION_TOMBSTONES
-    ) {
-      const oldest = this.expiredExternalSessionIds.values().next().value;
-      if (oldest === undefined) {
-        break;
-      }
-      this.expiredExternalSessionIds.delete(oldest);
-    }
+  getSessionStoreStats(): VerificationSessionStoreStats {
+    return this.sessionStore.getStats();
   }
 
-  private pruneExpiredExternalVerifySessions(): void {
-    const nowMs = this.nowMs();
-    for (const [id, entry] of this.externalVerifySessions.entries()) {
-      if (nowMs >= entry.expiresAtMs) {
-        this.externalVerifySessions.delete(id);
-        this.recordExpiredExternalSession(id);
-      }
-    }
-    while (
-      this.externalVerifySessions.size >= DEFAULT_MAX_EXTERNAL_VERIFY_SESSIONS
-    ) {
-      const oldestKey = this.externalVerifySessions.keys().next().value;
-      if (oldestKey === undefined) {
-        break;
-      }
-      this.externalVerifySessions.delete(oldestKey);
-      this.recordExpiredExternalSession(oldestKey);
-    }
+  getBaselineStoreStats(): WorkspaceBaselineStoreStats {
+    return this.baselineStore.getStats();
+  }
+
+  invalidateVerificationOnDrift(
+    changeId: string,
+    input: InvalidateOnDriftInput
+  ): SessionDriftRecord | null {
+    return this.sessionStore.invalidateOnDrift(changeId, input);
+  }
+
+  pruneExpiredVerificationSessions(): string[] {
+    return this.sessionStore.pruneExpired();
   }
 
   /**
@@ -992,11 +752,11 @@ export class PevDaemon implements DaemonServerController {
   async ingestCheckReport(
     input: McpIngestCheckReportRequest
   ): Promise<McpIngestCheckReportResult> {
-    const extSession = this.externalVerifySessions.get(input.changeId);
+    const record = this.sessionStore.get(input.changeId);
     const baseline = this.verifier.getBaseline(input.changeId);
     const watchedFiles =
-      extSession?.session.watchedFiles ?? baseline?.expectedFiles ?? [];
-    const activeFileBaseline = extSession?.fileBaseline ?? this.workspaceBaseline;
+      record?.session?.watchedFiles ?? baseline?.expectedFiles ?? [];
+    const activeBaselineRef = record?.baselineRef ?? this.startupBaselineRef;
 
     return ingestCheckReportForDaemon(input, {
       projectRoot: this.projectRoot,
@@ -1004,9 +764,14 @@ export class PevDaemon implements DaemonServerController {
       contractAndTestEvidenceEnabled: this.modes.contractAndTestEvidence,
       fs: this.fs,
       importGraph: this.importGraph,
-      verifier: this.verifier,
+      getVerificationPlan: (changeId) =>
+        this.verifier.getVerificationPlan(changeId),
+      registerInvariants: (changeId, invariants) =>
+        this.sessionStore.registerInvariants(changeId, invariants),
+      recordExternalEvidence: (evidence) =>
+        this.sessionStore.recordExternalEvidence(evidence),
       watchedFiles,
-      activeFileBaseline,
+      activeBaselineRef,
       now: this.now,
       getVerificationEvidence: (changeId) =>
         this.getVerificationEvidence(changeId),
@@ -1014,14 +779,15 @@ export class PevDaemon implements DaemonServerController {
   }
 
   /**
-   * Opens a lightweight in-memory observation baseline session AND captures a
-   * session-scoped workspace file baseline snapshot before an external Coding Agent
-   * edits `watchedFiles`. Performs ZERO disk writes and ZERO shell commands.
+   * Opens a lightweight in-memory observation baseline session AND asynchronously
+   * captures a shared, incremental, memory-bounded session file baseline snapshot
+   * before an external Coding Agent edits `watchedFiles`. Performs ZERO disk writes
+   * and ZERO shell commands.
    */
-  beginExternalVerification(
+  async beginExternalVerification(
     input: McpBeginExternalVerifyRequest
-  ): ExternalVerificationSession {
-    this.pruneExpiredExternalVerifySessions();
+  ): Promise<ExternalVerificationSession> {
+    this.sessionStore.pruneExpired();
 
     const normalizedWatched: string[] = [];
     const seen = new Set<string>();
@@ -1038,6 +804,12 @@ export class PevDaemon implements DaemonServerController {
       }
     }
 
+    // Asynchronously capture a shared/incremental baseline snapshot prioritizing watchedFiles
+    // while enforcing global memory budget, symlink/junction containment, and uncovered transparency.
+    const baselineRef = await this.baselineStore.captureSnapshot({
+      priorityFiles: normalizedWatched,
+    });
+
     const verificationId = `ext_${randomBytes(8).toString("hex")}`;
     const connectedTabIds = this.getConnectedTabIds();
     const resolvedTabId =
@@ -1048,14 +820,6 @@ export class PevDaemon implements DaemonServerController {
     const nowIso = this.now();
     const expiresAtMs = this.nowMs() + this.externalVerifyTtlMs;
     const expiresAt = new Date(expiresAtMs).toISOString();
-
-    // Capture session-scoped file baseline snapshot so api_contract diff and pev_audit_changes
-    // stay strictly scoped to THIS session across multi-round edits on a single Daemon.
-    const fileBaseline = captureWorkspaceBaselineSync(
-      this.projectRoot,
-      this.fs,
-      normalizedWatched
-    );
 
     // Up-front FeatureMap invariant resolution & VerificationPlan registration (v0.3 M1.1-5 / P0-4):
     // Decouples what MUST be verified from whichever reports happen to be uploaded later.
@@ -1073,10 +837,15 @@ export class PevDaemon implements DaemonServerController {
     const baselineDigest = createHash("sha256");
     baselineDigest.update(`${verificationId}\0${nowIso}\0`);
     for (const file of [...normalizedWatched].sort()) {
-      const content = fileBaseline.get(file);
-      baselineDigest.update(
-        `${file}\0${content === undefined ? "<missing>" : sha256(content)}\0`
-      );
+      const fileHash = baselineRef.getFileHash(file);
+      if (fileHash !== undefined) {
+        baselineDigest.update(`${file}\0${fileHash}\0`);
+      } else {
+        const uncoveredReason = baselineRef.getUncoveredReason(file);
+        baselineDigest.update(
+          `${file}\0${uncoveredReason ? `<uncovered:${uncoveredReason}>` : "<missing>"}\0`
+        );
+      }
     }
     const baselineVersion = `ext:${verificationId}:${baselineDigest.digest("hex").slice(0, 12)}`;
 
@@ -1089,169 +858,64 @@ export class PevDaemon implements DaemonServerController {
       baselineVersion,
       createdAt: nowIso,
     });
-    this.verifier.setVerificationPlan(plan);
-    if (requiredInvariantRefs.length > 0) {
-      this.verifier.registerInvariants(verificationId, requiredInvariantRefs);
-    }
 
-    if (trackedTab) {
-      this.verifier.captureBaseline({
-        changeId: verificationId,
-        tabId: trackedTab.registration.tabId,
-        documentId: trackedTab.registration.documentId,
-        pageGeneration: trackedTab.registration.pageGeneration,
-        capturedAt: nowIso,
-        expectedFiles: normalizedWatched,
-        viewport: { width: 0, height: 0 },
-        existingFingerprints: [],
-      });
-    }
+    const runtimeBaseline: RuntimeBaseline | undefined = trackedTab
+      ? {
+          changeId: verificationId,
+          tabId: trackedTab.registration.tabId,
+          documentId: trackedTab.registration.documentId,
+          pageGeneration: trackedTab.registration.pageGeneration,
+          capturedAt: nowIso,
+          expectedFiles: normalizedWatched,
+          viewport: { width: 0, height: 0 },
+          existingFingerprints: [],
+        }
+      : undefined;
 
-    const initialEvidence = this.verifier.evaluate({
-      changeId: verificationId,
-      connectedTabIds,
-      ...(resolvedTabId !== undefined ? { targetTabId: resolvedTabId } : {}),
-      origin: "external_agent",
-      activeBaselineVersion: baselineVersion,
-      now: this.now,
-    });
-
-    const session: ExternalVerificationSession = {
+    const baselineCoverage = baselineRef.coverage;
+    const draftSession: ExternalVerificationSession = {
       verificationId,
       origin: "external_agent",
       watchedFiles: normalizedWatched,
       ...(resolvedTabId !== undefined ? { tabId: resolvedTabId } : {}),
       baselineCapturedAt: nowIso,
       expiresAt,
-      status: initialEvidence.status,
-      sessionBaselineFileCount: fileBaseline.size,
+      status: "waiting_for_runtime",
+      sessionBaselineFileCount: baselineRef.size,
+      baselineCoverage,
       plan,
     };
 
-    this.externalVerifySessions.set(verificationId, {
-      session,
+    this.sessionStore.create({
+      changeId: verificationId,
+      origin: "external_agent",
+      session: draftSession,
+      plan,
+      baselineRef,
+      ...(runtimeBaseline ? { runtimeBaseline } : {}),
+      ...(requiredInvariantRefs.length > 0
+        ? { invariants: requiredInvariantRefs }
+        : {}),
+      baselineVersion,
       expiresAtMs,
-      fileBaseline,
     });
 
-    return structuredClone(session);
-  }
-
-  private computeActiveExternalBaselineVersion(
-    changeId: string,
-    extRecord: TrackedExternalVerifySession
-  ): string | undefined {
-    const plan = extRecord.session.plan;
-    if (!plan) {
-      return undefined;
-    }
-    if (this.nowMs() >= extRecord.expiresAtMs) {
-      return `expired:${plan.baselineVersion}`;
-    }
-
-    const driftedFiles = new Set<string>();
-    const verifyFileStillMatches = (
-      relFile: string,
-      expectedHash: string
-    ): void => {
-      if (driftedFiles.has(relFile)) {
-        return;
-      }
-      const liveHash = readContainedFileHashSync(
-        this.projectRoot,
-        this.fs,
-        relFile
-      );
-      if (liveHash === null || liveHash !== expectedHash.toLowerCase()) {
-        driftedFiles.add(relFile);
-      }
+    const initialEvidence = this.getVerificationEvidence(verificationId);
+    const finalizedSession: ExternalVerificationSession = {
+      ...draftSession,
+      status: initialEvidence.status,
     };
+    this.sessionStore.update(verificationId, (rec) => {
+      rec.session = structuredClone(finalizedSession);
+    });
 
-    const evidences = this.verifier.getExternalEvidence(changeId);
-
-    const testEvidences = evidences.filter(
-      (e) =>
-        e.tests.length > 0 ||
-        e.provenance.source === "vitest_json" ||
-        (e.attributionStatus !== "verified_match" &&
-          e.contractCheck === undefined)
-    );
-    const latestTest = testEvidences[testEvidences.length - 1];
-    if (latestTest && latestTest.attributionStatus === "verified_match") {
-      for (const [file, expectedHash] of Object.entries(
-        latestTest.provenance.fileHashes
-      )) {
-        verifyFileStillMatches(file, expectedHash);
-      }
-    }
-
-    const contractEvidences = evidences.filter(
-      (e) =>
-        e.contractCheck !== undefined || e.provenance.source === "openapi_diff"
-    );
-    const latestContract = contractEvidences[contractEvidences.length - 1];
-    if (
-      latestContract &&
-      latestContract.attributionStatus === "verified_match"
-    ) {
-      const contractFile = latestContract.contractCheck?.contractFile;
-      if (
-        contractFile &&
-        contractFile in latestContract.provenance.fileHashes
-      ) {
-        verifyFileStillMatches(
-          contractFile,
-          latestContract.provenance.fileHashes[contractFile]!
-        );
-      } else {
-        for (const [file, expectedHash] of Object.entries(
-          latestContract.provenance.fileHashes
-        )) {
-          verifyFileStillMatches(file, expectedHash);
-        }
-      }
-    }
-
-    if (extRecord.observedFileHashes) {
-      for (const [file, expectedHash] of Object.entries(
-        extRecord.observedFileHashes
-      )) {
-        verifyFileStillMatches(file, expectedHash);
-      }
-    }
-
-    if (driftedFiles.size > 0) {
-      const sorted = Array.from(driftedFiles).sort();
-      return `superseded:${plan.baselineVersion}:modified(${sorted.join(",")})`;
-    }
-    return plan.baselineVersion;
+    return structuredClone(finalizedSession);
   }
 
   getVerificationEvidence(changeId: string): VerificationEvidence {
-    const connectedTabIds = this.getConnectedTabIds();
-    const observation = this.observations.get(changeId);
-    const extRecord = this.externalVerifySessions.get(changeId);
-    const isExpiredEvicted =
-      !extRecord && this.expiredExternalSessionIds.has(changeId);
-    const origin =
-      extRecord || isExpiredEvicted ? "external_agent" : "pev_fast_path";
-    const targetTabId = extRecord?.session.tabId;
-    const activeBaselineVersion = extRecord
-      ? this.computeActiveExternalBaselineVersion(changeId, extRecord)
-      : isExpiredEvicted
-        ? `expired:${changeId}`
-        : undefined;
-    return this.verifier.evaluate({
+    return this.sessionStore.evaluateVerification({
       changeId,
-      connectedTabIds,
-      projectRoot: this.projectRoot,
-      ...(targetTabId !== undefined ? { targetTabId } : {}),
-      ...(observation !== undefined ? { observation } : {}),
-      origin,
-      ...(activeBaselineVersion !== undefined
-        ? { activeBaselineVersion }
-        : {}),
-      now: this.now,
+      connectedTabIds: this.getConnectedTabIds(),
     });
   }
 
@@ -1261,17 +925,18 @@ export class PevDaemon implements DaemonServerController {
   }
 
   async auditChanges(input: McpAuditRequest): Promise<WriteAuditReport> {
-    const extSession = input.changeId
-      ? this.externalVerifySessions.get(input.changeId)
+    const record = input.changeId
+      ? this.sessionStore.get(input.changeId)
       : undefined;
-    const activeBaseline = extSession?.fileBaseline ?? this.workspaceBaseline;
+    const activeBaselineRef = record?.baselineRef ?? this.startupBaselineRef;
 
     return auditWorkspaceForDaemon(input, {
       projectRoot: this.projectRoot,
       skillDir: this.skillDir,
       fs: this.fs,
-      verifier: this.verifier,
-      activeBaseline,
+      recordWriteAudit: (changeId, report) =>
+        this.sessionStore.recordWriteAudit(changeId, report),
+      activeBaselineRef,
       now: this.now,
     });
   }

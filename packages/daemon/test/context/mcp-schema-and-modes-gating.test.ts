@@ -277,7 +277,7 @@ describe("v0.2 Gate 2 & Gate 3: ContextRouter (.agent/skill), Symlink/Worktree S
       pageGeneration: 1,
       url: "http://127.0.0.1:5199/",
     });
-    const ttlSession = optInDaemon.beginExternalVerification({
+    const ttlSession = await optInDaemon.beginExternalVerification({
       watchedFiles: ["src/a.ts"],
     });
     optInDaemon.observeVerification(ttlSession.verificationId, {

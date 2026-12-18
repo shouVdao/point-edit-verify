@@ -94,6 +94,8 @@
         "packages/daemon/src/daemon.ts",
         "packages/daemon/src/tab-registry.ts",
         "packages/daemon/src/edit-coordinator.ts",
+        "packages/daemon/src/verification-session-store.ts",
+        "packages/daemon/src/workspace-baseline-store.ts",
         "packages/daemon/src/lockfile.ts",
         "packages/daemon/src/report-packer.ts",
         "packages/daemon/src/feature-map-validator.ts",
@@ -125,6 +127,7 @@
       "invariantFiles": [
         "packages/protocol/src/verification.ts",
         "packages/core/src/verifier/",
+        "packages/daemon/src/verification-session-store.ts",
         "packages/overlay/src/runtime-observer.ts",
         "packages/overlay/src/crash-rescue.ts",
         "packages/vite/src/hmr-bridge.ts"
@@ -220,6 +223,8 @@
         "packages/daemon/src/skill-content-loader.ts",
         "packages/daemon/src/evidence-ingestion.ts",
         "packages/daemon/src/audit-coordinator.ts",
+        "packages/daemon/src/verification-session-store.ts",
+        "packages/daemon/src/workspace-baseline-store.ts",
         "packages/daemon/src/report-packer.ts",
         "packages/core/src/journal/write-audit.ts"
       ],

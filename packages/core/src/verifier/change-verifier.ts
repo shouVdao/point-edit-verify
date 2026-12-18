@@ -4,13 +4,26 @@ import type {
   RuntimeEvent,
   RuntimeObservation,
   VerifiableInvariantRef,
+  VerificationDimensionKind,
   VerificationEvidence,
   VerificationOrigin,
   VerificationPlan,
   WriteAuditReport,
 } from "@pev/protocol";
-import { buildMultiDimensionalSummary } from "./summary-verdict.js";
+import {
+  buildMultiDimensionalSummary,
+  type SessionInvalidationState,
+} from "./summary-verdict.js";
 import { evaluateHmrFileAttribution } from "./hmr-attribution.js";
+
+export interface SupersedeExternalEvidenceOptions {
+  reason: string;
+  at?: string;
+  /** Optional explicit dimensions to mark superseded; when omitted, inferred from driftedFiles or all applicable dimensions. */
+  dimensions?: readonly VerificationDimensionKind[];
+  /** Optional project-relative drifted file paths; only evidence bound to those files is superseded. */
+  driftedFiles?: readonly string[];
+}
 
 export interface EvaluateVerificationInput {
   changeId: string;
@@ -28,6 +41,10 @@ export interface EvaluateVerificationInput {
    * `VerificationPlan.baselineVersion` so superseded green evidence is never reused.
    */
   activeBaselineVersion?: string;
+  /** Optional explicit session invalidation state (e.g. expired tombstone or explicit drift). */
+  sessionInvalidation?: SessionInvalidationState;
+  /** Optional project-relative files detected as drifted since prior passing evidence was recorded. */
+  driftedFiles?: readonly string[];
   now?: () => string;
 }
 
@@ -110,7 +127,11 @@ export class ChangeVerifier {
 
   recordExternalEvidence(evidence: IngestedExternalEvidence): void {
     const existing = this.externalEvidences.get(evidence.changeId) ?? [];
-    existing.push(structuredClone(evidence));
+    const cloned = structuredClone(evidence);
+    if (cloned.lifecycleStatus === undefined) {
+      cloned.lifecycleStatus = "active";
+    }
+    existing.push(cloned);
     // Keep bounded per changeId
     if (existing.length > 32) {
       existing.splice(0, existing.length - 32);
@@ -120,6 +141,133 @@ export class ChangeVerifier {
 
   getExternalEvidence(changeId: string): readonly IngestedExternalEvidence[] {
     return this.externalEvidences.get(changeId) ?? [];
+  }
+
+  /**
+   * Returns only external evidence entries that are still active for the current
+   * workspace version (excluding records marked `lifecycleStatus: "superseded"`).
+   */
+  getActiveExternalEvidence(
+    changeId: string
+  ): readonly IngestedExternalEvidence[] {
+    return (this.externalEvidences.get(changeId) ?? []).filter(
+      (ev) => ev.lifecycleStatus !== "superseded"
+    );
+  }
+
+  /**
+   * Marks matching active external evidence records as `superseded` while preserving
+   * them in history so prior passing reports are never silently reused after code drift.
+   */
+  supersedeExternalEvidence(
+    changeId: string,
+    options: SupersedeExternalEvidenceOptions
+  ): number {
+    const existing = this.externalEvidences.get(changeId);
+    if (!existing || existing.length === 0) {
+      return 0;
+    }
+    const at = options.at ?? new Date().toISOString();
+    const driftedSet =
+      options.driftedFiles && options.driftedFiles.length > 0
+        ? new Set(options.driftedFiles)
+        : null;
+    let updatedCount = 0;
+
+    for (const ev of existing) {
+      const hasTests =
+        ev.tests.length > 0 ||
+        ev.provenance.source === "vitest_json" ||
+        (ev.attributionStatus !== "verified_match" &&
+          ev.contractCheck === undefined);
+      const hasContract =
+        ev.contractCheck !== undefined ||
+        ev.provenance.source === "openapi_diff";
+
+      let affectedDims: VerificationDimensionKind[] | undefined;
+      if (options.dimensions && options.dimensions.length > 0) {
+        affectedDims = [...options.dimensions];
+      } else if (driftedSet) {
+        const hashedFiles = Object.keys(ev.provenance.fileHashes);
+        const testAffected =
+          hasTests && hashedFiles.some((file) => driftedSet.has(file));
+        const contractFile = ev.contractCheck?.contractFile;
+        const contractAffected =
+          hasContract &&
+          (contractFile && contractFile in ev.provenance.fileHashes
+            ? driftedSet.has(contractFile)
+            : hashedFiles.some((file) => driftedSet.has(file)));
+
+        if (!testAffected && !contractAffected) {
+          continue;
+        }
+        const dims: VerificationDimensionKind[] = [];
+        if (testAffected) {
+          dims.push("external_tests", "invariants");
+        }
+        if (contractAffected) {
+          dims.push("api_contract");
+        }
+        // Only scope supersededDimensions when a combined test+contract record has
+        // one unaffected category (e.g. code changed while OpenAPI contract did not).
+        if (hasTests && hasContract && !(testAffected && contractAffected)) {
+          affectedDims = dims;
+        }
+      }
+
+      const wasActive = ev.lifecycleStatus !== "superseded";
+      ev.lifecycleStatus = "superseded";
+      ev.supersededAt = at;
+      ev.supersededReason = options.reason;
+      if (affectedDims) {
+        const merged = new Set<VerificationDimensionKind>([
+          ...(ev.supersededDimensions ?? []),
+          ...affectedDims,
+        ]);
+        const coversTests =
+          !hasTests ||
+          (merged.has("external_tests") && merged.has("invariants"));
+        const coversContract = !hasContract || merged.has("api_contract");
+        if (coversTests && coversContract) {
+          delete ev.supersededDimensions;
+        } else {
+          ev.supersededDimensions = Array.from(merged);
+        }
+      } else {
+        delete ev.supersededDimensions;
+      }
+
+      if (wasActive) {
+        updatedCount += 1;
+      }
+    }
+
+    return updatedCount;
+  }
+
+  /**
+   * Restores `lifecycleStatus: "active"` on matching superseded records when live disk
+   * hashes return to cryptographically match the recorded evidence without explicit invalidation.
+   */
+  reactivateExternalEvidence(
+    changeId: string,
+    predicate: (evidence: IngestedExternalEvidence) => boolean
+  ): number {
+    const existing = this.externalEvidences.get(changeId);
+    if (!existing || existing.length === 0) {
+      return 0;
+    }
+    let restoredCount = 0;
+    for (const ev of existing) {
+      if (ev.lifecycleStatus === "superseded" && predicate(ev)) {
+        ev.lifecycleStatus = "active";
+        delete ev.supersededAt;
+        delete ev.supersededReason;
+        delete ev.supersededDimensions;
+        restoredCount += 1;
+      }
+    }
+    return restoredCount;
   }
 
   registerInvariants(
@@ -136,8 +284,47 @@ export class ChangeVerifier {
     this.registeredInvariants.set(changeId, Array.from(dedup.values()));
   }
 
+  getRegisteredInvariants(changeId: string): readonly VerifiableInvariantRef[] {
+    return this.registeredInvariants.get(changeId) ?? [];
+  }
+
   recordWriteAudit(changeId: string, report: WriteAuditReport): void {
     this.writeAudits.set(changeId, structuredClone(report));
+  }
+
+  getWriteAudit(changeId: string): WriteAuditReport | undefined {
+    return this.writeAudits.get(changeId);
+  }
+
+  /** Returns true iff ANY internal verifier map currently retains state for `changeId`. */
+  hasChange(changeId: string): boolean {
+    return (
+      this.baselines.has(changeId) ||
+      this.verificationPlans.has(changeId) ||
+      this.externalEvidences.has(changeId) ||
+      this.registeredInvariants.has(changeId) ||
+      this.writeAudits.has(changeId)
+    );
+  }
+
+  /** Atomically disposes ALL internal verifier maps for `changeId` to prevent TTL/eviction leaks. */
+  disposeChange(changeId: string): boolean {
+    const existed = this.hasChange(changeId);
+    this.baselines.delete(changeId);
+    this.verificationPlans.delete(changeId);
+    this.externalEvidences.delete(changeId);
+    this.registeredInvariants.delete(changeId);
+    this.writeAudits.delete(changeId);
+    return existed;
+  }
+
+  /** Atomically clears all tracked verification state across every internal map. */
+  clear(): void {
+    this.baselines.clear();
+    this.verificationPlans.clear();
+    this.externalEvidences.clear();
+    this.registeredInvariants.clear();
+    this.writeAudits.clear();
   }
 
   evaluate(input: EvaluateVerificationInput): VerificationEvidence {
@@ -158,6 +345,12 @@ export class ChangeVerifier {
         ...(plan ? { plan } : {}),
         ...(input.activeBaselineVersion !== undefined
           ? { activeBaselineVersion: input.activeBaselineVersion }
+          : {}),
+        ...(input.sessionInvalidation !== undefined
+          ? { sessionInvalidation: input.sessionInvalidation }
+          : {}),
+        ...(input.driftedFiles !== undefined
+          ? { driftedFiles: input.driftedFiles }
           : {}),
       }),
     };

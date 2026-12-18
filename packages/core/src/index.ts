@@ -53,6 +53,8 @@ export {
   type CreateVerificationPlanInput,
   type EvaluateVerificationInput,
   type HmrFileAttributionResult,
+  type SessionInvalidationState,
+  type SupersedeExternalEvidenceOptions,
 } from "./verifier/baseline-verifier.js";
 export {
   DEFAULT_MTIME_TOLERANCE_MS,

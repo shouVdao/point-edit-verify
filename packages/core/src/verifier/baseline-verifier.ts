@@ -13,8 +13,10 @@ export {
 export {
   buildMultiDimensionalSummary,
   type BuildMultiDimensionalSummaryOptions,
+  type SessionInvalidationState,
 } from "./summary-verdict.js";
 export {
   ChangeVerifier,
   type EvaluateVerificationInput,
+  type SupersedeExternalEvidenceOptions,
 } from "./change-verifier.js";

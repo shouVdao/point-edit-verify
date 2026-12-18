@@ -12,7 +12,7 @@
   - **L2（非隔离外部 Agent）**：`L2WorkspaceSnapshotManager` 仅提供工作区快照差分与备份恢复；恢复前**必须**附带 `L2SnapshotWarning` 明示可能撤销期间用户修改，严禁宣称“安全归因单文件回滚”。
   - **L3（独立 Git Worktree 隔离）**：`WorktreeIsolatedAgentBackend` 默认关闭，必须显式传入 `isolationGatePassed: true` 才解锁 Spawn；`inspectRun` 返回的 `L3WorktreeResult` 固定标明 `mergeRequiresReview: true`，合并回主分支前始终需人工审阅与解冲突。
 - **三层权限表述诚实性校验（`validatePermissionClaim`）**：
-  - `write_audit`（事后检测）：**严禁**宣称 `enforcesBeforeExecution: true`；
+  - `write_audit`（事后检测）：**严禁**宣称 `enforcesBeforeExecution: true`；在 v0.3 M1.2-4 下，若共享会话基线因全局预算/单文件上限/LRU 淘汰未能覆盖部分审计文件，`WriteAuditReport.uncoveredBaselineFiles` 必须显式披露未覆盖路径，且 `write_audit` 维度降级为 `inconclusive`（绝不把“未采集”报成“未修改”）；
   - `backend_constraint`（后端约束）：仅在 `verifiedByNegativeTest: true`（目标 CLI 版本经负向测试验证）时方可标称事前拦截；
   - `workspace_isolation`（工作区/OS 隔离）：校验通过时必须附带 `WORKSPACE_ISOLATION_REVIEW_NOTE`，提示最终产出仍须人工审阅后合并。
 

@@ -18,6 +18,12 @@ import {
   dedupPreserveOrder,
 } from "./verification-plan.js";
 
+export interface SessionInvalidationState {
+  status: "superseded" | "expired";
+  reason: string;
+  driftedFiles?: readonly string[];
+}
+
 export interface BuildMultiDimensionalSummaryOptions {
   origin?: VerificationOrigin;
   evidenceVersion?: string;
@@ -32,6 +38,23 @@ export interface BuildMultiDimensionalSummaryOptions {
    * from `plan.baselineVersion`, prior passing evidence is treated as superseded (`inconclusive`).
    */
   activeBaselineVersion?: string;
+  /** Explicit session-level invalidation (e.g., TTL expiry after pruning or explicit drift invalidation). */
+  sessionInvalidation?: SessionInvalidationState;
+  /** Optional project-relative files detected as drifted since prior passing evidence was recorded. */
+  driftedFiles?: readonly string[];
+}
+
+function isEvidenceSupersededForDimension(
+  ev: IngestedExternalEvidence,
+  dimension: VerificationDimensionKind
+): boolean {
+  if (ev.lifecycleStatus !== "superseded") {
+    return false;
+  }
+  if (!ev.supersededDimensions || ev.supersededDimensions.length === 0) {
+    return true;
+  }
+  return ev.supersededDimensions.includes(dimension);
 }
 
 /**
@@ -170,15 +193,23 @@ export function buildMultiDimensionalSummary(
     const skillHints = audit.findings.filter(
       (f) => f.kind === "skill_sync_suggested"
     );
+    const uncovered = audit.uncoveredBaselineFiles ?? [];
+    const hasUncovered = uncovered.length > 0;
     byKind.set("write_audit", {
       dimension: "write_audit",
-      state: audit.passed ? "passed" : "failed",
+      state: !audit.passed
+        ? "failed"
+        : hasUncovered
+          ? "inconclusive"
+          : "passed",
       evidenceVersion: audit.auditedAt,
-      summary: audit.passed
-        ? skillHints.length > 0
-          ? `Post-hoc write_audit passed with ${skillHints.length} advisory skill_sync_suggested hint(s).`
-          : "Post-hoc write_audit passed with zero scope/security findings."
-        : `Post-hoc write_audit flagged ${hardFindings.length} finding(s): ${hardFindings.map((f) => `${f.kind}(${f.file})`).join(", ")}.`,
+      summary: !audit.passed
+        ? `Post-hoc write_audit flagged ${hardFindings.length} finding(s): ${hardFindings.map((f) => `${f.kind}(${f.file})`).join(", ")}.`
+        : hasUncovered
+          ? `Post-hoc write_audit incomplete: baseline snapshot was unavailable for ${uncovered.length} file(s) (${uncovered.slice(0, 5).join(", ")}${uncovered.length > 5 ? ", ..." : ""}); uncaptured files are never treated as unmodified.`
+          : skillHints.length > 0
+            ? `Post-hoc write_audit passed with ${skillHints.length} advisory skill_sync_suggested hint(s).`
+            : "Post-hoc write_audit passed with zero scope/security findings.",
     });
   } else {
     byKind.set("write_audit", {
@@ -239,15 +270,59 @@ export function buildMultiDimensionalSummary(
   const missingRequiredDimensions: VerificationDimensionKind[] = [];
   const missingRequiredInvariants: string[] = [];
 
+  const externalList = options.externalEvidence ?? [];
+  const supersededEvidenceCount = externalList.filter(
+    (e) => e.lifecycleStatus === "superseded"
+  ).length;
+  const testEvidences = externalList.filter(
+    (e) =>
+      e.tests.length > 0 ||
+      e.provenance.source === "vitest_json" ||
+      (e.attributionStatus !== "verified_match" && e.contractCheck === undefined)
+  );
+  const contractEvidences = externalList.filter(
+    (e) =>
+      e.contractCheck !== undefined || e.provenance.source === "openapi_diff"
+  );
+  const latestTestEvidence = testEvidences[testEvidences.length - 1];
+  const latestContractEvidence = contractEvidences[contractEvidences.length - 1];
+  const latestTestSuperseded =
+    latestTestEvidence !== undefined &&
+    (isEvidenceSupersededForDimension(latestTestEvidence, "external_tests") ||
+      isEvidenceSupersededForDimension(latestTestEvidence, "invariants"));
+  const latestContractSuperseded =
+    latestContractEvidence !== undefined &&
+    isEvidenceSupersededForDimension(latestContractEvidence, "api_contract");
+
   const isPlanSuperseded =
     plan !== undefined &&
     options.activeBaselineVersion !== undefined &&
     plan.baselineVersion !== options.activeBaselineVersion;
+  const isSessionExpired =
+    options.sessionInvalidation?.status === "expired" ||
+    (options.activeBaselineVersion?.startsWith("expired:") ?? false);
+  const isSessionSuperseded =
+    options.sessionInvalidation?.status === "superseded" ||
+    (options.activeBaselineVersion?.startsWith("superseded:") ?? false) ||
+    latestTestSuperseded ||
+    latestContractSuperseded;
+
+  const driftedFiles = dedupPreserveOrder([
+    ...(options.driftedFiles ?? []),
+    ...(options.sessionInvalidation?.driftedFiles ?? []),
+  ]);
+
+  const evidenceLifecycle: "active" | "superseded" | "expired" =
+    isSessionExpired
+      ? "expired"
+      : isPlanSuperseded || isSessionSuperseded || driftedFiles.length > 0
+        ? "superseded"
+        : "active";
 
   // 4-Tier Top-Level Verdict Priority:
   //   1. failed       — ANY dimension (including optional) is explicitly "failed"
-  //   2. inconclusive — superseded baselineVersion, OR any required dimension (or submitted
-  //                     external evidence / legacy dimension) is "inconclusive"
+  //   2. inconclusive — expired/superseded baselineVersion or evidence, OR any required dimension
+  //                     (or submitted external evidence / legacy dimension) is "inconclusive"
   //   3. incomplete   — any required dimension != "passed", OR any required/registered invariant
   //                     not satisfied, OR no substantive (non-write_audit) pass
   //   4. passed       — all required dimensions & invariants passed (with non-empty substantive
@@ -292,12 +367,39 @@ export function buildMultiDimensionalSummary(
       );
     });
 
-    if (isPlanSuperseded || inconclusiveDims.length > 0) {
+    if (
+      isPlanSuperseded ||
+      isSessionExpired ||
+      isSessionSuperseded ||
+      inconclusiveDims.length > 0
+    ) {
       overallVerdict = "inconclusive";
       if (isPlanSuperseded && plan) {
         blockingReasons.push(
           `[plan] VerificationPlan baselineVersion "${plan.baselineVersion}" is superseded by active workspace version "${options.activeBaselineVersion}"; prior passing evidence cannot be reused.`
         );
+      } else if (options.sessionInvalidation) {
+        blockingReasons.push(`[session] ${options.sessionInvalidation.reason}`);
+      } else if (isSessionExpired) {
+        blockingReasons.push(
+          `[session] Verification session "${evidence.changeId}" is expired (${options.activeBaselineVersion ?? `expired:${evidence.changeId}`}); prior passing evidence cannot be reused.`
+        );
+      } else if (isSessionSuperseded) {
+        if (latestTestSuperseded && latestTestEvidence) {
+          blockingReasons.push(
+            `[external_tests] Prior test evidence was superseded${latestTestEvidence.supersededReason ? `: ${latestTestEvidence.supersededReason}` : "."}`
+          );
+        }
+        if (latestContractSuperseded && latestContractEvidence) {
+          blockingReasons.push(
+            `[api_contract] Prior API contract evidence was superseded${latestContractEvidence.supersededReason ? `: ${latestContractEvidence.supersededReason}` : "."}`
+          );
+        }
+        if (!latestTestSuperseded && !latestContractSuperseded) {
+          blockingReasons.push(
+            `[session] Workspace drift superseded prior verification evidence (${options.activeBaselineVersion ?? "superseded"}).`
+          );
+        }
       }
       for (const dim of inconclusiveDims) {
         blockingReasons.push(`[${dim.dimension}] ${dim.summary}`);
@@ -429,6 +531,9 @@ export function buildMultiDimensionalSummary(
     ...(missingRequiredInvariants.length > 0
       ? { missingRequiredInvariants }
       : {}),
+    ...(driftedFiles.length > 0 ? { driftedFiles } : {}),
+    ...(evidenceLifecycle !== "active" ? { evidenceLifecycle } : {}),
+    ...(supersededEvidenceCount > 0 ? { supersededEvidenceCount } : {}),
     manualReviewRequired: true,
     evaluatedAt: evidence.observedAt,
   };

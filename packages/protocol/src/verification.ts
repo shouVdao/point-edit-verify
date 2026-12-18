@@ -125,6 +125,58 @@ export type EvidenceAttributionStatus =
   | "malformed";
 
 /**
+ * Lifecycle state distinguishing evidence valid for the current workspace version
+ * from historical evidence superseded by subsequent file drift or replacement.
+ */
+export type EvidenceLifecycleStatus = "active" | "superseded";
+
+/**
+ * Explicit reason why a workspace path was not captured in a session baseline snapshot.
+ * Uncovered files are never silently treated as unmodified.
+ */
+export type BaselineSkipReason =
+  | "budget_exceeded"
+  | "file_too_large"
+  | "binary_file"
+  | "symlink_skipped"
+  | "protected_path"
+  | "ignored_directory"
+  | "read_error"
+  | "evicted";
+
+export interface BaselineUncoveredEntry {
+  path: string;
+  reason: BaselineSkipReason;
+  /** Optional file byte size when known (e.g. file_too_large or budget_exceeded). */
+  sizeBytes?: number;
+}
+
+/**
+ * Transparent coverage summary for a shared/incremental session workspace baseline snapshot (v0.3 M1.2-4).
+ */
+export interface WorkspaceBaselineCoverage {
+  snapshotId: string;
+  capturedFileCount: number;
+  capturedBytes: number;
+  /** Files reused from the shared content-addressed cache without re-reading disk content. */
+  reusedFromCacheCount: number;
+  /** Files freshly read asynchronously from disk during this capture. */
+  readFromDiskCount: number;
+  /** Configured global memory budget (bytes) for WorkspaceBaselineStore. */
+  globalMemoryBudgetBytes: number;
+  /** Current total retained bytes in WorkspaceBaselineStore after this capture. */
+  globalRetainedBytes: number;
+  /** True iff no non-ignored workspace file was skipped due to budget, size, symlink, binary, or error. */
+  complete: boolean;
+  /** Deterministically sorted, bounded list of uncovered entries with explicit skip reasons. */
+  uncoveredFiles: BaselineUncoveredEntry[];
+  /** Exact total count of uncovered entries (may exceed uncoveredFiles.length when truncated). */
+  totalUncoveredCount: number;
+  /** Ignored directory names skipped by scan policy (e.g., node_modules, .git, dist, .pev). */
+  ignoredDirectories: string[];
+}
+
+/**
  * Mandatory provenance binding external test/contract evidence to a specific
  * worktree, changeId/session, timestamp, and exact file SHA-256 hashes.
  */
@@ -247,6 +299,17 @@ export interface IngestedExternalEvidence {
   /** Optional report-level metadata preserved from parsed test runner output (v0.3 M1.1-3). */
   reportMetadata?: ExternalTestReportMetadata;
   contractCheck?: ContractCheckResult;
+  /** Lifecycle status distinguishing active evidence from historical superseded records (v0.3 M1.2-3). */
+  lifecycleStatus?: EvidenceLifecycleStatus;
+  /** ISO timestamp when this evidence record was marked superseded. */
+  supersededAt?: string;
+  /** Human-readable reason explaining why this evidence was marked superseded. */
+  supersededReason?: string;
+  /**
+   * Optional subset of dimensions superseded by partial file drift on a combined
+   * test+contract record (when omitted and lifecycleStatus="superseded", all dimensions apply).
+   */
+  supersededDimensions?: VerificationDimensionKind[];
 }
 
 /**
@@ -296,6 +359,12 @@ export interface MultiDimensionalVerificationSummary {
   missingRequiredDimensions?: VerificationDimensionKind[];
   /** Required invariant IDs that have not been satisfied by attributed passing evidence. */
   missingRequiredInvariants?: string[];
+  /** Project-relative files modified after prior evidence was captured (v0.3 M1.2-3). */
+  driftedFiles?: string[];
+  /** Explicit lifecycle state of the active verification verdict (v0.3 M1.2-3). */
+  evidenceLifecycle?: "active" | "superseded" | "expired";
+  /** Count of historical external evidence records marked superseded in this session (v0.3 M1.2-3). */
+  supersededEvidenceCount?: number;
   /** Always true when visual checks or unautomated invariants still require human sign-off. */
   manualReviewRequired: boolean;
   evaluatedAt: string;
@@ -315,6 +384,8 @@ export interface ExternalVerificationSession {
   status: VerificationStatus;
   /** Count of workspace text files captured in the session-scoped file baseline snapshot. */
   sessionBaselineFileCount?: number;
+  /** Transparent baseline coverage and uncovered-file metadata (v0.3 M1.2-4). */
+  baselineCoverage?: WorkspaceBaselineCoverage;
   /** Optional VerificationPlan registered when this external verification session began (v0.3 M1.1). */
   plan?: VerificationPlan;
 }

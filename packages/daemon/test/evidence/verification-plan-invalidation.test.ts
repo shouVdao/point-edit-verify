@@ -300,7 +300,7 @@ describe("v0.3 M1.1-5 (P0-4): Upfront FeatureMap Invariant Registration, Verific
     });
 
     // Fullstack session: PayButton.tsx (with linked critical invariant `inventory-deduct-once`)
-    const session = daemon.beginExternalVerification({
+    const session = await daemon.beginExternalVerification({
       watchedFiles: ["src/features/checkout/PayButton.tsx"],
     });
     expect(session.plan?.requiredDimensions).toEqual([
@@ -399,7 +399,7 @@ describe("v0.3 M1.1-5 (P0-4): Upfront FeatureMap Invariant Registration, Verific
     ).toBe(true);
 
     // Opening a new session triggers pruning of the expired session -> MUST STILL stay inconclusive!
-    daemon.beginExternalVerification({
+    await daemon.beginExternalVerification({
       watchedFiles: ["server/checkout-service.ts"],
     });
     const expiredAfterPrune = daemon.getVerificationEvidence(

@@ -1,5 +1,4 @@
 import {
-  ChangeVerifier,
   NodeFileSystemPort,
   PathEscapeError,
   StaticImportGraph,
@@ -13,8 +12,10 @@ import type {
   ExternalEvidenceSourceKind,
   ExternalTestCaseResult,
   ExternalTestReportMetadata,
+  IngestedExternalEvidence,
   VerifiableInvariantRef,
   VerificationEvidence,
+  VerificationPlan,
 } from "@pev/protocol";
 import { resolveFeatureInvariants } from "./context-router.js";
 import { isProtectedInternalPath } from "./edit-coordinator.js";
@@ -24,6 +25,7 @@ import {
   type McpIngestCheckReportResult,
 } from "./mcp-handler.js";
 import { readContainedEvidenceFile } from "./report-packer.js";
+import type { WorkspaceBaselineSnapshotRef } from "./workspace-baseline-store.js";
 
 /**
  * Matches the normative `createVerificationPlan` required-invariant selector:
@@ -43,9 +45,15 @@ export interface EvidenceIngestionDeps {
   contractAndTestEvidenceEnabled: boolean;
   fs: NodeFileSystemPort;
   importGraph: StaticImportGraph;
-  verifier: ChangeVerifier;
+  getVerificationPlan: (changeId: string) => VerificationPlan | undefined;
+  registerInvariants: (
+    changeId: string,
+    invariants: readonly VerifiableInvariantRef[]
+  ) => void;
+  recordExternalEvidence: (evidence: IngestedExternalEvidence) => void;
   watchedFiles: readonly string[];
-  activeFileBaseline: ReadonlyMap<string, string>;
+  activeBaselineRef?: WorkspaceBaselineSnapshotRef | null;
+  activeFileBaseline?: ReadonlyMap<string, string>;
   now: () => string;
   getVerificationEvidence: (changeId: string) => VerificationEvidence;
 }
@@ -67,7 +75,7 @@ export async function ingestCheckReportForDaemon(
     );
   }
 
-  const { watchedFiles, activeFileBaseline } = deps;
+  const { watchedFiles, activeBaselineRef, activeFileBaseline } = deps;
 
   const recordMalformed = async (
     reason: string,
@@ -96,7 +104,7 @@ export async function ingestCheckReportForDaemon(
         ...(reportPath !== undefined ? { reportPath } : {}),
       },
     };
-    deps.verifier.recordExternalEvidence(malformedWithReason);
+    deps.recordExternalEvidence(malformedWithReason);
     return {
       ingested: malformedWithReason,
       verification: deps.getVerificationEvidence(input.changeId),
@@ -194,11 +202,11 @@ export async function ingestCheckReportForDaemon(
     includeImportGraph: true,
     ignoreInvalidFiles: true,
   });
-  const invariantsToRegister = deps.verifier.getVerificationPlan(input.changeId)
+  const invariantsToRegister = deps.getVerificationPlan(input.changeId)
     ? linkedInvariants.filter(isRequiredInvariantRef)
     : linkedInvariants;
   if (invariantsToRegister.length > 0) {
-    deps.verifier.registerInvariants(input.changeId, invariantsToRegister);
+    deps.registerInvariants(input.changeId, invariantsToRegister);
   }
 
   let runnerStartTimeMs: number | undefined;
@@ -229,15 +237,33 @@ export async function ingestCheckReportForDaemon(
         `Path "${normalizedContract}" targets protected internal metadata (.pev / .git) and is forbidden.`
       );
     }
-    const beforeSpec = activeFileBaseline.get(normalizedContract);
-    const afterSpec = (await deps.fs.exists(normalizedContract))
-      ? await deps.fs.readFile(normalizedContract)
-      : undefined;
-    resolvedContract = evaluateOpenApiContractDiff(
-      beforeSpec,
-      afterSpec,
-      normalizedContract
-    );
+    const beforeSpec = activeBaselineRef
+      ? activeBaselineRef.getFile(normalizedContract)
+      : activeFileBaseline?.get(normalizedContract);
+    const uncoveredReason =
+      beforeSpec === undefined
+        ? activeBaselineRef?.getUncoveredReason(normalizedContract)
+        : undefined;
+    if (uncoveredReason !== undefined) {
+      resolvedContract = {
+        contractFile: normalizedContract,
+        status: "inconclusive",
+        uncheckedAreas: [
+          `Baseline snapshot did not capture "${normalizedContract}" (${uncoveredReason}).`,
+        ],
+        coverageStatus: "partial",
+        summary: `OpenAPI contract "${normalizedContract}" baseline was unavailable (${uncoveredReason}); uncaptured baselines are never treated as unmodified.`,
+      };
+    } else {
+      const afterSpec = (await deps.fs.exists(normalizedContract))
+        ? await deps.fs.readFile(normalizedContract)
+        : undefined;
+      resolvedContract = evaluateOpenApiContractDiff(
+        beforeSpec,
+        afterSpec,
+        normalizedContract
+      );
+    }
   }
 
   const ingested = await ingestExternalCheckReport(
@@ -280,7 +306,7 @@ export async function ingestCheckReportForDaemon(
     }
   );
 
-  deps.verifier.recordExternalEvidence(ingested);
+  deps.recordExternalEvidence(ingested);
   return {
     ingested,
     verification: deps.getVerificationEvidence(input.changeId),

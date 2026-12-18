@@ -1,6 +1,6 @@
 # Feature Skill: 只读 MCP Pull 桥、事后写入审查与 `.agent/skill` 扩展规范
 
-- **覆盖路径**: `packages/integrations/mcp/`, `packages/daemon/src/mcp-handler.ts`, `packages/daemon/src/context-router.ts`（公共外观）及 `feature-map-validator.ts` / `feature-matcher.ts` / `skill-content-loader.ts`, `packages/daemon/src/evidence-ingestion.ts`, `packages/daemon/src/audit-coordinator.ts`, `packages/daemon/src/report-packer.ts`, `packages/protocol/src/context.ts`, `packages/core/src/journal/write-audit.ts`, `.agent/skill/`, `scripts/check-memory-sync.mjs`
+- **覆盖路径**: `packages/integrations/mcp/`, `packages/daemon/src/mcp-handler.ts`, `packages/daemon/src/context-router.ts`（公共外观）及 `feature-map-validator.ts` / `feature-matcher.ts` / `skill-content-loader.ts`, `packages/daemon/src/evidence-ingestion.ts`, `packages/daemon/src/audit-coordinator.ts`, `packages/daemon/src/verification-session-store.ts`, `packages/daemon/src/workspace-baseline-store.ts`, `packages/daemon/src/report-packer.ts`, `packages/protocol/src/context.ts`, `packages/core/src/journal/write-audit.ts`, `.agent/skill/`, `scripts/check-memory-sync.mjs`
 - **关联 Skill**: `security-loopback-auth.md`, `rollback-and-permissions.md`, `layer-boundaries.md`
 
 ## 1. 核心设计决策与约束（Why & Invariants）
@@ -26,14 +26,13 @@
   - `packages/daemon/src/context-router.ts` 按当前 `projectRoot`（天然兼容 Git Worktree）解析 `.agent/skill/feature-map.json`，支持 `file` / `owner_chain` / `route` / 1-hop `StaticImportGraph`（`source: "static_analysis"`）。
   - 强制词法 `normalizeAndContainPath` + `realpath` 双重 containment（防御符号链接/Windows Junction 逃逸）、仅允许 `skillDir` 内 `.md`、配额上限（默认最多 5 份、单文件 16 KiB、总量 48 KiB、UTF-8 安全截断）、固定标注 `trustLevel: "repo_advisory"` 与双层真相提示。
   - 浏览器通道（`/api/selection` 与 Overlay）仅透传 `SelectionFeatureContextSummary` 元信息，**严禁**暴露原始 Skill 正文。
-  - `pev_begin_external_verify` 仅创建内存观测基线并同步捕获**会话级文件基线快照**（TTL 10 分钟、上限 64 条、单会话 32 MiB 上限、跳过符号链接并拦截 `.pev`/`.git` 路径），零磁盘写入、零命令执行；后续同一 Daemon 进程上多轮变更的 `pev_ingest_check_report(contractFile)` OpenAPI diff 与 `pev_audit_changes(changeId)` 严格基于本次会话基线比对（互不串扰），未传 `changeId` 时仍回退 Daemon 启动基线保持兼容。
+  - `pev_begin_external_verify`（`PevDaemon.beginExternalVerification` 现为异步）通过 `WorkspaceBaselineStore` 异步增量捕获**共享内容寻址会话基线快照**（默认全局预算 64 MiB + LRU 淘汰、优先采集 `watchedFiles`、单文件上限 2 MiB、跳过符号链接/Junction 并拦截 `.pev`/`.git`、通过 `baselineCoverage` 透明上报 `uncoveredFiles`），并交由集中式 `VerificationSessionStore` 管理（TTL 10 分钟、上限 64 条、淘汰零泄漏），零磁盘写入、零命令执行；后续同一 Daemon 进程上多轮变更的 `pev_ingest_check_report(contractFile)` OpenAPI diff 与 `pev_audit_changes(changeId)` 严格基于本次会话快照比对（若基线未覆盖或已被 LRU 淘汰，则诚实降级 `inconclusive` 并列出 `uncoveredBaselineFiles`，绝不把“未采集”误当“未修改”），未传 `changeId` 时仍回退 Daemon 启动基线保持兼容。
   - **v0.3 M1.1-5 已落地**：`pev_begin_external_verify` 创建会话时提前从 `feature-map.json` 解析关联不变量并建立 `VerificationPlan`；只上传 `pev_audit_changes` 的 `write_audit = passed` 不能使整体 `passed`。`pev_ingest_check_report` 也通过一次批量 `resolveFeatureInvariants({ files })` 解析所有 watched/hashed 文件，再按需注册不变量。
-  - **v0.3 M1.2-2 已落地（ContextRouter 分层接口与安全缓存）**：
-    - `loadValidatedFeatureMap(projectRoot, skillDir?)` 单次加载校验并在进程内缓存；每次调用都重新 `realpath` 校验 feature-map/skillDir 并核对 map 的 `realpath + dev/ino/size/mtimeMs/ctimeMs`。缓存 key 含 `projectRoot`（主工作区与 Git Worktree 严格隔离），返回的 `config` 是防御性 clone；
-    - `resolveFeatureMetadata({ projectRoot, file?, files?, route?, components?, importGraph? })` 只做纯内存规则/不变量匹配，**零 Skill 正文 I/O、零哈希**；`resolveFeatureInvariants({ projectRoot, files, ... })` 是报告摄取使用的批量不变量解析入口，旧 `resolveFeatureInvariantsForFilesSync` 仅作兼容别名；
-    - `resolveFeatureContent({ projectRoot, skills, includeContent?, ... })` 仅在需要正文时读取并计算 SHA-256；`includeContent: false` 仍会 `realpath` 重检 containment 并 `stat` 取 `byteLength`，但**不读正文、不算哈希、不解析标题**。因此此时 `MatchedFeatureSkill.fileHash` 为可选字段且省略，`title` 也省略，`content/truncated` 不出现；`byteLength` 保留（来自 stat）；
-    - Skill 正文缓存逐次以 `realpath + dev/ino/size/mtimeMs/ctimeMs` 验证；文件改写、mtime 变化、Worktree 切换或目录被替换为指向外部的 symlink/Junction 都会使旧缓存失效或直接抛 `PathEscapeError`，绝不沿用旧哈希/旧正文。`clearContextRouterCaches()` / `clearValidatedFeatureMapCache()` / `clearFeatureSkillContentCache()` 供测试与长驻会话清理。
-  - **尚未落地的后续演进（勿误报）**：`WorkspaceBaselineStore` 共享异步增量基线 + 全局内存预算（M1.2-4）、集中式 `VerificationSessionStore` 与 `superseded` 漂移失效（M1.2-3）、真实浏览器外部验证闭环（M1.2-6）仍未实现；当前会话级基线同步捕获、分散 Map 的现状保持到对应任务。
+  - **v0.3 M1.2-2 / M1.2-3 / M1.2-4 已落地**：
+    - `ContextRouter` 分层接口（M1.2-2）：`loadValidatedFeatureMap` / `resolveFeatureMetadata` / `resolveFeatureInvariants` / `resolveFeatureContent` 按 `projectRoot` 隔离缓存并逐次 `realpath + dev/ino/size/mtimeMs/ctimeMs` 复核，`includeContent: false` 零正文 I/O、零哈希（省略 `fileHash`/`title`，保留 `byteLength`）；
+    - 集中式 `VerificationSessionStore` 与漂移失效（M1.2-3）：统一持有每个会话的 `plan`、`baselineRef`、`observation`、`externalEvidence`、`invariants`、`writeAudit`、`hmrTimer` 与漂移记录，支持 `create / get / update / invalidateOnDrift / pruneExpired / disposeAll`，淘汰零泄漏并保留有界过期 tombstone；二次改码自动将旧证据标为 `superseded`（不复用旧绿灯）；
+    - 共享增量异步 `WorkspaceBaselineStore`（M1.2-4）：按 SHA-256 共享只读内容池、核对 `realpath + dev/ino/size/mtimeMs/ctimeMs` 增量复用、`refCount` 与全局内存预算 LRU 防并发重入竞态、全异步 I/O 不阻塞事件循环，`ExternalVerificationSession.baselineCoverage` 透明披露未覆盖文件。
+  - **尚未落地的后续演进（勿误报）**：`M1.2-5` 剩余大模块拆分（`overlay-app.ts` 等）、`M1.2-6` 外部会话真实浏览器自动观测闭环（当前外部会话 `viewport` 仍为占位）、`M1.2-7` 100/1000/10000 文件微基准尚未实现。
   - Reference Skill（设计蒸馏）与 Feature Skill 严格隔离目录（前期位于 `docs/reference-skills/`，未来 `.agent/reference/`），固定标注 `reference_advisory`，默认不自动注入普通 Bug 修复，严禁自动升格为项目规范或绕过 `feature-map.json` Schema v1。
 
 ## 2. 常见踩坑记录（Gotchas）

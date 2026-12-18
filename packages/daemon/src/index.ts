@@ -111,6 +111,33 @@ export {
 } from "./daemon.js";
 
 export {
+  DEFAULT_EXTERNAL_VERIFY_TTL_MS,
+  DEFAULT_MAX_EXPIRED_SESSION_TOMBSTONES,
+  DEFAULT_MAX_EXTERNAL_VERIFY_SESSIONS,
+  DEFAULT_MAX_FAST_PATH_SESSIONS,
+  VerificationSessionStore,
+  type CreateVerificationSessionInput,
+  type EvaluateSessionVerificationInput,
+  type ExpiredSessionTombstone,
+  type InvalidateOnDriftInput,
+  type SessionDriftRecord,
+  type VerificationSessionRecord,
+  type VerificationSessionStoreOptions,
+  type VerificationSessionStoreStats,
+} from "./verification-session-store.js";
+
+export {
+  DEFAULT_BASELINE_IO_CONCURRENCY,
+  DEFAULT_BASELINE_MEMORY_BUDGET_BYTES,
+  MAX_REPORTED_UNCOVERED_FILES,
+  WorkspaceBaselineStore,
+  type CaptureBaselineSnapshotOptions,
+  type WorkspaceBaselineSnapshotRef,
+  type WorkspaceBaselineStoreOptions,
+  type WorkspaceBaselineStoreStats,
+} from "./workspace-baseline-store.js";
+
+export {
   ViteProcessSupervisor,
   parseViteListeningPort,
   resolveViteBinPath,

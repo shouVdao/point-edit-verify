@@ -160,6 +160,11 @@ export interface WriteAuditReport {
   disclaimer: string;
   passed: boolean;
   findings: WriteAuditFinding[];
+  /**
+   * Audited files whose baseline snapshot was not captured (e.g. budget_exceeded,
+   * file_too_large, symlink_skipped, read_error, or LRU-evicted); never treated as unmodified.
+   */
+  uncoveredBaselineFiles?: string[];
 }
 
 /**

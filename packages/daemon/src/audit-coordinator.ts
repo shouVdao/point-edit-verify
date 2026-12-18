@@ -1,13 +1,13 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import {
-  ChangeVerifier,
   NodeFileSystemPort,
   auditWorkspaceChanges,
 } from "@pev/core";
-import type { WriteAuditReport } from "@pev/protocol";
+import type { BaselineSkipReason, WriteAuditReport } from "@pev/protocol";
 import { loadFeatureMap } from "./context-router.js";
 import type { McpAuditRequest } from "./mcp-handler.js";
+import type { WorkspaceBaselineSnapshotRef } from "./workspace-baseline-store.js";
 
 export const IGNORED_SCAN_DIRS: ReadonlySet<string> = new Set([
   "node_modules",
@@ -76,15 +76,24 @@ export interface AuditCoordinatorDeps {
   projectRoot: string;
   skillDir: string;
   fs: NodeFileSystemPort;
-  verifier: ChangeVerifier;
-  activeBaseline: ReadonlyMap<string, string>;
+  recordWriteAudit: (changeId: string, report: WriteAuditReport) => void;
+  activeBaselineRef?: WorkspaceBaselineSnapshotRef | null;
+  activeBaseline?: ReadonlyMap<string, string>;
   now: () => string;
 }
+
+const AUDIT_UNCOVERED_REASONS: ReadonlySet<BaselineSkipReason> = new Set([
+  "budget_exceeded",
+  "file_too_large",
+  "read_error",
+  "evicted",
+]);
 
 /**
  * Strictly read-only post-hoc write audit comparing session baseline (when `changeId`
  * references an external verification session) or startup workspace baseline against
- * current disk contents. Enforces strict path containment on all inputs.
+ * current disk contents. Enforces strict path containment on all inputs and never
+ * silently treats uncovered/evicted baseline files as unmodified.
  */
 export async function auditWorkspaceForDaemon(
   input: McpAuditRequest,
@@ -93,7 +102,9 @@ export async function auditWorkspaceForDaemon(
   const normalizedAllowed = input.allowedFiles.map((file) =>
     deps.fs.normalizeProjectPath(file)
   );
-  const { activeBaseline } = deps;
+  const baselineRef = deps.activeBaselineRef ?? null;
+  const fallbackMap = deps.activeBaseline;
+  const explicitTargetFiles = input.files !== undefined;
 
   const targetFiles = new Set<string>();
   if (input.files !== undefined) {
@@ -101,8 +112,20 @@ export async function auditWorkspaceForDaemon(
       targetFiles.add(deps.fs.normalizeProjectPath(file));
     }
   } else {
-    for (const file of activeBaseline.keys()) {
-      targetFiles.add(file);
+    if (baselineRef) {
+      for (const file of baselineRef.keys()) {
+        targetFiles.add(file);
+      }
+      for (const file of baselineRef.getUncoveredPaths()) {
+        const reason = baselineRef.getUncoveredReason(file);
+        if (reason && AUDIT_UNCOVERED_REASONS.has(reason)) {
+          targetFiles.add(file);
+        }
+      }
+    } else if (fallbackMap) {
+      for (const file of fallbackMap.keys()) {
+        targetFiles.add(file);
+      }
     }
     for (const file of normalizedAllowed) {
       targetFiles.add(file);
@@ -115,9 +138,23 @@ export async function auditWorkspaceForDaemon(
 
   const beforeFiles: Record<string, string | undefined> = {};
   const afterFiles: Record<string, string | undefined> = {};
+  const uncoveredBaselineFiles: string[] = [];
 
   for (const file of Array.from(targetFiles).sort()) {
-    beforeFiles[file] = activeBaseline.get(file);
+    const uncoveredReason = baselineRef?.getUncoveredReason(file);
+    const treatAsUncovered =
+      uncoveredReason !== undefined &&
+      (AUDIT_UNCOVERED_REASONS.has(uncoveredReason) ||
+        (explicitTargetFiles && uncoveredReason === "symlink_skipped"));
+
+    if (treatAsUncovered) {
+      uncoveredBaselineFiles.push(file);
+      continue;
+    }
+
+    beforeFiles[file] = baselineRef
+      ? baselineRef.getFile(file)
+      : fallbackMap?.get(file);
 
     const absPath = path.resolve(deps.projectRoot, file);
     if (await deps.fs.exists(file)) {
@@ -133,7 +170,7 @@ export async function auditWorkspaceForDaemon(
     deps.skillDir
   );
 
-  const report = auditWorkspaceChanges({
+  const rawReport = auditWorkspaceChanges({
     allowedFiles: normalizedAllowed,
     beforeFiles,
     afterFiles,
@@ -141,8 +178,17 @@ export async function auditWorkspaceForDaemon(
     now: deps.now,
   });
 
+  const report: WriteAuditReport =
+    uncoveredBaselineFiles.length > 0
+      ? {
+          ...rawReport,
+          uncoveredBaselineFiles,
+          disclaimer: `${rawReport.disclaimer} Note: baseline coverage was incomplete for ${uncoveredBaselineFiles.length} file(s); uncaptured files are NOT treated as unmodified.`,
+        }
+      : rawReport;
+
   if (input.changeId) {
-    deps.verifier.recordWriteAudit(input.changeId, report);
+    deps.recordWriteAudit(input.changeId, report);
   }
 
   return report;
