@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+test-results/
+.pev/
+artifacts/
+bench-report.json
+*.tsbuildinfo
+.DS_Store

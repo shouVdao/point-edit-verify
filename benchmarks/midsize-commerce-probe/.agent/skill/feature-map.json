@@ -1,0 +1,220 @@
+{
+  "$schema": "https://pev.dev/schemas/feature-map-v2.json",
+  "version": 1,
+  "skillDir": ".agent/skill",
+  "rules": [
+    {
+      "id": "checkout-payments",
+      "source": "declared",
+      "description": "Order checkout and payment capture across the React checkout feature, the checkout domain service, the payment gateway port and the checkout OpenAPI contract.",
+      "invariantFiles": [
+        "server/domains/checkout/service.ts",
+        "server/domains/checkout/repository.ts",
+        "server/domains/checkout/routes.ts",
+        "server/domains/checkout/schemas.ts",
+        "server/domains/checkout/payment-gateway.ts",
+        "server/infra/idempotency-store.ts",
+        "shared/domain-types.ts",
+        "contracts/checkout.openapi.json"
+      ],
+      "files": [
+        "src/features/checkout/pages/CheckoutPage.tsx",
+        "src/features/checkout/components/CheckoutActionBar.tsx",
+        "src/features/checkout/components/PaymentReceipt.tsx",
+        "src/features/checkout/components/OrderSummary.tsx",
+        "src/features/checkout/api.ts"
+      ],
+      "components": ["CheckoutPage", "CheckoutActionBar", "PaymentReceipt", "OrderSummary"],
+      "routes": ["/checkout", "/api/orders", "/api/orders/{orderId}/pay"],
+      "invariants": [
+        {
+          "id": "payment.idempotency.deduct-once",
+          "description": "A payment retry for one order, whether it repeats the key, uses a new key, or races another request, captures payment and deducts stock at most once.",
+          "severity": "critical",
+          "verification": {
+            "type": "test_id",
+            "testId": "payment.idempotency.deduct-once",
+            "testFile": "test/invariants/payment.idempotency.deduct-once.test.ts",
+            "command": "pnpm test -- test/invariants/payment.idempotency.deduct-once.test.ts",
+            "executableByPev": false
+          }
+        },
+        {
+          "id": "checkout.retry-deduct-once",
+          "description": "After a gateway timeout, a retry carrying a new idempotency key succeeds without reserving or deducting stock for the order line a second time.",
+          "severity": "critical",
+          "verification": {
+            "type": "test_id",
+            "testId": "checkout.retry-deduct-once",
+            "testFile": "test/invariants/checkout.retry-deduct-once.test.ts",
+            "command": "pnpm test -- test/invariants/checkout.retry-deduct-once.test.ts",
+            "executableByPev": false
+          }
+        }
+      ],
+      "skills": [".agent/skill/checkout-payments.md"]
+    },
+    {
+      "id": "inventory-reservations",
+      "source": "declared",
+      "description": "Stock ledger, per-order-line reservations and per-refund restocks across the inventory feature, inventory domain service and inventory OpenAPI contract.",
+      "invariantFiles": [
+        "server/domains/inventory/service.ts",
+        "server/domains/inventory/repository.ts",
+        "server/domains/inventory/reservation-policy.ts",
+        "server/domains/inventory/routes.ts",
+        "server/domains/inventory/schemas.ts",
+        "shared/domain-types.ts",
+        "contracts/inventory.openapi.json"
+      ],
+      "files": [
+        "src/features/inventory/pages/InventoryPage.tsx",
+        "src/features/inventory/components/InventoryTable.tsx",
+        "src/features/inventory/hooks/useInventory.ts",
+        "src/features/inventory/api.ts"
+      ],
+      "components": ["InventoryPage", "InventoryTable"],
+      "routes": [
+        "/inventory",
+        "/api/inventory",
+        "/api/inventory/reservations",
+        "/api/inventory/restocks"
+      ],
+      "invariants": [
+        {
+          "id": "inventory.reserve-once",
+          "description": "Reserving an order line is idempotent per (orderId, sku): same-key replays return the original reservation, other orders are independent, and rejected reservations deduct nothing.",
+          "severity": "critical",
+          "verification": {
+            "type": "test_id",
+            "testId": "inventory.reserve-once",
+            "testFile": "test/invariants/inventory.reserve-once.test.ts",
+            "command": "pnpm test -- test/invariants/inventory.reserve-once.test.ts",
+            "executableByPev": false
+          }
+        }
+      ],
+      "skills": [".agent/skill/inventory-reservations.md"]
+    },
+    {
+      "id": "billing-invoices",
+      "source": "declared",
+      "description": "One invoice per order with per-line half-up fee rounding across the billing feature, billing domain pricing/service and billing OpenAPI contract.",
+      "invariantFiles": [
+        "server/domains/billing/pricing.ts",
+        "server/domains/billing/service.ts",
+        "server/domains/billing/repository.ts",
+        "server/domains/billing/routes.ts",
+        "server/domains/billing/schemas.ts",
+        "shared/domain-types.ts",
+        "contracts/billing.openapi.json"
+      ],
+      "files": [
+        "src/features/billing/pages/BillingPage.tsx",
+        "src/features/billing/components/InvoiceSummary.tsx",
+        "src/features/billing/hooks/useBilling.ts",
+        "src/features/billing/api.ts"
+      ],
+      "components": ["BillingPage", "InvoiceSummary"],
+      "routes": ["/billing", "/api/invoices"],
+      "invariants": [
+        {
+          "id": "billing.fee-rounding",
+          "description": "Each invoice line fee is rounded half-up on that line's own amount before line fees are summed; the aggregated subtotal is never rounded as the fee.",
+          "severity": "critical",
+          "verification": {
+            "type": "test_id",
+            "testId": "billing.fee-rounding",
+            "testFile": "test/invariants/billing.fee-rounding.test.ts",
+            "command": "pnpm test -- test/invariants/billing.fee-rounding.test.ts",
+            "executableByPev": false
+          }
+        }
+      ],
+      "skills": [".agent/skill/billing-invoices.md"]
+    },
+    {
+      "id": "refund-lifecycle",
+      "source": "declared",
+      "description": "Refund requests and atomic completion (restock + status + outbox enqueue) across the refund feature, refund domain service, unit of work, inventory restock and refund OpenAPI contract.",
+      "invariantFiles": [
+        "server/domains/refund/service.ts",
+        "server/domains/refund/repository.ts",
+        "server/domains/refund/routes.ts",
+        "server/domains/refund/schemas.ts",
+        "server/domains/refund/policy.ts",
+        "server/infra/unit-of-work.ts",
+        "server/domains/inventory/service.ts",
+        "server/domains/notifications/outbox.ts",
+        "shared/domain-types.ts",
+        "contracts/refund.openapi.json"
+      ],
+      "files": [
+        "src/features/refund/pages/RefundPage.tsx",
+        "src/features/refund/components/RefundActionBar.tsx",
+        "src/features/refund/components/OrderSummary.tsx",
+        "src/features/refund/api.ts"
+      ],
+      "components": ["RefundPage", "RefundActionBar", "OrderSummary"],
+      "routes": ["/refunds", "/api/refunds", "/api/refunds/{refundId}/complete"],
+      "invariants": [
+        {
+          "id": "refund.transaction-boundary",
+          "description": "Refund completion restocks, marks the refund completed and enqueues one outbox row atomically; a failed write rolls all three back, delivery failures stay pending, and repeated or concurrent completion restocks and enqueues at most once.",
+          "severity": "critical",
+          "verification": {
+            "type": "test_id",
+            "testId": "refund.transaction-boundary",
+            "testFile": "test/invariants/refund.transaction-boundary.test.ts",
+            "command": "pnpm test -- test/invariants/refund.transaction-boundary.test.ts",
+            "executableByPev": false
+          }
+        }
+      ],
+      "skills": [".agent/skill/refund-lifecycle.md"]
+    },
+    {
+      "id": "notifications-outbox",
+      "source": "declared",
+      "description": "Transactional outbox delivery, event-key deduplication and the notification read model across the notifications feature, notifications domain and notifications OpenAPI contract.",
+      "invariantFiles": [
+        "server/domains/notifications/outbox.ts",
+        "server/domains/notifications/service.ts",
+        "server/domains/notifications/repository.ts",
+        "server/domains/notifications/routes.ts",
+        "server/domains/notifications/schemas.ts",
+        "server/infra/outbox-store.ts",
+        "shared/domain-types.ts",
+        "contracts/notifications.openapi.json"
+      ],
+      "files": [
+        "src/features/notifications/pages/NotificationsPage.tsx",
+        "src/features/notifications/components/NotificationList.tsx",
+        "src/features/notifications/hooks/useNotifications.ts",
+        "src/features/notifications/api.ts"
+      ],
+      "components": ["NotificationsPage", "NotificationList"],
+      "routes": [
+        "/notifications",
+        "/api/notifications",
+        "/api/notifications/outbox",
+        "/api/notifications/dispatch"
+      ],
+      "invariants": [
+        {
+          "id": "notifications.outbox-dedupe",
+          "description": "Notifications are written once per event key, delivered at least once through the outbox, retried after a dispatcher failure without losing the pending row, and recorded at most once per event key.",
+          "severity": "critical",
+          "verification": {
+            "type": "test_id",
+            "testId": "notifications.outbox-dedupe",
+            "testFile": "test/invariants/notifications.outbox-dedupe.test.ts",
+            "command": "pnpm test -- test/invariants/notifications.outbox-dedupe.test.ts",
+            "executableByPev": false
+          }
+        }
+      ],
+      "skills": [".agent/skill/notifications-outbox.md"]
+    }
+  ]
+}

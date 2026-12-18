@@ -1,0 +1,276 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Inventory API",
+    "version": "0.3.0",
+    "description": "Stock ledger with reservations keyed by order line and restocks keyed by refund."
+  },
+  "servers": [{ "url": "http://127.0.0.1:5173", "description": "Local dev server" }],
+  "tags": [{ "name": "inventory" }],
+  "paths": {
+    "/api/inventory": {
+      "get": {
+        "operationId": "listInventory",
+        "tags": ["inventory"],
+        "summary": "List tracked SKUs with current on-hand stock",
+        "responses": {
+          "200": {
+            "description": "All inventory items, sorted by SKU.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InventoryListResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/{sku}": {
+      "get": {
+        "operationId": "getInventoryItem",
+        "tags": ["inventory"],
+        "summary": "Get one SKU and its reservations",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 },
+            "description": "Stock keeping unit."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The inventory item plus every reservation recorded for that SKU.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InventoryItemResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown SKU (SKU_NOT_FOUND).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/reservations": {
+      "post": {
+        "operationId": "reserveInventory",
+        "tags": ["inventory"],
+        "summary": "Reserve stock for an order line, idempotently",
+        "description": "A reservation is keyed by (orderId, sku): a retry for the same order line with the same or a different idempotencyKey returns the original reservation and does not deduct stock again. Insufficient stock rejects without any partial deduction.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReserveInventoryRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Idempotent replay of an existing reservation.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReserveInventoryResponse" }
+              }
+            }
+          },
+          "201": {
+            "description": "New reservation created and stock deducted.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReserveInventoryResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid reservation payload or quantity (INVALID_REQUEST, INVALID_QUANTITY).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Unknown SKU (SKU_NOT_FOUND).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Not enough on-hand stock (INSUFFICIENT_STOCK).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/restocks": {
+      "post": {
+        "operationId": "restockInventory",
+        "tags": ["inventory"],
+        "summary": "Return an order line to stock for a refund",
+        "description": "Restocking is keyed by (refundId, sku): repeating the same refund never adds stock twice.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RestockInventoryRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Idempotent replay of an existing restock.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestockInventoryResponse" }
+              }
+            }
+          },
+          "201": {
+            "description": "Stock returned.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RestockInventoryResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid restock payload or quantity.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Unknown SKU (SKU_NOT_FOUND).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "409": {
+            "description": "Restock rejected by the reservation policy.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "details": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "InventoryItem": {
+        "type": "object",
+        "required": ["sku", "name", "stock"],
+        "properties": {
+          "sku": { "type": "string" },
+          "name": { "type": "string" },
+          "stock": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "Reservation": {
+        "type": "object",
+        "required": ["reservationId", "orderId", "sku", "quantity", "idempotencyKey", "status", "createdAt"],
+        "properties": {
+          "reservationId": { "type": "string" },
+          "orderId": { "type": "string" },
+          "sku": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "idempotencyKey": { "type": "string" },
+          "status": { "type": "string", "enum": ["RESERVED", "RESTOCKED"] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Restock": {
+        "type": "object",
+        "required": ["restockId", "refundId", "orderId", "sku", "quantity", "createdAt"],
+        "properties": {
+          "restockId": { "type": "string" },
+          "refundId": { "type": "string" },
+          "orderId": { "type": "string" },
+          "sku": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "InventoryListResponse": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/InventoryItem" } }
+        }
+      },
+      "InventoryItemResponse": {
+        "type": "object",
+        "required": ["sku", "name", "stock", "reservations"],
+        "properties": {
+          "sku": { "type": "string" },
+          "name": { "type": "string" },
+          "stock": { "type": "integer", "minimum": 0 },
+          "reservations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Reservation" }
+          }
+        }
+      },
+      "ReserveInventoryRequest": {
+        "type": "object",
+        "required": ["orderId", "sku", "quantity", "idempotencyKey"],
+        "properties": {
+          "orderId": { "type": "string", "minLength": 1 },
+          "sku": { "type": "string", "minLength": 1 },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "idempotencyKey": { "type": "string", "minLength": 1 }
+        }
+      },
+      "ReserveInventoryResponse": {
+        "type": "object",
+        "required": ["reservation", "remainingStock", "replayed"],
+        "properties": {
+          "reservation": { "$ref": "#/components/schemas/Reservation" },
+          "remainingStock": { "type": "integer", "minimum": 0 },
+          "replayed": { "type": "boolean" }
+        }
+      },
+      "RestockInventoryRequest": {
+        "type": "object",
+        "required": ["refundId", "orderId", "sku", "quantity"],
+        "properties": {
+          "refundId": { "type": "string", "minLength": 1 },
+          "orderId": { "type": "string", "minLength": 1 },
+          "sku": { "type": "string", "minLength": 1 },
+          "quantity": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "RestockInventoryResponse": {
+        "type": "object",
+        "required": ["restock", "remainingStock", "replayed"],
+        "properties": {
+          "restock": { "$ref": "#/components/schemas/Restock" },
+          "remainingStock": { "type": "integer", "minimum": 0 },
+          "replayed": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

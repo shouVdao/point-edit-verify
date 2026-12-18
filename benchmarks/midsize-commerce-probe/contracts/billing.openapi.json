@@ -1,0 +1,208 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Billing API",
+    "version": "0.3.0",
+    "description": "One invoice per order, priced per line with half-up fee rounding."
+  },
+  "servers": [{ "url": "http://127.0.0.1:5173", "description": "Local dev server" }],
+  "tags": [{ "name": "billing" }],
+  "paths": {
+    "/api/invoices": {
+      "get": {
+        "operationId": "listInvoices",
+        "tags": ["billing"],
+        "summary": "List issued invoices",
+        "responses": {
+          "200": {
+            "description": "All invoices, oldest first.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvoiceListResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "issueInvoice",
+        "tags": ["billing"],
+        "summary": "Issue the single invoice for an order",
+        "description": "The first call issues an invoice; every later call for the same order returns the existing invoice with replayed=true. Fee per line = roundHalfUp(line.amountCents * feeRateBps / 10000); invoice feeCents = sum of line fees; totalCents = subtotalCents + feeCents.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/IssueInvoiceRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The order already had an invoice; the existing invoice is returned.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/IssueInvoiceResponse" }
+              }
+            }
+          },
+          "201": {
+            "description": "A new invoice was issued.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/IssueInvoiceResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request payload (INVALID_REQUEST).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          },
+          "404": {
+            "description": "Order not found (ORDER_NOT_FOUND).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/invoices/{invoiceId}": {
+      "get": {
+        "operationId": "getInvoice",
+        "tags": ["billing"],
+        "summary": "Get one invoice",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "minLength": 1 },
+            "description": "Invoice identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoice with line-level fee breakdown.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Invoice" } }
+            }
+          },
+          "404": {
+            "description": "Invoice not found (INVOICE_NOT_FOUND).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "details": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "InvoiceLine": {
+        "type": "object",
+        "required": [
+          "sku",
+          "description",
+          "quantity",
+          "unitPriceCents",
+          "amountCents",
+          "feeRateBps",
+          "feeCents"
+        ],
+        "properties": {
+          "sku": { "type": "string" },
+          "description": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "unitPriceCents": { "type": "integer", "minimum": 0 },
+          "amountCents": { "type": "integer", "minimum": 0 },
+          "feeRateBps": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "feeCents": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "roundHalfUp(amountCents * feeRateBps / 10000) for this line alone."
+          }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "required": [
+          "invoiceId",
+          "orderId",
+          "customerName",
+          "currency",
+          "lines",
+          "subtotalCents",
+          "feeCents",
+          "totalCents",
+          "status",
+          "issuedAt"
+        ],
+        "properties": {
+          "invoiceId": { "type": "string" },
+          "orderId": { "type": "string" },
+          "customerName": { "type": "string" },
+          "currency": { "type": "string", "enum": ["USD"] },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/components/schemas/InvoiceLine" }
+          },
+          "subtotalCents": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Sum of line amountCents."
+          },
+          "feeCents": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Sum of line feeCents; never a rounding of the aggregated subtotal."
+          },
+          "totalCents": { "type": "integer", "minimum": 0 },
+          "status": { "type": "string", "enum": ["ISSUED"] },
+          "issuedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "IssueInvoiceRequest": {
+        "type": "object",
+        "required": ["orderId"],
+        "properties": {
+          "orderId": { "type": "string", "minLength": 1 }
+        }
+      },
+      "IssueInvoiceResponse": {
+        "type": "object",
+        "required": ["invoice", "replayed"],
+        "properties": {
+          "invoice": { "$ref": "#/components/schemas/Invoice" },
+          "replayed": { "type": "boolean" }
+        }
+      },
+      "InvoiceListResponse": {
+        "type": "object",
+        "required": ["invoices"],
+        "properties": {
+          "invoices": { "type": "array", "items": { "$ref": "#/components/schemas/Invoice" } }
+        }
+      }
+    }
+  }
+}

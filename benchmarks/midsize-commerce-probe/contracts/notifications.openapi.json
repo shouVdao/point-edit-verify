@@ -1,0 +1,185 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Notifications API",
+    "version": "0.3.0",
+    "description": "Delivered notifications and the transactional outbox. Event keys are unique; delivery is at least once."
+  },
+  "servers": [{ "url": "http://127.0.0.1:5173", "description": "Local dev server" }],
+  "tags": [{ "name": "notifications" }],
+  "paths": {
+    "/api/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "tags": ["notifications"],
+        "summary": "List delivered notifications",
+        "responses": {
+          "200": {
+            "description": "Delivered notifications, oldest first; at most one per event key.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotificationListResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/outbox": {
+      "get": {
+        "operationId": "listOutbox",
+        "tags": ["notifications"],
+        "summary": "List outbox rows, optionally filtered by status",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["PENDING", "DELIVERED"] },
+            "description": "Optional outbox status filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Outbox messages in creation order.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OutboxListResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid status filter (INVALID_QUERY).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/dispatch": {
+      "post": {
+        "operationId": "dispatchOutbox",
+        "tags": ["notifications"],
+        "summary": "Attempt delivery of every PENDING outbox message once",
+        "description": "Each pending row is passed to the dispatcher. A failure leaves the row PENDING with attempts incremented and lastError set; a success marks it DELIVERED and upserts one notification keyed by eventKey. Delivery failures are reported in the response, not thrown.",
+        "responses": {
+          "200": {
+            "description": "Result of this dispatch pass; failed rows remain PENDING for a later retry.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DispatchOutboxResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request body (INVALID_JSON).",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "details": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "NotificationRecord": {
+        "type": "object",
+        "required": ["notificationId", "eventKey", "outboxId", "topic", "title", "body", "createdAt"],
+        "properties": {
+          "notificationId": { "type": "string" },
+          "eventKey": { "type": "string" },
+          "outboxId": { "type": "string" },
+          "topic": { "type": "string" },
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "readAt": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "OutboxMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "eventKey",
+          "topic",
+          "title",
+          "body",
+          "payload",
+          "status",
+          "attempts",
+          "createdAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "eventKey": { "type": "string" },
+          "topic": { "type": "string" },
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "payload": { "type": "object", "additionalProperties": true },
+          "status": { "type": "string", "enum": ["PENDING", "DELIVERED"] },
+          "attempts": { "type": "integer", "minimum": 0 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "deliveredAt": { "type": "string", "format": "date-time" },
+          "lastError": { "type": "string" }
+        }
+      },
+      "OutboxDeliveryResult": {
+        "type": "object",
+        "required": ["outbox", "delivered"],
+        "properties": {
+          "outbox": { "$ref": "#/components/schemas/OutboxMessage" },
+          "delivered": { "type": "boolean" },
+          "notification": { "$ref": "#/components/schemas/NotificationRecord" },
+          "error": { "type": "string" }
+        }
+      },
+      "NotificationListResponse": {
+        "type": "object",
+        "required": ["notifications"],
+        "properties": {
+          "notifications": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/NotificationRecord" }
+          }
+        }
+      },
+      "OutboxListResponse": {
+        "type": "object",
+        "required": ["messages"],
+        "properties": {
+          "messages": { "type": "array", "items": { "$ref": "#/components/schemas/OutboxMessage" } }
+        }
+      },
+      "DispatchOutboxResponse": {
+        "type": "object",
+        "required": ["attempted", "delivered", "failed", "results"],
+        "properties": {
+          "attempted": { "type": "integer", "minimum": 0 },
+          "delivered": { "type": "integer", "minimum": 0 },
+          "failed": { "type": "integer", "minimum": 0 },
+          "results": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/OutboxDeliveryResult" }
+          }
+        }
+      }
+    }
+  }
+}
