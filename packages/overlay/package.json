@@ -1,0 +1,30 @@
+{
+  "name": "@pev/overlay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@pev/protocol": "workspace:*",
+    "@pev/core": "workspace:*",
+    "@pev/adapter-react": "workspace:*",
+    "@pev/adapter-vue": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.0",
+    "happy-dom": "^21.0.0"
+  },
+  "scripts": {
+    "build": "tsc -b && node scripts/bundle-boot.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  }
+}

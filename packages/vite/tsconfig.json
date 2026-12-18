@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist"
+  },
+  "references": [
+    { "path": "../protocol" },
+    { "path": "../core" },
+    { "path": "../adapters/react" },
+    { "path": "../adapters/vue" }
+  ],
+  "include": ["src"]
+}

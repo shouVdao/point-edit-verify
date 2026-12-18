@@ -1,0 +1,32 @@
+{
+  "name": "@pev/vite",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@pev/protocol": "workspace:*",
+    "@pev/core": "workspace:*",
+    "@pev/adapter-react": "workspace:*",
+    "@pev/adapter-vue": "workspace:*"
+  },
+  "peerDependencies": {
+    "vite": ">=6.0.0 <9.0.0"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  }
+}
