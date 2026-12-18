@@ -2,7 +2,7 @@
 
 > **审计原则**：“源码有类型定义”或“MCP 返回空字段”**不算**功能落地；只有具备可调用实现、负向场景测试、明确配置门禁和清晰证据边界，才标注为“是”。
 >
-> **最新状态（2026-12-18）**：v0.3 **M1.1-1～M1.1-6、M1.2-1、M1.2-2、M1.2-2.5（A/B）、M1.2-3、M1.2-4、M1.2-5、M1.2-6 与 M1.2-7 已落地并通过对应门禁**；四项 P0 假绿缺口已锁死，集中式 `VerificationSessionStore` 与共享增量异步 `WorkspaceBaselineStore` 已接管 Daemon 会话与基线生命周期；外部验证会话已通过既有 Cookie+CSRF 通道完成真实浏览器基线握手并自动观测（真实 Chromium + Vite HMR E2E，零伪造 observation）；规模微基准已用真实公共 API 实测 100/1000/10000 文件 × 1/10/64 会话。**M2-1 基准规范已批准**（[docs/v0.3-m2-benchmark-spec.md](./v0.3-m2-benchmark-spec.md)）；M2-2 工程/ harness、M2-3/M2-4、M2-5、M2-R-3 尚待完成，M3 与 V04 仍挂起。最新交接见 [v0.3 交接记录：M1.2-7](./v0.3-m1.2-7-handoff.md) 与 [M2-1 基准规范](./v0.3-m2-benchmark-spec.md)（前序见 [M1.2-6](./v0.3-m1.2-6-handoff.md)、[M1.2-5](./v0.3-m1.2-5-handoff.md) 与 [M1.2-3 → M1.2-4](./v0.3-m1.2-3-to-m1.2-4-handoff.md)）。
+> **最新状态（2026-12-18）**：v0.3 **M1.1-1～M1.1-6、M1.2-1、M1.2-2、M1.2-2.5（A/B）、M1.2-3、M1.2-4、M1.2-5、M1.2-6 与 M1.2-7 已落地并通过对应门禁**；四项 P0 假绿缺口已锁死，集中式 `VerificationSessionStore` 与共享增量异步 `WorkspaceBaselineStore` 已接管 Daemon 会话与基线生命周期；外部验证会话已通过既有 Cookie+CSRF 通道完成真实浏览器基线握手并自动观测（真实 Chromium + Vite HMR E2E，零伪造 observation）；规模微基准已用真实公共 API 实测 100/1000/10000 文件 × 1/10/64 会话。**M2-1 基准规范已批准**；**M2-2A S0 基准仓已提交**（101 文件/16 suites/42 tests 全绿，`07b9fa5`）；**M2-R-1/M2-R-2 已完成**（10 份 Reference Skill `reviewed`，独立盲审+复核）；M2-2B harness、M2-3/M2-4、M2-5 试验与 M2-R-3 尚待完成，M3 与 V04 仍挂起。最新交接见 [M1.2-7](./v0.3-m1.2-7-handoff.md)、[M2-1 规范](./v0.3-m2-benchmark-spec.md)、[M2-R 交接](./v0.3-m2-r-handoff.md) 与 [Reference Skills 索引](./reference-skills/README.md)。
 
 ## 1. 五项核心能力实现状态核实表
 
@@ -47,4 +47,10 @@
 - **M1.2-7 已完成（2026-12-18，仅基准与报告，不改产品代码）**：新增真实公共 API 微基准 `scripts/bench-scale-baseline.mjs` 与 [实测报告](./v0.3-m1.2-7-scale-benchmark.md)（两次全量 + smoke + 失败清理）。1000×64：单会话 p50 133.8ms / p95 159.3ms、max lag 14.64ms、retained 7.81MiB；10000×64：retained 严格 64MiB、860 次预算检查 0 越界、39 样本 >50ms lag 0 次、1808 uncovered 诚实声明、stop 后无泄漏；可重复性确定性字段 117/117 一致。**未关闭风险（如实记录，不当作已修）**：F3 活跃会话未 pin 可被 LRU 淘汰且 `baselineCoverage` 不回写（10k×64 active=1/evicted=63）；F6 64MiB 只约束 retained 内容字节（10k×64 GC 后堆净增 128.63MiB、RSS max 331.54MiB，含被淘汰快照 uncovered 诊断明细，未做 heap snapshot 归因）；F4 watch 变化缓存抖动、F5 warm 全量元数据遍历、F7 预算边界 uncovered 路径不确定。详见 [M1.2-7 交接](./v0.3-m1.2-7-handoff.md) §3；后两项属于 10k 文件级后续候选/待裁决，M2 的 60–120 文件（≤1MiB）不触发饱和。
 - **M2-1 已完成（2026-12-18）**：[docs/v0.3-m2-benchmark-spec.md](./v0.3-m2-benchmark-spec.md) 已批准（5 业务域/60–120 文件、T1–T6 客观 rubric、2×2 预注册/盲评/防篡改、硬闸门映射、环境可行性与 Lead 裁决）。当前无两档授权模型且 DSH subagent 无法动态注册每 run 原生 MCP 工具表，正式 2×2 按 G2 pilot/INCONCLUSIVE 处理，不得伪造跨档数据。
 - **交接边界**：`M1.2-2.5C`（按需细拆 `evidence-bundle.ts`/`openapi-diff.ts`）仍未触发（后续无频繁修改证据子模块需求）。M2-2 已开工但尚未完成（S0 部分骨架 + harness 待交付），M2-3/M2-4/M2-5/M2-R-3 尚待执行，不得误报为已完成；M3/V04 未放行。真实浏览器验收仅覆盖 Chromium 兼容内核。
+
+## 6. M2-R Reference Skills（2026-12-18）
+
+- **M2-R-1 已完成**：R1–R10 共 10 份 `reference_advisory` 草稿（R2–R10 新增 9 份）与 R2–R10 证据包位于 [docs/reference-skills/](./reference-skills/README.md)：来源固定 commit/tag、许可证、SHA-256[:12]、适用前提、尖锐反例、取舍替代、证据分级与目标最小验证测试。R1 补齐并现代化；未改 FeatureMap Schema v1、`.agent/skill` 或运行时协议，未自动注入。
+- **M2-R-2 已完成**：4 名独立盲审者对 10 份草稿做冷读适用/对抗场景与来源事实核验；作者按 must-fix 修订后原盲审者复核，**10/10 建议 `reviewed`**，收尾将状态置 `reviewed`（无 `adopted`、`verifiedInTarget` 非真）。R2–R10 原项目测试仅阅读未运行，R1 仅实跑其自身 1 条既有单测；目标最小测试仍全部待测。详见 [M2-R 交接](./v0.3-m2-r-handoff.md) 与 [reviews/](./reference-skills/reviews/R1.md)。
+- **未放行**：M2-R-3（Arm A/B/C 反例拒用/误迁移/跨层遗漏/Token 净成本）未执行；M2-R 硬闸门 INCONCLUSIVE，V04-1 与 M3 均未触发。
 - **交接验收证据**：详见 [v0.3 交接记录：M1.2-6](file:///c:/Users/33434/Documents/GitHub/point-edit-verify/docs/v0.3-m1.2-6-handoff.md)（前序见 [M1.2-5](file:///c:/Users/33434/Documents/GitHub/point-edit-verify/docs/v0.3-m1.2-5-handoff.md)、[M1.2-3 → M1.2-4](file:///c:/Users/33434/Documents/GitHub/point-edit-verify/docs/v0.3-m1.2-3-to-m1.2-4-handoff.md)、[M1.2-2.5](file:///c:/Users/33434/Documents/GitHub/point-edit-verify/docs/v0.3-m1.2-2.5-handoff.md) 与 [M1.1-6 → M1.2-2](file:///c:/Users/33434/Documents/GitHub/point-edit-verify/docs/v0.3-m1.1-6-to-m1.2-2-handoff.md)）。
