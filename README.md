@@ -1,5 +1,7 @@
 # Point. Edit. Verify.
 
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+
 **指向元素，编辑真实源码，验证修改结果。**
 
 Point. Edit. Verify. 是一个本地优先、寄生于现有 Dev Server 的真实源码可视化编辑与验证层：开发者留在原有浏览器与 IDE 中，点选页面真实渲染元素，以**可解释、可验证、可撤销的局部编辑事务**修改确定性源码；超出安全边界或开放式需求时，再通过可选集成层无缝移交外部 Coding Agent。为保持包名、CLI、路径与代码标识符简洁一致，技术命名统一采用缩写 **PEV**。
@@ -98,3 +100,9 @@ pnpm --filter @pev/example-react-vite-tw bench
 | **L1 / L2 / L3 分级回滚诚实模型** | **L1（v0.1 核心）**：Point. Edit. Verify. 快通道写盘记录改前全文与改后 `afterHash`，仅在当前磁盘哈希仍等于 `afterHash` 时允许精确恢复前像，否则报 `CONCURRENT_MODIFICATION_CONFLICT` 保留现场；**L2（非隔离 Agent）**：`L2WorkspaceSnapshotManager` 提供快照差分与备份恢复；**L3（隔离实验）**：`GitWorktreeIsolator` / `WorktreeIsolatedAgentBackend` 将 Agent 写入隔离到独立 Git Worktree。 | 针对同一可写目录中的 `A → B → C → D` 双作者并发问题：L2 恢复前强制附带 `L2SnapshotWarning`，明示可能撤销期间用户的 IDE 修改，绝不宣称“安全归因单文件回滚”；L3 默认关闭（需显式通过 `isolationGatePassed` 决策门），且合并回主分支前始终要求人工审阅与解冲突（`mergeRequiresReview: true`）。 |
 | **三层权限诚实区分** | 严格区分三类安全表述并由 `validatePermissionClaim` 校验：**`write_audit`**（事后检测：范围外写入、`package.json`/lockfile 改动、测试删除、`@ts-ignore`/`as any` 标红）、**`backend_constraint`**（后端约束）、**`workspace_isolation`**（工作区/OS 隔离）。 | `write_audit` 仅用于辅助审阅，**严禁冒充事前拦截**；`backend_constraint` 仅在目标 CLI 版本通过负向测试验证后方可标称事前拦截；`workspace_isolation` 下的产出最终仍须人工审阅后合并。 |
 | **纵深本地安全** | Daemon 严格绑定 `127.0.0.1`；Vite 中间件与 Daemon 均校验底层 TCP `socket.remoteAddress`（完全忽略 `X-Forwarded-*`）与回环 `Host`/`Origin`，防御 `vite --host` 局域网暴露与 DNS Rebinding；浏览器经受保护引导获取 `HttpOnly; SameSite=Strict; Path=/__pev` Cookie 与私有内存 `X-PEV-CSRF`（Token 绝不进 URL/`window`/`localStorage`）；`.pev/daemon.json`（`0600`，加入 `.git/info/exclude`）保存独立 `mcpToken`，与浏览器会话通道双向隔离；`propsShape` 仅上报 key/类型名；Vite 插件硬编码 `apply: 'serve'`（经生产构建零残留扫描测试验证）；全部路径经 `normalizeAndContainPath` 限制在项目根内，子进程一律 `execFile(..., { shell: false })` 并拒绝命令行凭据参数。 | v0.1 定位单机本地开发安全边界，不提供企业多租户审计或无外网 Docker 沙箱执行器（推迟至 v0.2+）。 |
+
+## 许可证
+
+本项目以 **GNU Affero General Public License v3.0**（SPDX：`AGPL-3.0-only`）开源，完整条款见 [LICENSE](./LICENSE)。
+
+AGPL-3.0 是强著佐权许可证，除软件分发场景外，也对通过网络向用户提供修改版本的情形规定了对应源代码提供义务；具体权利义务以 [LICENSE](./LICENSE) 为准。
