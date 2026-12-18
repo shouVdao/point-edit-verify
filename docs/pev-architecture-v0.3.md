@@ -199,6 +199,8 @@ sequenceDiagram
    - 设置**全局总内存预算**（如默认 64 MiB，可配置）+ LRU 回收旧非活跃快照；
    - 超出配额、过大文件或跳过目录必须记录在会话元信息 `uncoveredFiles` / `baselineCoverage` 中，**绝不把“未采集”误当成“未修改”**。
 
+> **M1.2-7 实测补充（2026-12-18，仅测量未改代码）**：当前 `maxTotalBytes`（默认 64 MiB）严格约束的是去重后 **`retainedBytes` 内容字节**，不包括快照/`uncoveredMap` 诊断元数据与 V8 对象开销。10000×64 文件时 retained 恒 ≤64 MiB、覆盖诚实（1,808 uncovered）且事件循环 max lag 13.60 ms，但 GC 后堆净增 128.63 MiB（≈2×预算）、RSS 峰值最高 331.54 MiB。另实测到：未 `pinned` 的活跃外部会话快照在预算饱和时会被 LRU 淘汰（10000×64：active=1 / evicted=63；audit/ingest 按 uncovered 降级，但 `session.baselineCoverage` 为捕获时投影、不回写且无 per-session evicted 标志），以及并发提交使预算边界的 uncovered **路径集合**不确定（计数/字节确定）。这些是 [M1.2-7 交接](./v0.3-m1.2-7-handoff.md) §3 的**未关闭风险/后续候选**：若要对 10k 文件多会话作“总内存”或“活跃会话完整基线”承诺，需先修复或缩小承诺范围；60–120 文件的 M2 基准不触发预算饱和，可继续复用当前路径。**不得把上述实测边界改写成“已满足”或据此弱化覆盖透明性要求。**
+
 ### 4.3 集中式 `VerificationSessionStore` 生命周期管理
 
 **当前缺口**：单次外部会话状态分散在 `externalVerifySessions`、`observations`、`ChangeVerifier` 内部多个 `Map` 以及 `hmrTimers` 中，TTL 淘汰容易遗漏关联资源，且缺乏文件变更后的证据版本失效机制。
@@ -307,8 +309,8 @@ flowchart LR
 | 阶段 | 核心目标 | 关键交付 | 退出硬闸门 |
 |---|---|---|---|
 | **v0.3 M1.1** | 验证结论 100% 可信（最高优先级） | 修复 4 个已复现 P0 假绿 Bug；引入 `VerificationPlan` 与四级顶层判定；统一 `matchTestToInvariant`；补齐 Vitest 套件/runner 错误与方向敏感 OpenAPI 检查及负向回归测试 | 4 个复现场景全部由独立负向测试拦截；全仓 `build`/`typecheck`/`test`/`memory:check`/`memory:sync` 全绿 |
-| **v0.3 M1.2** | 扩展规模前降低固定成本、上下文成本与耦合 | `M1.2-1`/`M1.2-2` 第一批拆分与分层 `ContextRouter`；**`M1.2-2.5` Agent 上下文成本治理**（大型测试拆分 + Daemon 独立职责预提取 + 软性规模预算）；`M1.2-3`/`M1.2-4` `VerificationSessionStore` 与共享异步 `WorkspaceBaselineStore`；`M1.2-5` 剩余拆分；`M1.2-6` 真实浏览器闭环（已落地，真实 Chromium + Vite HMR E2E，含心跳/HMR/整页重载竞态）；`M1.2-7` 100/1000/10000 文件微基准（待执行） | 真实浏览器自动观测 E2E 通过（零人工伪造观测）；公共导出 100% 兼容；1000 文件级创建外部会话不阻塞且内存受全局预算约束（M1.2-7 待验证） |
-| **v0.3 M2** | 用规模化数据决定后续投入 | 构建 60–120+ 文件、4–5 业务域（含跨目录同名文件）全栈基准工程；强模型 × 轻量快模型 × Arm A / Arm B 交叉实测（原生 MCP）；**附小规模对照实验：Symbol-level Context Routing（基于 Oxc + StaticImportGraph + Feature Map 返回相关符号/契约/测试名，将数千行文件级上下文压缩到百行符号级）** | 在中等规模仓或快模型上：Arm B 首次定位准确率 > Arm A、误报通过率 <= Arm A、T2–T5 工具调用与总耗时不显著劣于 Arm A、扣除 Skill 维护成本后净收益为正；Symbol-level 路由按实测 Token/定位率决定是否立项 |
+| **v0.3 M1.2** | 扩展规模前降低固定成本、上下文成本与耦合 | `M1.2-1`/`M1.2-2` 第一批拆分与分层 `ContextRouter`；**`M1.2-2.5` Agent 上下文成本治理**（大型测试拆分 + Daemon 独立职责预提取 + 软性规模预算）；`M1.2-3`/`M1.2-4` `VerificationSessionStore` 与共享异步 `WorkspaceBaselineStore`；`M1.2-5` 剩余拆分；`M1.2-6` 真实浏览器闭环（已落地，真实 Chromium + Vite HMR E2E，含心跳/HMR/整页重载竞态）；`M1.2-7` 100/1000/10000 文件微基准（已执行，见 [报告](./v0.3-m1.2-7-scale-benchmark.md) 与 [交接](./v0.3-m1.2-7-handoff.md)） | 真实浏览器自动观测 E2E 通过（零人工伪造观测）；公共导出 100% 兼容；1000 文件级创建外部会话不阻塞且内存受保留内容预算约束（M1.2-7：1000×64 单会话 p50 133.8ms / max lag 14.64ms / retained 7.81MiB PASS）；10k 文件场景的活跃快照淘汰/元数据内存/边界路径不确定为已知风险，不得外推为全面通过 |
+| **v0.3 M2** | 用规模化数据决定后续投入 | 已批准 [M2-1 基准规范](./v0.3-m2-benchmark-spec.md)（60–120 文件、五业务域、同名布局、T1–T6、预注册/盲评/防篡改、当前仅 G2 pilot）；待完成 M2-2 基准工程/harness、M2-3 实测、M2-4 裁决；**附小规模对照实验：Symbol-level Context Routing（基于 Oxc + StaticImportGraph + Feature Map 返回相关符号/契约/测试名，将数千行文件级上下文压缩到百行符号级）** | 在中等规模仓或快模型上：Arm B 首次定位准确率 > Arm A、误报通过率 <= Arm A、T2–T5 工具调用与总耗时不显著劣于 Arm A、扣除 Skill 维护成本后净收益为正；Symbol-level 路由按实测 Token/定位率决定是否立项。**未取得 G0 两档正式数据前，M2 硬闸门只能判 INCONCLUSIVE，不得放行 M3/V04** |
 | **v0.3 M2-R** | 小规模实证设计蒸馏价值（可与 M2 并行） | 蒸馏 10 份全栈/前端/后端 Reference Skill 草稿（R1–R10）+ 独立审阅 + 反例测试；扩展 Arm A / B / C 三臂对照（增加反例拒用与跨层遗漏指标） | 证明 Reference Skill 能降低跨层遗漏率与边界遗漏，且不会显著拉高误迁移率或 Token 净成本 |
 | **v0.3 M3** | 条件触发：受限本地后端运行时观测（Opt-in C） | **仅当 M2 数据证明**“终端日志与堆栈回溯是主要瓶颈”时启动：只读消费本地脱敏 OTel / JSONL 流，强绑定 `serviceBuildHash` / `worktreeRoot` | 默认关闭零开销；旧进程版本事件不串扰；敏感头/PII 脱敏负向测试 100% 通过 |
 | **v0.4+** | 跨项目设计知识复用平台化（数据放行） | `.agent/reference/reference-map.json`、渐进式 MCP/CLI 路由、来源哈希漂移检测、Experience Skill、更多框架扩展 | 以 M2 与 M2-R 正向 ROI 数据为前置条件 |
