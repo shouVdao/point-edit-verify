@@ -1,0 +1,96 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "PEV Full-Stack Checkout Probe API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/orders/{orderId}/pay": {
+      "post": {
+        "operationId": "payOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["idempotencyKey", "amount"],
+                "properties": {
+                  "idempotencyKey": { "type": "string" },
+                  "amount": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment completed or idempotently replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "paymentId",
+                    "orderId",
+                    "status",
+                    "remainingStock",
+                    "replayed"
+                  ],
+                  "properties": {
+                    "paymentId": { "type": "string" },
+                    "orderId": { "type": "string" },
+                    "status": { "type": "string" },
+                    "remainingStock": { "type": "integer" },
+                    "replayed": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderId}": {
+      "get": {
+        "operationId": "getOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["orderId", "sku", "quantity", "amount", "status"],
+                  "properties": {
+                    "orderId": { "type": "string" },
+                    "sku": { "type": "string" },
+                    "quantity": { "type": "integer" },
+                    "amount": { "type": "number" },
+                    "status": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

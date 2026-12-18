@@ -270,6 +270,9 @@ function isValidRuntimeObservation(value: unknown): value is RuntimeObservation 
     value.pageGeneration >= 0 &&
     isNonEmptyString(value.observedAt) &&
     typeof value.updateApplied === "boolean" &&
+    (value.appliedFiles === undefined ||
+      (Array.isArray(value.appliedFiles) &&
+        value.appliedFiles.every((f) => typeof f === "string"))) &&
     typeof value.crossedFullReload === "boolean" &&
     Array.isArray(value.events)
   );

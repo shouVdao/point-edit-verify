@@ -1,0 +1,246 @@
+{
+  "$schema": "https://pev.dev/schemas/feature-map-v2.json",
+  "version": 1,
+  "skillDir": ".agent/skill",
+  "rules": [
+    {
+      "id": "layer-boundaries",
+      "source": "declared",
+      "description": "Four-layer isolation redlines, package dependency graph, zero production leak, and single pev dev lifecycle",
+      "invariantFiles": [
+        "package.json",
+        "pnpm-workspace.yaml",
+        "packages/protocol/package.json",
+        "packages/core/package.json",
+        "packages/vite/package.json",
+        "packages/overlay/package.json",
+        "packages/daemon/package.json",
+        "packages/adapters/react/package.json",
+        "packages/adapters/vue/package.json",
+        "packages/integrations/mcp/package.json",
+        "packages/integrations/agent-runner/package.json",
+        "packages/vite/src/plugin.ts",
+        "packages/overlay/scripts/bundle-boot.mjs",
+        "packages/daemon/src/cli.ts",
+        "packages/daemon/src/vite-supervisor.ts"
+      ],
+      "files": [
+        "packages/vite/src/middleware.ts",
+        "examples/react-vite-tw/test/prod-zero-leak.test.ts"
+      ],
+      "invariants": [
+        {
+          "id": "prod-zero-leak",
+          "description": "Production vite build output contains zero data-pev-* attributes or dev scripts",
+          "severity": "critical",
+          "verification": {
+            "type": "test_command",
+            "command": "pnpm --filter @pev/example-react-vite-tw test -- test/prod-zero-leak.test.ts"
+          }
+        },
+        {
+          "id": "boot-zero-node-builtins",
+          "description": "Self-contained browser dist/boot.js bundle contains zero node:* imports",
+          "severity": "critical",
+          "verification": {
+            "type": "test_command",
+            "command": "pnpm --filter @pev/overlay build && pnpm --filter @pev/overlay test"
+          }
+        }
+      ],
+      "skills": [
+        ".agent/skill/layer-boundaries.md"
+      ]
+    },
+    {
+      "id": "anchor-utf16-patcher",
+      "source": "declared",
+      "description": "Three-layer localization, UTF-16 ranges, MagicString localized patch transactions, and Tailwind capability boundaries",
+      "invariantFiles": [
+        "packages/protocol/src/anchor.ts",
+        "packages/protocol/src/plan.ts",
+        "packages/core/src/loc.ts",
+        "packages/core/src/locator/",
+        "packages/core/src/planner/",
+        "packages/core/src/patcher/",
+        "packages/core/src/utils/hash.ts"
+      ],
+      "files": [
+        "packages/overlay/src/approx-preview.ts"
+      ],
+      "invariants": [
+        {
+          "id": "utf16-crlf-cjk-zero-drift",
+          "description": "UTF-16 offsets and MagicString localized patches leave non-target bytes untouched across CRLF/CJK/Emoji",
+          "severity": "critical",
+          "verification": {
+            "type": "test_command",
+            "command": "pnpm --filter @pev/core test -- test/utf16-and-path-guard.test.ts test/transaction-engine.test.ts"
+          }
+        }
+      ],
+      "skills": [
+        ".agent/skill/anchor-utf16-patcher.md"
+      ]
+    },
+    {
+      "id": "security-loopback-auth",
+      "source": "declared",
+      "description": "Loopback TCP enforcement, dual-channel auth isolation, anti-forgery EditPlan registry, path containment, and prop type allowlist",
+      "invariantFiles": [
+        "packages/core/src/utils/path-guard.ts",
+        "packages/daemon/src/security.ts",
+        "packages/daemon/src/server.ts",
+        "packages/daemon/src/daemon.ts",
+        "packages/daemon/src/tab-registry.ts",
+        "packages/daemon/src/edit-coordinator.ts",
+        "packages/daemon/src/lockfile.ts",
+        "packages/daemon/src/report-packer.ts",
+        "packages/daemon/src/feature-map-validator.ts",
+        "packages/daemon/src/skill-content-loader.ts",
+        "packages/vite/src/security.ts",
+        "packages/vite/src/middleware.ts",
+        "packages/overlay/src/api-client.ts"
+      ],
+      "files": [],
+      "invariants": [
+        {
+          "id": "loopback-and-dual-channel-auth",
+          "description": "Non-loopback requests, DNS rebinding, URL tokens, forged EditPlans, and cross-channel credentials are rejected",
+          "severity": "critical",
+          "verification": {
+            "type": "test_command",
+            "command": "pnpm --filter @pev/daemon test -- test/security-negative.test.ts && pnpm --filter @pev/vite test -- test/security.test.ts"
+          }
+        }
+      ],
+      "skills": [
+        ".agent/skill/security-loopback-auth.md"
+      ]
+    },
+    {
+      "id": "verifier-7-states",
+      "source": "declared",
+      "description": "Per-changeId baseline diffing, 8-state VerificationStatus semantics, HMR expectedFiles attribution, and Top-Layer Crash Rescue",
+      "invariantFiles": [
+        "packages/protocol/src/verification.ts",
+        "packages/core/src/verifier/",
+        "packages/overlay/src/runtime-observer.ts",
+        "packages/overlay/src/crash-rescue.ts",
+        "packages/vite/src/hmr-bridge.ts"
+      ],
+      "files": [
+        "packages/overlay/src/overlay-app.ts",
+        "packages/overlay/src/boot-entry.ts"
+      ],
+      "invariants": [
+        {
+          "id": "hmr-expected-files-attribution",
+          "description": "Unrelated HMR updates never falsely confirm updateApplied or checks_passed for an active changeId",
+          "severity": "critical",
+          "verification": {
+            "type": "test_command",
+            "command": "pnpm --filter @pev/core test -- test/verifier/ && pnpm --filter @pev/overlay test"
+          }
+        }
+      ],
+      "skills": [
+        ".agent/skill/verifier-7-states.md"
+      ]
+    },
+    {
+      "id": "rollback-and-permissions",
+      "source": "declared",
+      "description": "Dual-author A->B->C->D concurrency boundaries, L1/L2/L3 rollback honesty, and 3-layer permission claim validation",
+      "invariantFiles": [
+        "packages/protocol/src/ports.ts",
+        "packages/protocol/src/session.ts",
+        "packages/core/src/journal/undo-journal.ts",
+        "packages/core/src/journal/workspace-snapshot.ts",
+        "packages/core/src/journal/worktree-isolation.ts",
+        "packages/integrations/agent-runner/src/"
+      ],
+      "files": [
+        "packages/integrations/agent-runner/"
+      ],
+      "invariants": [
+        {
+          "id": "dual-author-rollback-honesty",
+          "description": "Concurrent A->B->C->D edits never silently overwrite user changes; L3 worktree enforces isolationGatePassed and mergeRequiresReview",
+          "severity": "critical",
+          "verification": {
+            "type": "test_command",
+            "command": "pnpm --filter @pev/core test -- test/dual-author-isolation-probe.test.ts && pnpm --filter @pev/agent-runner test"
+          }
+        }
+      ],
+      "skills": [
+        ".agent/skill/rollback-and-permissions.md"
+      ]
+    },
+    {
+      "id": "framework-adapters",
+      "source": "declared",
+      "description": "Native-HTML-only instrumentation, React 18/19 Fiber without _debugSource, and Vue 3 zero-warning locator/fast-path rules",
+      "invariantFiles": [
+        "packages/adapters/react/src/",
+        "packages/adapters/vue/src/",
+        "packages/overlay/src/inspector.ts"
+      ],
+      "files": [
+        "packages/adapters/react/",
+        "packages/adapters/vue/"
+      ],
+      "invariants": [
+        {
+          "id": "native-html-only-zero-vue-warnings",
+          "description": "Only native HTML elements receive data-pev-loc; Vue 3 multi-root and inheritAttrs:false components emit zero warnings",
+          "severity": "critical",
+          "verification": {
+            "type": "test_command",
+            "command": "pnpm --filter @pev/adapter-react test && pnpm --filter @pev/adapter-vue test"
+          }
+        }
+      ],
+      "skills": [
+        ".agent/skill/framework-adapters.md"
+      ]
+    },
+    {
+      "id": "mcp-and-audit",
+      "source": "declared",
+      "description": "Read-only MCP Pull bridge, ContextRouter (.agent/skill), external verify sessions, and tiered post-hoc write_audit checks",
+      "invariantFiles": [
+        "packages/protocol/src/context.ts",
+        "packages/integrations/mcp/src/",
+        "packages/daemon/src/mcp-handler.ts",
+        "packages/daemon/src/context-router.ts",
+        "packages/daemon/src/feature-map-validator.ts",
+        "packages/daemon/src/feature-matcher.ts",
+        "packages/daemon/src/skill-content-loader.ts",
+        "packages/daemon/src/evidence-ingestion.ts",
+        "packages/daemon/src/audit-coordinator.ts",
+        "packages/daemon/src/report-packer.ts",
+        "packages/core/src/journal/write-audit.ts"
+      ],
+      "files": [
+        "packages/integrations/mcp/",
+        "scripts/check-memory-sync.mjs"
+      ],
+      "invariants": [
+        {
+          "id": "mcp-readonly-and-write-audit-honesty",
+          "description": "MCP exposes only read-only/post-hoc/memory-baseline tools; ContextRouter enforces realpath containment and quotas; write_audit never claims pre-execution enforcement",
+          "severity": "critical",
+          "verification": {
+            "type": "test_command",
+            "command": "pnpm --filter @pev/mcp test && pnpm --filter @pev/daemon test -- test/context/ && pnpm --filter @pev/core test -- test/workspace-snapshot-and-audit.test.ts"
+          }
+        }
+      ],
+      "skills": [
+        ".agent/skill/mcp-and-audit.md"
+      ]
+    }
+  ]
+}

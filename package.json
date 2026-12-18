@@ -11,7 +11,10 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "clean": "pnpm -r clean"
+    "clean": "pnpm -r clean",
+    "memory:check": "node scripts/check-memory-sync.mjs --validate",
+    "memory:sync": "node scripts/check-memory-sync.mjs --check",
+    "memory:resolve": "node scripts/check-memory-sync.mjs --resolve"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

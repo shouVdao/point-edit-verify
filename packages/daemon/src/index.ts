@@ -41,6 +41,7 @@ export {
 
 export {
   MCP_PROTOCOL_VERSION,
+  ModeDisabledError,
   PEV_DAEMON_MCP_TOOLS,
   handleMcpJsonRpcPayload,
   type DaemonMcpToolDefinition,
@@ -48,9 +49,46 @@ export {
   type JsonRpcId,
   type JsonRpcResponse,
   type McpAuditRequest,
+  type McpBeginExternalVerifyRequest,
   type McpDaemonContext,
+  type McpFeatureContextRequest,
   type McpHandleResult,
+  type McpIngestCheckReportRequest,
+  type McpIngestCheckReportResult,
 } from "./mcp-handler.js";
+
+export {
+  DEFAULT_FEATURE_MAP_FILENAME,
+  DEFAULT_MAX_BYTES_PER_SKILL,
+  DEFAULT_MAX_SKILLS,
+  DEFAULT_MAX_TOTAL_BYTES,
+  DEFAULT_SKILL_DIR,
+  FeatureMapValidationError,
+  HARD_MAX_SKILLS,
+  TRUTH_HIERARCHY_NOTICE,
+  clearContextRouterCaches,
+  clearFeatureSkillContentCache,
+  clearValidatedFeatureMapCache,
+  getFeatureSkillContentCacheSize,
+  loadFeatureMap,
+  loadFeatureMapSync,
+  loadValidatedFeatureMap,
+  matchFeatureMetadata,
+  resolveFeatureContent,
+  resolveFeatureContext,
+  resolveFeatureInvariants,
+  resolveFeatureInvariantsForFilesSync,
+  resolveFeatureMetadata,
+  resolveSelectionFeatureSummary,
+  validateFeatureMapConfig,
+  type FeatureSkillMetadata,
+  type LoadedFeatureMap,
+  type ResolveFeatureContentInput,
+  type ResolveFeatureContextInput,
+  type ResolveFeatureInvariantsInput,
+  type ResolveFeatureMetadataInput,
+  type ResolvedFeatureMetadata,
+} from "./context-router.js";
 
 export {
   createDaemonHttpServer,
@@ -81,7 +119,22 @@ export {
 } from "./vite-supervisor.js";
 
 export {
+  DEFAULT_AUTO_DISCOVER_MAX_FILES,
+  EvidenceFileReadError,
+  MAX_EVIDENCE_FILE_BYTES,
+  assertAllowedEvidencePath,
+  packEvidenceBundleFromDisk,
+  readContainedEvidenceFile,
+  writeContainedEvidenceBundleFile,
+  type PackEvidenceBundleFromDiskOptions,
+  type PackEvidenceBundleFromDiskResult,
+  type ReadContainedEvidenceFileResult,
+} from "./report-packer.js";
+
+export {
   parseCliArgs,
   runCli,
+  type CliIoStreams,
   type ParsedCliCommand,
+  type ParsedReportPackOptions,
 } from "./cli.js";

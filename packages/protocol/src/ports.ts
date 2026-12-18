@@ -13,6 +13,11 @@ export interface FileSystemPort {
   readFile(relativePath: string): Promise<string>;
   /** Writes content atomically (e.g. temp file + rename on POSIX/Windows). */
   writeFileAtomic(relativePath: string, content: string): Promise<void>;
+  /**
+   * Optional read-only modification time query (epoch milliseconds) used for
+   * secondary anti-forgery verification against test report start timestamps.
+   */
+  getFileMtimeMs?(relativePath: string): Promise<number | null>;
 }
 
 export interface SyntaxValidationResult {

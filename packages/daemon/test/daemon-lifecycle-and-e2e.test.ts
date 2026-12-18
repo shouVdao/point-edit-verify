@@ -267,6 +267,11 @@ describe("@pev/daemon lifecycle, E2E browser flow, MCP channel & Vite supervisor
       startedAt: reg.startedAt,
       vitePort: 5173,
       connectedTabs: 0,
+      enabledModes: {
+        headlessContext: false,
+        contractAndTestEvidence: false,
+        backendRuntimeObservability: false,
+      },
     });
 
     // /boot.js returns JS with no-store cache policy and supports HEAD with exact Content-Length
@@ -681,6 +686,9 @@ describe("@pev/daemon lifecycle, E2E browser flow, MCP channel & Vite supervisor
       "pev_get_verification",
       "pev_get_journal",
       "pev_audit_changes",
+      "pev_get_feature_context",
+      "pev_begin_external_verify",
+      "pev_ingest_check_report",
     ]);
 
     const mcpSelectionRpc = await mcpClient.callTool(
@@ -825,7 +833,9 @@ describe("@pev/daemon lifecycle, E2E browser flow, MCP channel & Vite supervisor
     };
     expect(journalJson.entries.every((e) => e.status === "reverted")).toBe(true);
 
-    // 10. Vue 3 v0.1 locator-only boundary via /api/selection and /api/plan
+    // 10. Vue 3 v0.2 static fast-path E2E via /api/selection, /api/plan, /api/apply, and /api/undo
+    const vueFilePath = path.join(projectRoot, vueAnchor.file);
+    const vueOriginal = await readFile(vueFilePath, "utf8");
     const vueSelRes = await fetch(`${baseUrl}/api/selection`, {
       method: "POST",
       headers: browserHeaders,
@@ -840,8 +850,8 @@ describe("@pev/daemon lifecycle, E2E browser flow, MCP channel & Vite supervisor
       ok: true;
       selection: SelectionSnapshot;
     };
-    expect(vueSelJson.selection.capability.canPlan).toBe(false);
-    expect(vueSelJson.selection.capability.operations).toEqual([]);
+    expect(vueSelJson.selection.capability.canPlan).toBe(true);
+    expect(vueSelJson.selection.capability.operations).toContain("replace_text");
 
     const vuePlanRes = await fetch(`${baseUrl}/api/plan`, {
       method: "POST",
@@ -858,9 +868,29 @@ describe("@pev/daemon lifecycle, E2E browser flow, MCP channel & Vite supervisor
     });
     expect(vuePlanRes.status).toBe(200);
     const vuePlan = (await vuePlanRes.json()) as PlanResult;
-    expect(vuePlan.ok).toBe(false);
-    if (!vuePlan.ok) {
-      expect(vuePlan.code).toBe("UNSUPPORTED_OPERATION");
+    expect(vuePlan.ok).toBe(true);
+    if (vuePlan.ok) {
+      const vueApplyRes = await fetch(`${baseUrl}/api/apply`, {
+        method: "POST",
+        headers: browserHeaders,
+        body: JSON.stringify({ plan: vuePlan.plan }),
+      });
+      expect(vueApplyRes.status).toBe(200);
+      const vueApplyJson = (await vueApplyRes.json()) as {
+        apply: { ok: boolean };
+      };
+      expect(vueApplyJson.apply.ok).toBe(true);
+      const updatedVue = await readFile(vueFilePath, "utf8");
+      expect(updatedVue).toContain("Updated Vue");
+
+      const vueUndoRes = await fetch(`${baseUrl}/api/undo`, {
+        method: "POST",
+        headers: browserHeaders,
+        body: JSON.stringify({ changeId: "chg_vue_1" }),
+      });
+      expect(vueUndoRes.status).toBe(200);
+      expect(((await vueUndoRes.json()) as UndoResult).ok).toBe(true);
+      expect(await readFile(vueFilePath, "utf8")).toBe(vueOriginal);
     }
   });
 

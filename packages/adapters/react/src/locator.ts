@@ -32,8 +32,10 @@ import {
   findJsxAttributes,
   hasJsxSpreadAttribute,
   matchStaticArrayJoin,
+  matchStaticHelperCall,
   parseReactSource,
   type StaticArrayJoinClassName,
+  type StaticHelperClassName,
 } from "./ast.js";
 
 export const TAILWIND_RESPONSIVE_PREFIXES = [
@@ -183,11 +185,22 @@ type StaticClassNameSource =
   | { kind: "string_literal"; literal: StringLiteral; rawInner: string }
   | { kind: "template_literal"; template: TemplateLiteral; rawInner: string }
   | { kind: "array_join"; arrayJoin: StaticArrayJoinClassName }
+  | { kind: "static_helper_call"; helperCall: StaticHelperClassName }
   | { kind: "dynamic"; reason: string };
+
+export interface ReactAstLocatorOptions {
+  /**
+   * Explicit opt-in allowlist of class helper function identifiers (e.g. `["clsx", "twMerge"]`)
+   * permitted for provably static string-literal calls. Defaults to `[]` (never guesses `cn()`).
+   */
+  allowedClassHelpers?: readonly string[];
+}
 
 export interface AnalyzeReactCapabilityOptions {
   observedInstances: number;
   staticReferrers: number | null;
+  /** Explicit allowlist of static class helper identifiers (defaults to `[]`). */
+  allowedClassHelpers?: readonly string[];
 }
 
 function isKnownResponsivePrefix(
@@ -413,7 +426,8 @@ function sameModifiers(a: readonly string[], b: readonly string[]): boolean {
 
 function classifyClassNameAttribute(
   opening: JSXOpeningElement,
-  content: string
+  content: string,
+  allowedClassHelpers?: readonly string[]
 ): StaticClassNameSource {
   const attrs = findJsxAttributes(opening, "className");
   if (attrs.length === 0) {
@@ -463,6 +477,10 @@ function classifyClassNameAttribute(
     const arrayJoin = matchStaticArrayJoin(expr);
     if (arrayJoin) {
       return { kind: "array_join", arrayJoin };
+    }
+    const helperCall = matchStaticHelperCall(expr, allowedClassHelpers);
+    if (helperCall) {
+      return { kind: "static_helper_call", helperCall };
     }
     return {
       kind: "dynamic",
@@ -823,7 +841,8 @@ function applyBaseReplacement(
 function resolveReplaceClassToken(
   element: JSXElement,
   content: string,
-  payload: ReplaceClassTokenRequest
+  payload: ReplaceClassTokenRequest,
+  allowedClassHelpers?: readonly string[]
 ): ResolvedSubTarget | UnresolvedSubTarget {
   const opening = element.openingElement;
 
@@ -836,7 +855,11 @@ function resolveReplaceClassToken(
     };
   }
 
-  const classSource = classifyClassNameAttribute(opening, content);
+  const classSource = classifyClassNameAttribute(
+    opening,
+    content,
+    allowedClassHelpers
+  );
   if (classSource.kind === "dynamic") {
     return {
       ok: false,
@@ -891,8 +914,19 @@ function resolveReplaceClassToken(
     };
   }
 
-  // Static array join: className={["px-4", "py-2"].join(" ")}
-  const { array, elements } = classSource.arrayJoin;
+  // Static array join OR explicit allowlisted static helper call (e.g. clsx("px-4", "py-2"))
+  const containerStart =
+    classSource.kind === "array_join"
+      ? classSource.arrayJoin.array.start + 1
+      : content.indexOf("(", classSource.helperCall.call.callee.end) + 1;
+  const containerEnd =
+    classSource.kind === "array_join"
+      ? classSource.arrayJoin.array.end - 1
+      : classSource.helperCall.call.end - 1;
+  const elements =
+    classSource.kind === "array_join"
+      ? classSource.arrayJoin.elements
+      : classSource.helperCall.args;
   const elementTokenLists = elements.map((el) =>
     el.value.trim().split(/\s+/).filter(Boolean)
   );
@@ -942,32 +976,28 @@ function resolveReplaceClassToken(
       };
     }
 
-    // Fallback when deduplicating across multiple array items: rewrite only the array inner range.
+    // Fallback when deduplicating across multiple items: rewrite only the inner list range.
     const quote = detectQuoteStyle(content, elements[0]);
-    const arrayInnerStart = array.start + 1;
-    const arrayInnerEnd = array.end - 1;
-    const expectedText = content.slice(arrayInnerStart, arrayInnerEnd);
+    const expectedText = content.slice(containerStart, containerEnd);
     const replacement = computed.mutation.nextTokens
       .map((tok) => `${quote}${tok}${quote}`)
       .join(", ");
 
     return {
       ok: true,
-      targetRange: [arrayInnerStart, arrayInnerEnd] as const,
+      targetRange: [containerStart, containerEnd] as const,
       expectedText,
       replacement,
       description,
     };
   }
 
-  // Appending a new token to the array literal.
+  // Appending a new token to the array/helper argument list.
   if (flatTokens.includes(finalToken)) {
-    const arrayInnerStart = array.start + 1;
-    const arrayInnerEnd = array.end - 1;
-    const expectedText = content.slice(arrayInnerStart, arrayInnerEnd);
+    const expectedText = content.slice(containerStart, containerEnd);
     return {
       ok: true,
-      targetRange: [arrayInnerStart, arrayInnerEnd] as const,
+      targetRange: [containerStart, containerEnd] as const,
       expectedText,
       replacement: expectedText,
       description,
@@ -976,19 +1006,17 @@ function resolveReplaceClassToken(
 
   const quote = detectQuoteStyle(content, elements[0]);
   if (elements.length === 0) {
-    const arrayInnerStart = array.start + 1;
-    const arrayInnerEnd = array.end - 1;
     return {
       ok: true,
-      targetRange: [arrayInnerStart, arrayInnerEnd] as const,
-      expectedText: content.slice(arrayInnerStart, arrayInnerEnd),
+      targetRange: [containerStart, containerEnd] as const,
+      expectedText: content.slice(containerStart, containerEnd),
       replacement: `${quote}${finalToken}${quote}`,
       description,
     };
   }
 
   const lastEl = elements[elements.length - 1]!;
-  const trailingSlice = content.slice(lastEl.end, array.end - 1);
+  const trailingSlice = content.slice(lastEl.end, containerEnd);
   const trailingCommaIdx = trailingSlice.indexOf(",");
   if (trailingCommaIdx !== -1) {
     const insertPos = lastEl.end + trailingCommaIdx + 1;
@@ -1477,6 +1505,14 @@ function isStaticStyleAttribute(attr: JSXAttribute): boolean {
  * sub-node target resolution.
  */
 export class ReactAstLocator implements AstNodeLocatorPort {
+  private readonly allowedClassHelpers: readonly string[];
+
+  constructor(options: ReactAstLocatorOptions = {}) {
+    this.allowedClassHelpers = options.allowedClassHelpers
+      ? [...options.allowedClassHelpers]
+      : [];
+  }
+
   async findCandidatesByFingerprint(
     relativePath: string,
     content: string,
@@ -1534,7 +1570,12 @@ export class ReactAstLocator implements AstNodeLocatorPort {
 
     switch (payload.operation) {
       case "replace_class_token":
-        return resolveReplaceClassToken(matched.element, content, payload);
+        return resolveReplaceClassToken(
+          matched.element,
+          content,
+          payload,
+          this.allowedClassHelpers
+        );
       case "replace_style_property":
         return resolveReplaceStyleProperty(matched.element, content, payload);
       case "replace_text":
@@ -1599,7 +1640,11 @@ export function analyzeReactNodeCapability(
   const hasSpread = hasJsxSpreadAttribute(opening);
 
   const classAttrs = findJsxAttributes(opening, "className");
-  const classSource = classifyClassNameAttribute(opening, content);
+  const classSource = classifyClassNameAttribute(
+    opening,
+    content,
+    options.allowedClassHelpers
+  );
 
   let externalClassNamePassed = hasSpread;
   if (!externalClassNamePassed && classSource.kind === "dynamic" && classAttrs.length === 1) {
@@ -1625,7 +1670,8 @@ export function analyzeReactNodeCapability(
   const hasStaticClass =
     classSource.kind === "string_literal" ||
     classSource.kind === "template_literal" ||
-    classSource.kind === "array_join";
+    classSource.kind === "array_join" ||
+    classSource.kind === "static_helper_call";
 
   let hasDynamicChildren = false;
   let hasNestedElements = false;

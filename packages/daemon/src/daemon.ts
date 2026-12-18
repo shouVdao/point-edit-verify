@@ -1,16 +1,20 @@
 import { createHash, randomBytes } from "node:crypto";
-import { readdir, readFile, stat } from "node:fs/promises";
+import {
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
+import { readFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  ReactAstLocator,
-  analyzeReactNodeCapability,
-} from "@pev/adapter-react";
+import { ReactAstLocator } from "@pev/adapter-react";
 import {
   VueAstLocator,
-  analyzeVueNodeCapability,
+  createVueSyntaxValidator,
 } from "@pev/adapter-vue";
 import {
   ChangeVerifier,
@@ -20,41 +24,68 @@ import {
   OxcSyntaxValidator,
   PathEscapeError,
   StaticImportGraph,
-  auditWorkspaceChanges,
-  createEditPlan,
-  verifyOrRelocateAnchor,
+  createVerificationPlan,
+  normalizeWorktreeRoot,
+  sha256,
 } from "@pev/core";
 import type {
-  AstNodeLocatorPort,
   DaemonHealthResponse,
   DaemonRegistration,
-  EditCapability,
-  EditPlan,
+  ExternalVerificationSession,
+  FeatureContextResult,
+  PevModesConfig,
   PlanResult,
   RuntimeBaseline,
-  RuntimeInstance,
   RuntimeObservation,
   SelectionSnapshot,
-  SourceAnchor,
   StaticImpactReport,
-  TabRegistration,
+  SyntaxValidatorPort,
   TransactionJournalEntry,
   UndoResult,
   VerificationEvidence,
   WriteAuditReport,
 } from "@pev/protocol";
 import {
+  IGNORED_SCAN_DIRS,
+  MAX_BASELINE_FILE_BYTES,
+  auditWorkspaceForDaemon,
+  collectProjectFiles,
+  readTextFileForBaseline,
+} from "./audit-coordinator.js";
+import {
+  DEFAULT_SKILL_DIR,
+  resolveFeatureContext,
+  resolveFeatureInvariants,
+} from "./context-router.js";
+import {
+  DEFAULT_MAX_ISSUED_PLANS,
+  DEFAULT_PLAN_TTL_MS,
+  EditCoordinator,
+  computePlanDigest,
+  isProtectedInternalPath,
+} from "./edit-coordinator.js";
+import {
+  ingestCheckReportForDaemon,
+  isRequiredInvariantRef,
+} from "./evidence-ingestion.js";
+import {
   acquireDaemonLockfile,
   computeProjectId,
   releaseDaemonLockfile,
 } from "./lockfile.js";
-import type { McpAuditRequest } from "./mcp-handler.js";
+import {
+  ModeDisabledError,
+  type McpAuditRequest,
+  type McpBeginExternalVerifyRequest,
+  type McpFeatureContextRequest,
+  type McpIngestCheckReportRequest,
+  type McpIngestCheckReportResult,
+} from "./mcp-handler.js";
 import {
   BrowserSessionStore,
   DAEMON_BIND_HOST,
   buildAllowedOrigins,
   generateSecretToken,
-  timingSafeEqualString,
 } from "./security.js";
 import {
   createDaemonHttpServer,
@@ -65,13 +96,19 @@ import {
   type SelectionRequestInput,
   type TabHeartbeatInput,
 } from "./server.js";
+import {
+  ALLOWED_PROP_TYPE_NAMES,
+  DEFAULT_TAB_TTL_MS,
+  TabRegistry,
+  sanitizePropsShape,
+} from "./tab-registry.js";
 
-const IGNORED_SCAN_DIRS: ReadonlySet<string> = new Set([
-  "node_modules",
-  ".git",
-  "dist",
-  ".pev",
-]);
+export {
+  ALLOWED_PROP_TYPE_NAMES,
+  computePlanDigest,
+  isProtectedInternalPath,
+  sanitizePropsShape,
+};
 
 const IMPORT_GRAPH_EXTENSIONS: ReadonlySet<string> = new Set([
   ".ts",
@@ -86,77 +123,11 @@ const IMPORT_GRAPH_EXTENSIONS: ReadonlySet<string> = new Set([
   ".json",
 ]);
 
-const MAX_BASELINE_FILE_BYTES = 2 * 1024 * 1024; // 2 MiB
-const DEFAULT_TAB_TTL_MS = 30_000;
+const MAX_SESSION_BASELINE_TOTAL_BYTES = 32 * 1024 * 1024; // 32 MiB per session snapshot
 const DEFAULT_HMR_TIMEOUT_MS = 5_000;
-const DEFAULT_PLAN_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const DEFAULT_MAX_ISSUED_PLANS = 256;
-
-const FORGED_OR_UNKNOWN_PLAN_MESSAGE =
-  "EditPlan was not issued by this Daemon, was tampered with, expired, or was already consumed.";
-
-/**
- * Strict allowlist of legitimate type-name labels emitted by `@pev/adapter-react`,
- * `@pev/adapter-vue`, and standard JavaScript runtime type classifiers.
- * Any unrecognized client string (e.g. raw secrets, emails, PII) is normalized to `"unknown"`.
- */
-export const ALLOWED_PROP_TYPE_NAMES: ReadonlySet<string> = new Set([
-  // Lowercase primitive & adapter labels
-  "string",
-  "number",
-  "boolean",
-  "function",
-  "array",
-  "object",
-  "null",
-  "undefined",
-  "symbol",
-  "bigint",
-  "react_element",
-  "vue_vnode",
-  "date",
-  "regexp",
-  "map",
-  "set",
-  "promise",
-  "error",
-  "element",
-  "node",
-  "unknown",
-  // Standard PascalCase JS / adapter constructor type labels
-  "Object",
-  "Array",
-  "Date",
-  "RegExp",
-  "Map",
-  "Set",
-  "Promise",
-  "Error",
-  "Function",
-  "Symbol",
-  "ReactElement",
-  "VNode",
-  "ArrayBuffer",
-  "SharedArrayBuffer",
-  "DataView",
-  "TypedArray",
-  "Int8Array",
-  "Uint8Array",
-  "Uint8ClampedArray",
-  "Int16Array",
-  "Uint16Array",
-  "Int32Array",
-  "Uint32Array",
-  "Float16Array",
-  "Float32Array",
-  "Float64Array",
-  "BigInt64Array",
-  "BigUint64Array",
-  "URL",
-  "URLSearchParams",
-  "WeakMap",
-  "WeakSet",
-]);
+const DEFAULT_EXTERNAL_VERIFY_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const DEFAULT_MAX_EXTERNAL_VERIFY_SESSIONS = 64;
+const DEFAULT_MAX_EXPIRED_SESSION_TOMBSTONES = 512;
 
 export interface PevDaemonOptions {
   projectRoot: string;
@@ -187,52 +158,118 @@ export interface PevDaemonOptions {
   bootScriptLoader?: () => Promise<string>;
   /** Optional PID liveness check override for lockfile testing. */
   isProcessAliveImpl?: (pid: number) => boolean;
+  /** Optional explicit allowlist of React static class helpers (e.g. ["clsx", "twMerge"]; default []). */
+  allowedClassHelpers?: readonly string[];
+  /** Optional relative repository directory for Feature Skills (default ".agent/skill"). */
+  skillDir?: string;
+  /** Maximum age of an in-memory external verification session (default 10 minutes). */
+  externalVerifyTtlMs?: number;
+  /**
+   * Explicit opt-in mode configuration (all default to false in Core Mode).
+   * See `docs/optional-modes-guide.md` for transparent pros, cons, and costs.
+   */
+  modes?: PevModesConfig;
   now?: () => string;
   nowMs?: () => number;
 }
 
-interface TrackedTab {
-  registration: TabRegistration;
-  lastSeenMs: number;
+interface TrackedExternalVerifySession {
+  session: ExternalVerificationSession;
+  expiresAtMs: number;
+  /** Session-scoped workspace text snapshot captured when `beginExternalVerification` ran. */
+  fileBaseline: Map<string, string>;
+  /**
+   * Live SHA-256 hashes of observed watched frontend files captured at the moment
+   * browser runtime confirmed `checks_passed`, used to invalidate stale green verdicts
+   * if those files are modified again without a new observation.
+   */
+  observedFileHashes?: Record<string, string>;
 }
 
-interface IssuedEditPlanRecord {
-  planDigest: string;
-  plan: EditPlan;
-  issuedAtMs: number;
+function isFrontendUiRelativePath(normalizedPath: string): boolean {
+  if (
+    /(?:^|\/)(?:test|tests|__tests__|server|backend|api|contracts|scripts)\//i.test(
+      normalizedPath
+    ) ||
+    /\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(normalizedPath)
+  ) {
+    return false;
+  }
+  return /\.(?:tsx|jsx|vue|css|scss|sass|less|html)$/i.test(normalizedPath);
+}
+
+function resolveObservedAppliedFileToRelative(
+  rawPath: string,
+  projectRoot: string
+): string | null {
+  const withoutQuery = (rawPath.split(/[?#]/, 1)[0] ?? rawPath)
+    .replaceAll("\\", "/")
+    .trim();
+  if (withoutQuery.length === 0) {
+    return null;
+  }
+  let absCandidate: string | null = null;
+  if (withoutQuery.startsWith("/@fs/")) {
+    let rest = withoutQuery.slice("/@fs/".length);
+    if (/^\/[A-Za-z]:\//.test(rest)) {
+      rest = rest.slice(1);
+    } else if (!/^[A-Za-z]:\//.test(rest) && !rest.startsWith("/")) {
+      rest = `/${rest}`;
+    }
+    absCandidate = rest.replace(/^([A-Za-z]):\//, (_m, d: string) => `${d.toLowerCase()}:/`);
+  } else if (/^[A-Za-z]:\//.test(withoutQuery)) {
+    absCandidate = withoutQuery.replace(
+      /^([A-Za-z]):\//,
+      (_m, d: string) => `${d.toLowerCase()}:/`
+    );
+  }
+  if (absCandidate !== null) {
+    const normalizedRoot = normalizeWorktreeRoot(projectRoot);
+    if (absCandidate.startsWith(`${normalizedRoot}/`)) {
+      return absCandidate.slice(normalizedRoot.length + 1);
+    }
+    return null;
+  }
+  const rel = withoutQuery.replace(/^\.\//, "").replace(/^\/+/, "");
+  return rel.length > 0 ? rel : null;
 }
 
 /**
- * Returns `true` if a normalized project-relative POSIX path targets Point. Edit. Verify. or Git
- * internal metadata (`.pev`, `.pev/...`, `.git`, `.git/...`).
- * Case-insensitive segment check protects Windows/macOS filesystems as well as POSIX.
+ * Strictly read-only, lexical + lstat(no-symlink) + realpath contained live SHA-256
+ * reader used to detect post-evidence file drift without risking symlink escape.
  */
-export function isProtectedInternalPath(normalizedPath: string): boolean {
-  const segments = normalizedPath.split("/");
-  return segments.some((segment) => {
-    const lower = segment.toLowerCase();
-    return lower === ".pev" || lower === ".git";
-  });
-}
-
-/**
- * Computes a deterministic canonical SHA-256 hex digest over ALL critical EditPlan fields
- * to guarantee that `/api/apply` can ONLY execute unmodified, server-issued EditPlans.
- */
-export function computePlanDigest(plan: EditPlan): string {
-  const canonicalPayload = JSON.stringify([
-    plan.changeId,
-    plan.anchorId,
-    plan.file,
-    plan.baseFileHash,
-    [plan.targetRange[0], plan.targetRange[1]],
-    plan.expectedText,
-    plan.replacement,
-    plan.operation,
-    plan.scope,
-    plan.observedInstances,
-  ]);
-  return createHash("sha256").update(canonicalPayload, "utf8").digest("hex");
+function readContainedFileHashSync(
+  projectRoot: string,
+  fs: NodeFileSystemPort,
+  rawFile: string
+): string | null {
+  try {
+    const normalized = fs.normalizeProjectPath(rawFile);
+    if (isProtectedInternalPath(normalized)) {
+      return null;
+    }
+    const absPath = path.resolve(projectRoot, normalized);
+    const lstatInfo = lstatSync(absPath);
+    if (lstatInfo.isSymbolicLink() || !lstatInfo.isFile()) {
+      return null;
+    }
+    const realRoot = realpathSync(projectRoot);
+    const realTarget = realpathSync(absPath);
+    const rel = path.relative(realRoot, realTarget);
+    if (
+      rel === "" ||
+      rel === "." ||
+      rel === ".." ||
+      rel.startsWith(`..${path.sep}`) ||
+      rel.startsWith("../") ||
+      path.isAbsolute(rel)
+    ) {
+      return null;
+    }
+    return sha256(readFileSync(realTarget, "utf8"));
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -269,66 +306,72 @@ export async function loadDefaultOverlayBootScript(): Promise<string> {
   }
 }
 
-function isVueTarget(framework: string, relativePath: string): boolean {
-  return (
-    framework === "vue3" ||
-    framework === "vue" ||
-    relativePath.toLowerCase().endsWith(".vue")
-  );
+function readTextFileForBaselineSync(absPath: string): string | null {
+  try {
+    const info = statSync(absPath);
+    if (!info.isFile() || info.size > MAX_BASELINE_FILE_BYTES) {
+      return null;
+    }
+    const content = readFileSync(absPath, "utf8");
+    if (content.includes("\0")) {
+      return null;
+    }
+    return content;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Strictly allowlists known type-name labels in `propsShape` so a malicious or
- * buggy client cannot smuggle raw secrets, tokens, or PII through selection payloads.
+ * Captures a strictly read-only, in-memory session file baseline snapshot synchronously
+ * when `pev_begin_external_verify` opens a session, guaranteeing `watchedFiles` are captured
+ * first and skipping symlinks, ignored directories, binary files, and oversized files.
+ * (Retained here until M1.2-4 replaces it with the shared async `WorkspaceBaselineStore`.)
  */
-export function sanitizePropsShape(
-  propsShape: Record<string, unknown> | undefined
-): Record<string, string> | undefined {
-  if (
-    !propsShape ||
-    typeof propsShape !== "object" ||
-    Array.isArray(propsShape)
-  ) {
-    return undefined;
-  }
-  const sanitized: Record<string, string> = {};
-  for (const [key, value] of Object.entries(propsShape)) {
-    if (key === "__proto__" || key === "constructor" || key === "prototype") {
-      continue;
-    }
-    if (typeof value === "string") {
-      const trimmed = value.trim();
-      sanitized[key] = ALLOWED_PROP_TYPE_NAMES.has(trimmed)
-        ? trimmed
-        : "unknown";
-    } else if (value === null) {
-      sanitized[key] = "null";
-    } else if (Array.isArray(value)) {
-      sanitized[key] = "array";
-    } else {
-      const inferred = typeof value;
-      sanitized[key] = ALLOWED_PROP_TYPE_NAMES.has(inferred)
-        ? inferred
-        : "unknown";
-    }
-  }
-  return sanitized;
-}
+function captureWorkspaceBaselineSync(
+  projectRoot: string,
+  fs: NodeFileSystemPort,
+  priorityFiles: readonly string[]
+): Map<string, string> {
+  const snapshot = new Map<string, string>();
+  let totalBytes = 0;
 
-async function collectProjectFiles(
-  projectRoot: string
-): Promise<string[]> {
-  const discovered: string[] = [];
+  const tryCapture = (normalized: string): void => {
+    if (snapshot.has(normalized) || isProtectedInternalPath(normalized)) {
+      return;
+    }
+    const absPath = path.resolve(projectRoot, normalized);
+    const content = readTextFileForBaselineSync(absPath);
+    if (content === null) {
+      return;
+    }
+    const bytes = Buffer.byteLength(content, "utf8");
+    if (totalBytes + bytes > MAX_SESSION_BASELINE_TOTAL_BYTES) {
+      return;
+    }
+    snapshot.set(normalized, content);
+    totalBytes += bytes;
+  };
 
-  async function walk(currentAbsDir: string, relPrefix: string): Promise<void> {
+  for (const file of priorityFiles) {
+    tryCapture(file);
+  }
+
+  function walk(currentAbsDir: string, relPrefix: string): void {
+    if (totalBytes >= MAX_SESSION_BASELINE_TOTAL_BYTES) {
+      return;
+    }
     let entries;
     try {
-      entries = await readdir(currentAbsDir, { withFileTypes: true });
+      entries = readdirSync(currentAbsDir, { withFileTypes: true });
     } catch {
       return;
     }
 
     for (const entry of entries) {
+      if (totalBytes >= MAX_SESSION_BASELINE_TOTAL_BYTES) {
+        return;
+      }
       if (entry.isSymbolicLink()) {
         continue;
       }
@@ -340,40 +383,27 @@ async function collectProjectFiles(
         if (IGNORED_SCAN_DIRS.has(entry.name)) {
           continue;
         }
-        await walk(absPath, relPath);
+        walk(absPath, relPath);
       } else if (entry.isFile()) {
-        discovered.push(relPath);
+        try {
+          const normalized = fs.normalizeProjectPath(relPath);
+          tryCapture(normalized);
+        } catch {
+          // Skip paths outside root
+        }
       }
     }
   }
 
-  await walk(projectRoot, "");
-  return discovered.sort();
-}
-
-async function readTextFileForBaseline(
-  absPath: string
-): Promise<string | null> {
-  try {
-    const info = await stat(absPath);
-    if (!info.isFile() || info.size > MAX_BASELINE_FILE_BYTES) {
-      return null;
-    }
-    const content = await readFile(absPath, "utf8");
-    if (content.includes("\0")) {
-      return null;
-    }
-    return content;
-  } catch {
-    return null;
-  }
+  walk(projectRoot, "");
+  return snapshot;
 }
 
 /**
  * Point. Edit. Verify. Project Supervisor Daemon.
  * Coordinates loopback HTTP security, channel isolation, multi-project lockfile,
- * Core edit transactions, static import graph, multi-tab tracking, per-changeId
- * runtime verification, and read-only / post-hoc MCP tooling.
+ * delegated tab/edit/evidence/audit coordinators, static import graph, and
+ * per-changeId runtime verification sessions.
  */
 export class PevDaemon implements DaemonServerController {
   readonly projectRoot: string;
@@ -387,26 +417,28 @@ export class PevDaemon implements DaemonServerController {
 
   private readonly configuredPort: number;
   private readonly extraAllowedOrigins: readonly string[];
-  private readonly tabTtlMs: number;
   private readonly hmrTimeoutMs: number;
-  private readonly planTtlMs: number;
-  private readonly maxIssuedPlans: number;
   private readonly bootScriptLoader: () => Promise<string>;
   private readonly isProcessAliveImpl?: (pid: number) => boolean;
   private readonly now: () => string;
   private readonly nowMs: () => number;
 
   private readonly fs: NodeFileSystemPort;
-  private readonly journal: FileJournalStore;
-  private readonly syntaxValidator: OxcSyntaxValidator;
-  private readonly engine: EditTransactionEngine;
   private readonly verifier: ChangeVerifier;
   private readonly importGraph: StaticImportGraph;
-  private readonly reactLocator: ReactAstLocator;
-  private readonly vueLocator: VueAstLocator;
+  private readonly skillDir: string;
+  private readonly externalVerifyTtlMs: number;
+  private readonly modes: Required<PevModesConfig>;
 
-  private readonly tabs = new Map<string, TrackedTab>();
-  private readonly issuedPlans = new Map<string, IssuedEditPlanRecord>();
+  private readonly tabRegistry: TabRegistry;
+  private readonly editCoordinator: EditCoordinator;
+
+  // Retained for M1.2-3 (VerificationSessionStore) & M1.2-4 (WorkspaceBaselineStore)
+  private readonly externalVerifySessions = new Map<
+    string,
+    TrackedExternalVerifySession
+  >();
+  private readonly expiredExternalSessionIds = new Set<string>();
   private readonly observations = new Map<string, RuntimeObservation>();
   private readonly pendingHmrTimers = new Map<
     string,
@@ -414,7 +446,6 @@ export class PevDaemon implements DaemonServerController {
   >();
   private readonly workspaceBaseline = new Map<string, string>();
 
-  private currentSelection: SelectionSnapshot | null = null;
   private vitePortValue: number | undefined;
   private server: Server | null = null;
   private boundPort: number | undefined;
@@ -436,7 +467,7 @@ export class PevDaemon implements DaemonServerController {
     this.mcpToken = options.mcpToken ?? generateSecretToken(32);
     this.proxySecret = options.proxySecret ?? generateSecretToken(32);
     this.requireProxySecret = options.requireProxySecret ?? true;
-    this.tabTtlMs =
+    const tabTtlMs =
       options.tabTtlMs !== undefined && options.tabTtlMs > 0
         ? options.tabTtlMs
         : DEFAULT_TAB_TTL_MS;
@@ -444,11 +475,11 @@ export class PevDaemon implements DaemonServerController {
       options.hmrTimeoutMs !== undefined && options.hmrTimeoutMs > 0
         ? options.hmrTimeoutMs
         : DEFAULT_HMR_TIMEOUT_MS;
-    this.planTtlMs =
+    const planTtlMs =
       options.planTtlMs !== undefined && options.planTtlMs > 0
         ? options.planTtlMs
         : DEFAULT_PLAN_TTL_MS;
-    this.maxIssuedPlans =
+    const maxIssuedPlans =
       options.maxIssuedPlans !== undefined &&
       Number.isInteger(options.maxIssuedPlans) &&
       options.maxIssuedPlans > 0
@@ -461,20 +492,80 @@ export class PevDaemon implements DaemonServerController {
     }
 
     this.fs = new NodeFileSystemPort(this.projectRoot);
-    this.journal = new FileJournalStore(
+    const journal = new FileJournalStore(
       path.join(this.projectRoot, ".pev", "journal")
     );
-    this.syntaxValidator = new OxcSyntaxValidator();
-    this.engine = new EditTransactionEngine({
+    const oxcValidator = new OxcSyntaxValidator();
+    const vueValidator = createVueSyntaxValidator();
+    const syntaxValidator: SyntaxValidatorPort = {
+      validate(relativePath: string, content: string) {
+        if (relativePath.toLowerCase().endsWith(".vue")) {
+          return vueValidator.validate(relativePath, content);
+        }
+        return oxcValidator.validate(relativePath, content);
+      },
+    };
+    const engine = new EditTransactionEngine({
       fs: this.fs,
-      journal: this.journal,
-      syntaxValidator: this.syntaxValidator,
+      journal,
+      syntaxValidator,
       now: this.now,
     });
     this.verifier = new ChangeVerifier();
     this.importGraph = new StaticImportGraph();
-    this.reactLocator = new ReactAstLocator();
-    this.vueLocator = new VueAstLocator();
+    const allowedClassHelpers = options.allowedClassHelpers
+      ? [...options.allowedClassHelpers]
+      : [];
+    this.skillDir = options.skillDir ?? DEFAULT_SKILL_DIR;
+    this.externalVerifyTtlMs =
+      options.externalVerifyTtlMs !== undefined &&
+      options.externalVerifyTtlMs > 0
+        ? options.externalVerifyTtlMs
+        : DEFAULT_EXTERNAL_VERIFY_TTL_MS;
+    this.modes = {
+      headlessContext: options.modes?.headlessContext === true,
+      contractAndTestEvidence: options.modes?.contractAndTestEvidence === true,
+      backendRuntimeObservability:
+        options.modes?.backendRuntimeObservability === true,
+    };
+    if (this.modes.backendRuntimeObservability) {
+      throw new Error(
+        'MODE_NOT_IMPLEMENTED (backendRuntimeObservability): Backend runtime / OpenTelemetry observability is deferred to v0.3+ and is not yet implemented. See docs/optional-modes-guide.md.'
+      );
+    }
+
+    this.tabRegistry = new TabRegistry({
+      tabTtlMs,
+      now: this.now,
+      nowMs: this.nowMs,
+    });
+    this.editCoordinator = new EditCoordinator({
+      projectRoot: this.projectRoot,
+      skillDir: this.skillDir,
+      fs: this.fs,
+      journal,
+      engine,
+      importGraph: this.importGraph,
+      reactLocator: new ReactAstLocator({ allowedClassHelpers }),
+      vueLocator: new VueAstLocator(),
+      allowedClassHelpers,
+      tabRegistry: this.tabRegistry,
+      planTtlMs,
+      maxIssuedPlans,
+      now: this.now,
+      nowMs: this.nowMs,
+      captureBaseline: (baseline) => {
+        this.verifier.captureBaseline(baseline);
+      },
+      onEditApplied: (changeId) => {
+        this.observations.delete(changeId);
+        this.startHmrTimeout(changeId);
+        return this.getVerificationEvidence(changeId);
+      },
+      onEditUndo: (changeId) => {
+        this.cancelHmrTimeout(changeId);
+      },
+    });
   }
 
   get port(): number | undefined {
@@ -591,7 +682,8 @@ export class PevDaemon implements DaemonServerController {
       clearTimeout(timer);
     }
     this.pendingHmrTimers.clear();
-    this.issuedPlans.clear();
+    this.editCoordinator.clearIssuedPlans();
+    this.expiredExternalSessionIds.clear();
     this.sessions.clear();
 
     await this.closeServer();
@@ -641,52 +733,8 @@ export class PevDaemon implements DaemonServerController {
     this.importGraph.indexFiles(graphFiles);
   }
 
-  private pruneStaleTabs(): void {
-    const cutoff = this.nowMs() - this.tabTtlMs;
-    for (const [tabId, tracked] of this.tabs.entries()) {
-      if (tracked.lastSeenMs < cutoff) {
-        this.tabs.delete(tabId);
-      }
-    }
-  }
-
-  private pruneIssuedPlans(): void {
-    const cutoff = this.nowMs() - this.planTtlMs;
-    for (const [changeId, record] of this.issuedPlans.entries()) {
-      if (record.issuedAtMs < cutoff) {
-        this.issuedPlans.delete(changeId);
-      }
-    }
-    while (this.issuedPlans.size > this.maxIssuedPlans) {
-      const oldestKey = this.issuedPlans.keys().next().value;
-      if (oldestKey === undefined) {
-        break;
-      }
-      this.issuedPlans.delete(oldestKey);
-    }
-  }
-
-  private recordIssuedPlan(plan: EditPlan): void {
-    this.pruneIssuedPlans();
-    const cloned = structuredClone(plan);
-    this.issuedPlans.delete(cloned.changeId);
-    this.issuedPlans.set(cloned.changeId, {
-      planDigest: computePlanDigest(cloned),
-      plan: cloned,
-      issuedAtMs: this.nowMs(),
-    });
-    while (this.issuedPlans.size > this.maxIssuedPlans) {
-      const oldestKey = this.issuedPlans.keys().next().value;
-      if (oldestKey === undefined) {
-        break;
-      }
-      this.issuedPlans.delete(oldestKey);
-    }
-  }
-
   getConnectedTabIds(): string[] {
-    this.pruneStaleTabs();
-    return Array.from(this.tabs.keys()).sort();
+    return this.tabRegistry.getConnectedTabIds();
   }
 
   getHealth(): DaemonHealthResponse {
@@ -701,6 +749,7 @@ export class PevDaemon implements DaemonServerController {
         ? { vitePort: this.vitePortValue }
         : {}),
       connectedTabs: this.getConnectedTabIds().length,
+      enabledModes: { ...this.modes },
     };
   }
 
@@ -712,22 +761,7 @@ export class PevDaemon implements DaemonServerController {
     ok: true;
     connectedTabIds: string[];
   } {
-    this.pruneStaleTabs();
-    const lastSeenAt = this.now();
-    this.tabs.set(input.tabId, {
-      registration: {
-        tabId: input.tabId,
-        documentId: input.documentId,
-        pageGeneration: input.pageGeneration,
-        url: input.url,
-        lastSeenAt,
-      },
-      lastSeenMs: this.nowMs(),
-    });
-    return {
-      ok: true,
-      connectedTabIds: this.getConnectedTabIds(),
-    };
+    return this.tabRegistry.heartbeatTab(input);
   }
 
   removeTab(tabId: string): {
@@ -735,12 +769,7 @@ export class PevDaemon implements DaemonServerController {
     removed: boolean;
     connectedTabIds: string[];
   } {
-    const removed = this.tabs.delete(tabId);
-    return {
-      ok: true,
-      removed,
-      connectedTabIds: this.getConnectedTabIds(),
-    };
+    return this.tabRegistry.removeTab(tabId);
   }
 
   async recordSelection(input: SelectionRequestInput): Promise<{
@@ -748,141 +777,27 @@ export class PevDaemon implements DaemonServerController {
     selection: SelectionSnapshot;
     impact: StaticImpactReport;
   }> {
-    const normalizedFile = this.fs.normalizeProjectPath(input.anchor.file);
-    if (isProtectedInternalPath(normalizedFile)) {
-      throw new PathEscapeError(
-        `Path "${normalizedFile}" targets protected internal metadata (.pev / .git) and is forbidden.`
-      );
-    }
-    const content = await this.fs.readFile(normalizedFile);
-    const impact = this.importGraph.getReferrers(normalizedFile);
-
-    let effectiveAnchor: SourceAnchor = {
-      ...input.anchor,
-      file: normalizedFile,
-    };
-
-    let capability: EditCapability;
-    if (isVueTarget(effectiveAnchor.framework, normalizedFile)) {
-      if (effectiveAnchor.confidence === "exact_ast") {
-        const relocated = await verifyOrRelocateAnchor(
-          effectiveAnchor,
-          content,
-          this.vueLocator
-        );
-        if (relocated.ok) {
-          effectiveAnchor = relocated.anchor;
-        }
-      }
-      capability = analyzeVueNodeCapability(effectiveAnchor, {
-        observedInstances: input.observedInstances,
-        staticReferrers: impact.count,
-      });
-    } else {
-      if (effectiveAnchor.confidence === "exact_ast") {
-        const relocated = await verifyOrRelocateAnchor(
-          effectiveAnchor,
-          content,
-          this.reactLocator
-        );
-        if (relocated.ok) {
-          effectiveAnchor = relocated.anchor;
-        }
-      }
-      capability = analyzeReactNodeCapability(content, effectiveAnchor, {
-        observedInstances: input.observedInstances,
-        staticReferrers: impact.count,
-      });
-    }
-
-    const { propsShape: rawPropsShape, ...instanceWithoutProps } =
-      input.instance;
-    const sanitizedPropsShape = sanitizePropsShape(rawPropsShape);
-    const sanitizedInstance: RuntimeInstance = {
-      ...instanceWithoutProps,
-      ...(sanitizedPropsShape !== undefined
-        ? { propsShape: sanitizedPropsShape }
-        : {}),
-    };
-
-    const selection: SelectionSnapshot = {
-      anchor: effectiveAnchor,
-      instance: sanitizedInstance,
-      capability,
-      selectedAt: this.now(),
-    };
-
-    this.currentSelection = selection;
-    return { ok: true, selection, impact };
+    return this.editCoordinator.recordSelection(input);
   }
 
   getSelection(): SelectionSnapshot | null {
-    return this.currentSelection ? structuredClone(this.currentSelection) : null;
-  }
-
-  private resolveLocatorForAnchor(
-    anchor: SourceAnchor,
-    normalizedFile: string
-  ): AstNodeLocatorPort {
-    return isVueTarget(anchor.framework, normalizedFile)
-      ? this.vueLocator
-      : this.reactLocator;
+    return this.editCoordinator.getSelection();
   }
 
   async planEdit(input: PlanRequestInput): Promise<PlanResult> {
-    const changeId =
-      input.changeId ?? `chg_${randomBytes(8).toString("hex")}`;
+    return this.editCoordinator.planEdit(input);
+  }
 
-    let normalizedFile: string;
-    try {
-      normalizedFile = this.fs.normalizeProjectPath(input.anchor.file);
-    } catch (error: unknown) {
-      return {
-        ok: false,
-        code: "PATH_OUT_OF_ROOT",
-        message:
-          error instanceof PathEscapeError
-            ? error.message
-            : `Path "${input.anchor.file}" escapes project root.`,
-        handoffToAgentRecommended: false,
-      };
-    }
+  async applyEdit(input: ApplyRequestInput): Promise<ApplyEditResult> {
+    return this.editCoordinator.applyEdit(input);
+  }
 
-    if (isProtectedInternalPath(normalizedFile)) {
-      return {
-        ok: false,
-        code: "PATH_OUT_OF_ROOT",
-        message: `Path "${normalizedFile}" targets protected internal metadata (.pev / .git) and is forbidden.`,
-        handoffToAgentRecommended: false,
-      };
-    }
+  async undoEdit(changeId: string): Promise<UndoResult> {
+    return this.editCoordinator.undoEdit(changeId);
+  }
 
-    const locator = this.resolveLocatorForAnchor(input.anchor, normalizedFile);
-    const staticReferrers = this.importGraph.getReferrers(normalizedFile).count;
-
-    const planResult = await createEditPlan(
-      {
-        changeId,
-        anchor: { ...input.anchor, file: normalizedFile },
-        observedInstances: input.observedInstances,
-        staticReferrers,
-        ...(input.confirmSharedSource !== undefined
-          ? { confirmSharedSource: input.confirmSharedSource }
-          : {}),
-        payload: input.payload,
-      },
-      {
-        fs: this.fs,
-        locator,
-        now: this.now,
-      }
-    );
-
-    if (planResult.ok) {
-      this.recordIssuedPlan(planResult.plan);
-    }
-
-    return planResult;
+  async getJournalEntries(limit?: number): Promise<TransactionJournalEntry[]> {
+    return this.editCoordinator.getJournalEntries(limit);
   }
 
   private cancelHmrTimeout(changeId: string): void {
@@ -906,7 +821,7 @@ export class PevDaemon implements DaemonServerController {
       const singleTabId =
         connectedTabIds.length === 1 ? connectedTabIds[0] : undefined;
       const boundTabId = baseline?.tabId ?? singleTabId;
-      const tracked = boundTabId ? this.tabs.get(boundTabId) : undefined;
+      const tracked = boundTabId ? this.tabRegistry.get(boundTabId) : undefined;
 
       const timeoutObservation: RuntimeObservation = {
         tabId: boundTabId ?? "unknown",
@@ -926,109 +841,6 @@ export class PevDaemon implements DaemonServerController {
     this.pendingHmrTimers.set(changeId, timer);
   }
 
-  async applyEdit(input: ApplyRequestInput): Promise<ApplyEditResult> {
-    let normalizedFile: string;
-    try {
-      normalizedFile = this.fs.normalizeProjectPath(input.plan.file);
-    } catch (error: unknown) {
-      return {
-        ok: false,
-        code: "PATH_OUT_OF_ROOT",
-        message:
-          error instanceof PathEscapeError
-            ? error.message
-            : `Path "${input.plan.file}" escapes project root.`,
-      };
-    }
-
-    if (isProtectedInternalPath(normalizedFile)) {
-      return {
-        ok: false,
-        code: "PATH_OUT_OF_ROOT",
-        message: `Path "${normalizedFile}" targets protected internal metadata (.pev / .git) and is forbidden.`,
-      };
-    }
-
-    this.pruneIssuedPlans();
-    const issuedRecord = this.issuedPlans.get(input.plan.changeId);
-    if (!issuedRecord) {
-      return {
-        ok: false,
-        code: "FORGED_OR_UNKNOWN_PLAN",
-        message: FORGED_OR_UNKNOWN_PLAN_MESSAGE,
-      };
-    }
-
-    const nowMs = this.nowMs();
-    if (nowMs - issuedRecord.issuedAtMs > this.planTtlMs) {
-      this.issuedPlans.delete(input.plan.changeId);
-      return {
-        ok: false,
-        code: "FORGED_OR_UNKNOWN_PLAN",
-        message: FORGED_OR_UNKNOWN_PLAN_MESSAGE,
-      };
-    }
-
-    const candidateDigest = computePlanDigest(input.plan);
-    if (!timingSafeEqualString(candidateDigest, issuedRecord.planDigest)) {
-      return {
-        ok: false,
-        code: "FORGED_OR_UNKNOWN_PLAN",
-        message: FORGED_OR_UNKNOWN_PLAN_MESSAGE,
-      };
-    }
-
-    // Consume synchronously BEFORE touching disk/journal to prevent replay and concurrent TOCTOU races.
-    this.issuedPlans.delete(input.plan.changeId);
-
-    if (input.baseline) {
-      this.verifier.captureBaseline(input.baseline);
-    }
-
-    const apply = await this.engine.apply(issuedRecord.plan);
-    if (!apply.ok) {
-      return { ok: true, apply, verification: null };
-    }
-
-    // Incrementally refresh static import graph after disk commit.
-    try {
-      const updatedContent = await this.fs.readFile(apply.file);
-      this.importGraph.updateFile(apply.file, updatedContent);
-    } catch {
-      // Non-fatal: graph will refresh on next edit or scan.
-    }
-
-    this.observations.delete(apply.changeId);
-    this.startHmrTimeout(apply.changeId);
-
-    const verification = this.getVerificationEvidence(apply.changeId);
-    return { ok: true, apply, verification };
-  }
-
-  async undoEdit(changeId: string): Promise<UndoResult> {
-    this.cancelHmrTimeout(changeId);
-    const result = await this.engine.undo(changeId);
-
-    if (result.ok) {
-      try {
-        const restoredContent = await this.fs.readFile(result.file);
-        this.importGraph.updateFile(result.file, restoredContent);
-      } catch {
-        // Non-fatal: keep undo success intact.
-      }
-    }
-
-    return result;
-  }
-
-  async getJournalEntries(limit?: number): Promise<TransactionJournalEntry[]> {
-    const entries = await this.journal.list();
-    if (limit !== undefined && entries.length > limit) {
-      return entries.slice(entries.length - limit);
-    }
-    return entries;
-  }
-
   captureVerificationBaseline(baseline: RuntimeBaseline): VerificationEvidence {
     this.verifier.captureBaseline(baseline);
     return this.getVerificationEvidence(baseline.changeId);
@@ -1038,18 +850,407 @@ export class PevDaemon implements DaemonServerController {
     changeId: string,
     observation: RuntimeObservation
   ): VerificationEvidence {
-    this.cancelHmrTimeout(changeId);
     this.observations.set(changeId, structuredClone(observation));
-    return this.getVerificationEvidence(changeId);
+    const extRecord = this.externalVerifySessions.get(changeId);
+    if (extRecord && observation.updateApplied) {
+      delete extRecord.observedFileHashes;
+    }
+    const evidence = this.getVerificationEvidence(changeId);
+    if (extRecord && evidence.status === "checks_passed") {
+      const watchedSet = new Set(extRecord.session.watchedFiles);
+      const observedTargets = new Set<string>();
+      if (Array.isArray(observation.appliedFiles)) {
+        for (const rawApplied of observation.appliedFiles) {
+          const rel = resolveObservedAppliedFileToRelative(
+            rawApplied,
+            this.projectRoot
+          );
+          if (rel && watchedSet.has(rel)) {
+            observedTargets.add(rel);
+          }
+        }
+      }
+      if (observedTargets.size === 0 && evidence.crossedFullReload) {
+        for (const wf of extRecord.session.watchedFiles) {
+          if (isFrontendUiRelativePath(wf)) {
+            observedTargets.add(wf);
+          }
+        }
+      }
+      if (observedTargets.size > 0) {
+        const snapshot: Record<string, string> = {};
+        for (const relFile of observedTargets) {
+          const hash = readContainedFileHashSync(
+            this.projectRoot,
+            this.fs,
+            relFile
+          );
+          if (hash !== null) {
+            snapshot[relFile] = hash;
+          }
+        }
+        if (Object.keys(snapshot).length > 0) {
+          extRecord.observedFileHashes = snapshot;
+        }
+      }
+    }
+    if (evidence.status !== "waiting_for_runtime") {
+      this.cancelHmrTimeout(changeId);
+    }
+    return evidence;
+  }
+
+  private recordExpiredExternalSession(verificationId: string): void {
+    this.expiredExternalSessionIds.delete(verificationId);
+    this.expiredExternalSessionIds.add(verificationId);
+    while (
+      this.expiredExternalSessionIds.size >
+      DEFAULT_MAX_EXPIRED_SESSION_TOMBSTONES
+    ) {
+      const oldest = this.expiredExternalSessionIds.values().next().value;
+      if (oldest === undefined) {
+        break;
+      }
+      this.expiredExternalSessionIds.delete(oldest);
+    }
+  }
+
+  private pruneExpiredExternalVerifySessions(): void {
+    const nowMs = this.nowMs();
+    for (const [id, entry] of this.externalVerifySessions.entries()) {
+      if (nowMs >= entry.expiresAtMs) {
+        this.externalVerifySessions.delete(id);
+        this.recordExpiredExternalSession(id);
+      }
+    }
+    while (
+      this.externalVerifySessions.size >= DEFAULT_MAX_EXTERNAL_VERIFY_SESSIONS
+    ) {
+      const oldestKey = this.externalVerifySessions.keys().next().value;
+      if (oldestKey === undefined) {
+        break;
+      }
+      this.externalVerifySessions.delete(oldestKey);
+      this.recordExpiredExternalSession(oldestKey);
+    }
+  }
+
+  /**
+   * Read-only `.agent/skill` Feature Context router exposed to MCP (`pev_get_feature_context`).
+   * In default Core Mode (`modes.headlessContext: false`), requires an active browser selection
+   * or connected browser tab; enable `modes.headlessContext: true` for headless backend queries.
+   */
+  async getFeatureContext(
+    input: McpFeatureContextRequest = {}
+  ): Promise<FeatureContextResult> {
+    const selection = this.editCoordinator.getCurrentSelectionRef();
+    const connectedIds = this.getConnectedTabIds();
+    if (
+      !this.modes.headlessContext &&
+      selection === null &&
+      connectedIds.length === 0
+    ) {
+      throw new ModeDisabledError(
+        "headlessContext",
+        'No browser tab or active selection is present. Enable modes.headlessContext=true (or pass "--enable-mode headless_context") to query .agent/skill headlessly. See docs/optional-modes-guide.md.'
+      );
+    }
+
+    const effectiveFile = input.file ?? selection?.anchor.file;
+    const effectiveComponents =
+      input.components ??
+      (selection ? selection.instance.ownerChain.map((f) => f.component) : undefined);
+
+    let effectiveRoute = input.route;
+    if (!effectiveRoute && selection) {
+      effectiveRoute = this.tabRegistry.get(selection.instance.tabId)
+        ?.registration.url;
+    }
+    if (!effectiveRoute && connectedIds.length === 1) {
+      effectiveRoute = this.tabRegistry.get(connectedIds[0]!)?.registration.url;
+    }
+
+    return resolveFeatureContext({
+      projectRoot: this.projectRoot,
+      skillDir: this.skillDir,
+      ...(effectiveFile !== undefined ? { file: effectiveFile } : {}),
+      ...(effectiveComponents !== undefined
+        ? { components: effectiveComponents }
+        : {}),
+      ...(effectiveRoute !== undefined ? { route: effectiveRoute } : {}),
+      importGraph: this.importGraph,
+      ...(input.includeContent !== undefined
+        ? { includeContent: input.includeContent }
+        : {}),
+      ...(input.includeImportGraph !== undefined
+        ? { includeImportGraph: input.includeImportGraph }
+        : {}),
+      ...(input.maxSkills !== undefined ? { maxSkills: input.maxSkills } : {}),
+    });
+  }
+
+  async ingestCheckReport(
+    input: McpIngestCheckReportRequest
+  ): Promise<McpIngestCheckReportResult> {
+    const extSession = this.externalVerifySessions.get(input.changeId);
+    const baseline = this.verifier.getBaseline(input.changeId);
+    const watchedFiles =
+      extSession?.session.watchedFiles ?? baseline?.expectedFiles ?? [];
+    const activeFileBaseline = extSession?.fileBaseline ?? this.workspaceBaseline;
+
+    return ingestCheckReportForDaemon(input, {
+      projectRoot: this.projectRoot,
+      skillDir: this.skillDir,
+      contractAndTestEvidenceEnabled: this.modes.contractAndTestEvidence,
+      fs: this.fs,
+      importGraph: this.importGraph,
+      verifier: this.verifier,
+      watchedFiles,
+      activeFileBaseline,
+      now: this.now,
+      getVerificationEvidence: (changeId) =>
+        this.getVerificationEvidence(changeId),
+    });
+  }
+
+  /**
+   * Opens a lightweight in-memory observation baseline session AND captures a
+   * session-scoped workspace file baseline snapshot before an external Coding Agent
+   * edits `watchedFiles`. Performs ZERO disk writes and ZERO shell commands.
+   */
+  beginExternalVerification(
+    input: McpBeginExternalVerifyRequest
+  ): ExternalVerificationSession {
+    this.pruneExpiredExternalVerifySessions();
+
+    const normalizedWatched: string[] = [];
+    const seen = new Set<string>();
+    for (const rawFile of input.watchedFiles) {
+      const normalized = this.fs.normalizeProjectPath(rawFile);
+      if (isProtectedInternalPath(normalized)) {
+        throw new PathEscapeError(
+          `Path "${normalized}" targets protected internal metadata (.pev / .git) and is forbidden.`
+        );
+      }
+      if (!seen.has(normalized)) {
+        seen.add(normalized);
+        normalizedWatched.push(normalized);
+      }
+    }
+
+    const verificationId = `ext_${randomBytes(8).toString("hex")}`;
+    const connectedTabIds = this.getConnectedTabIds();
+    const resolvedTabId =
+      input.tabId ?? (connectedTabIds.length === 1 ? connectedTabIds[0] : undefined);
+    const trackedTab = resolvedTabId
+      ? this.tabRegistry.get(resolvedTabId)
+      : undefined;
+    const nowIso = this.now();
+    const expiresAtMs = this.nowMs() + this.externalVerifyTtlMs;
+    const expiresAt = new Date(expiresAtMs).toISOString();
+
+    // Capture session-scoped file baseline snapshot so api_contract diff and pev_audit_changes
+    // stay strictly scoped to THIS session across multi-round edits on a single Daemon.
+    const fileBaseline = captureWorkspaceBaselineSync(
+      this.projectRoot,
+      this.fs,
+      normalizedWatched
+    );
+
+    // Up-front FeatureMap invariant resolution & VerificationPlan registration (v0.3 M1.1-5 / P0-4):
+    // Decouples what MUST be verified from whichever reports happen to be uploaded later.
+    const linkedInvariants = resolveFeatureInvariants({
+      projectRoot: this.projectRoot,
+      skillDir: this.skillDir,
+      files: normalizedWatched,
+      importGraph: this.importGraph,
+      includeImportGraph: true,
+    });
+    const requiredInvariantRefs = linkedInvariants.filter(
+      isRequiredInvariantRef
+    );
+
+    const baselineDigest = createHash("sha256");
+    baselineDigest.update(`${verificationId}\0${nowIso}\0`);
+    for (const file of [...normalizedWatched].sort()) {
+      const content = fileBaseline.get(file);
+      baselineDigest.update(
+        `${file}\0${content === undefined ? "<missing>" : sha256(content)}\0`
+      );
+    }
+    const baselineVersion = `ext:${verificationId}:${baselineDigest.digest("hex").slice(0, 12)}`;
+
+    const plan = createVerificationPlan({
+      changeId: verificationId,
+      watchedFiles: normalizedWatched,
+      origin: "external_agent",
+      invariants: linkedInvariants,
+      hasConnectedBrowser: connectedTabIds.length > 0,
+      baselineVersion,
+      createdAt: nowIso,
+    });
+    this.verifier.setVerificationPlan(plan);
+    if (requiredInvariantRefs.length > 0) {
+      this.verifier.registerInvariants(verificationId, requiredInvariantRefs);
+    }
+
+    if (trackedTab) {
+      this.verifier.captureBaseline({
+        changeId: verificationId,
+        tabId: trackedTab.registration.tabId,
+        documentId: trackedTab.registration.documentId,
+        pageGeneration: trackedTab.registration.pageGeneration,
+        capturedAt: nowIso,
+        expectedFiles: normalizedWatched,
+        viewport: { width: 0, height: 0 },
+        existingFingerprints: [],
+      });
+    }
+
+    const initialEvidence = this.verifier.evaluate({
+      changeId: verificationId,
+      connectedTabIds,
+      ...(resolvedTabId !== undefined ? { targetTabId: resolvedTabId } : {}),
+      origin: "external_agent",
+      activeBaselineVersion: baselineVersion,
+      now: this.now,
+    });
+
+    const session: ExternalVerificationSession = {
+      verificationId,
+      origin: "external_agent",
+      watchedFiles: normalizedWatched,
+      ...(resolvedTabId !== undefined ? { tabId: resolvedTabId } : {}),
+      baselineCapturedAt: nowIso,
+      expiresAt,
+      status: initialEvidence.status,
+      sessionBaselineFileCount: fileBaseline.size,
+      plan,
+    };
+
+    this.externalVerifySessions.set(verificationId, {
+      session,
+      expiresAtMs,
+      fileBaseline,
+    });
+
+    return structuredClone(session);
+  }
+
+  private computeActiveExternalBaselineVersion(
+    changeId: string,
+    extRecord: TrackedExternalVerifySession
+  ): string | undefined {
+    const plan = extRecord.session.plan;
+    if (!plan) {
+      return undefined;
+    }
+    if (this.nowMs() >= extRecord.expiresAtMs) {
+      return `expired:${plan.baselineVersion}`;
+    }
+
+    const driftedFiles = new Set<string>();
+    const verifyFileStillMatches = (
+      relFile: string,
+      expectedHash: string
+    ): void => {
+      if (driftedFiles.has(relFile)) {
+        return;
+      }
+      const liveHash = readContainedFileHashSync(
+        this.projectRoot,
+        this.fs,
+        relFile
+      );
+      if (liveHash === null || liveHash !== expectedHash.toLowerCase()) {
+        driftedFiles.add(relFile);
+      }
+    };
+
+    const evidences = this.verifier.getExternalEvidence(changeId);
+
+    const testEvidences = evidences.filter(
+      (e) =>
+        e.tests.length > 0 ||
+        e.provenance.source === "vitest_json" ||
+        (e.attributionStatus !== "verified_match" &&
+          e.contractCheck === undefined)
+    );
+    const latestTest = testEvidences[testEvidences.length - 1];
+    if (latestTest && latestTest.attributionStatus === "verified_match") {
+      for (const [file, expectedHash] of Object.entries(
+        latestTest.provenance.fileHashes
+      )) {
+        verifyFileStillMatches(file, expectedHash);
+      }
+    }
+
+    const contractEvidences = evidences.filter(
+      (e) =>
+        e.contractCheck !== undefined || e.provenance.source === "openapi_diff"
+    );
+    const latestContract = contractEvidences[contractEvidences.length - 1];
+    if (
+      latestContract &&
+      latestContract.attributionStatus === "verified_match"
+    ) {
+      const contractFile = latestContract.contractCheck?.contractFile;
+      if (
+        contractFile &&
+        contractFile in latestContract.provenance.fileHashes
+      ) {
+        verifyFileStillMatches(
+          contractFile,
+          latestContract.provenance.fileHashes[contractFile]!
+        );
+      } else {
+        for (const [file, expectedHash] of Object.entries(
+          latestContract.provenance.fileHashes
+        )) {
+          verifyFileStillMatches(file, expectedHash);
+        }
+      }
+    }
+
+    if (extRecord.observedFileHashes) {
+      for (const [file, expectedHash] of Object.entries(
+        extRecord.observedFileHashes
+      )) {
+        verifyFileStillMatches(file, expectedHash);
+      }
+    }
+
+    if (driftedFiles.size > 0) {
+      const sorted = Array.from(driftedFiles).sort();
+      return `superseded:${plan.baselineVersion}:modified(${sorted.join(",")})`;
+    }
+    return plan.baselineVersion;
   }
 
   getVerificationEvidence(changeId: string): VerificationEvidence {
     const connectedTabIds = this.getConnectedTabIds();
     const observation = this.observations.get(changeId);
+    const extRecord = this.externalVerifySessions.get(changeId);
+    const isExpiredEvicted =
+      !extRecord && this.expiredExternalSessionIds.has(changeId);
+    const origin =
+      extRecord || isExpiredEvicted ? "external_agent" : "pev_fast_path";
+    const targetTabId = extRecord?.session.tabId;
+    const activeBaselineVersion = extRecord
+      ? this.computeActiveExternalBaselineVersion(changeId, extRecord)
+      : isExpiredEvicted
+        ? `expired:${changeId}`
+        : undefined;
     return this.verifier.evaluate({
       changeId,
       connectedTabIds,
+      projectRoot: this.projectRoot,
+      ...(targetTabId !== undefined ? { targetTabId } : {}),
       ...(observation !== undefined ? { observation } : {}),
+      origin,
+      ...(activeBaselineVersion !== undefined
+        ? { activeBaselineVersion }
+        : {}),
       now: this.now,
     });
   }
@@ -1059,52 +1260,18 @@ export class PevDaemon implements DaemonServerController {
     return this.importGraph.getReferrers(normalized);
   }
 
-  /**
-   * Strictly read-only post-hoc write audit comparing startup workspace baseline
-   * against current disk contents. Enforces strict path containment on all inputs.
-   */
   async auditChanges(input: McpAuditRequest): Promise<WriteAuditReport> {
-    const normalizedAllowed = input.allowedFiles.map((file) =>
-      this.fs.normalizeProjectPath(file)
-    );
+    const extSession = input.changeId
+      ? this.externalVerifySessions.get(input.changeId)
+      : undefined;
+    const activeBaseline = extSession?.fileBaseline ?? this.workspaceBaseline;
 
-    const targetFiles = new Set<string>();
-    if (input.files !== undefined) {
-      for (const file of input.files) {
-        targetFiles.add(this.fs.normalizeProjectPath(file));
-      }
-    } else {
-      for (const file of this.workspaceBaseline.keys()) {
-        targetFiles.add(file);
-      }
-      for (const file of normalizedAllowed) {
-        targetFiles.add(file);
-      }
-      const currentDiskFiles = await collectProjectFiles(this.projectRoot);
-      for (const file of currentDiskFiles) {
-        targetFiles.add(this.fs.normalizeProjectPath(file));
-      }
-    }
-
-    const beforeFiles: Record<string, string | undefined> = {};
-    const afterFiles: Record<string, string | undefined> = {};
-
-    for (const file of Array.from(targetFiles).sort()) {
-      beforeFiles[file] = this.workspaceBaseline.get(file);
-
-      const absPath = path.resolve(this.projectRoot, file);
-      if (await this.fs.exists(file)) {
-        const diskText = await readTextFileForBaseline(absPath);
-        afterFiles[file] = diskText ?? undefined;
-      } else {
-        afterFiles[file] = undefined;
-      }
-    }
-
-    return auditWorkspaceChanges({
-      allowedFiles: normalizedAllowed,
-      beforeFiles,
-      afterFiles,
+    return auditWorkspaceForDaemon(input, {
+      projectRoot: this.projectRoot,
+      skillDir: this.skillDir,
+      fs: this.fs,
+      verifier: this.verifier,
+      activeBaseline,
       now: this.now,
     });
   }

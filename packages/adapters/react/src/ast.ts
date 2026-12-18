@@ -42,6 +42,12 @@ export interface StaticArrayJoinClassName {
   readonly elements: readonly StringLiteral[];
 }
 
+export interface StaticHelperClassName {
+  readonly call: CallExpression;
+  readonly helperName: string;
+  readonly args: readonly StringLiteral[];
+}
+
 /**
  * Normalizes a file path to POSIX forward slashes without altering relative structure.
  */
@@ -208,6 +214,44 @@ export function matchStaticArrayJoin(
   return {
     array: arrayExpr,
     elements: literals,
+  };
+}
+
+/**
+ * Matches a provably static allowlisted class-helper call such as
+ * `clsx("px-4", "py-2")` or `twMerge("px-4", "py-2")` ONLY when:
+ * 1. `allowedHelpers` explicitly includes the callee identifier (never guesses arbitrary `cn()`), AND
+ * 2. every argument is a static string literal (no spreads, conditionals, objects, or identifiers).
+ */
+export function matchStaticHelperCall(
+  expr: Expression,
+  allowedHelpers?: readonly string[]
+): StaticHelperClassName | null {
+  if (!allowedHelpers || allowedHelpers.length === 0) {
+    return null;
+  }
+  if (expr.type !== "CallExpression" || expr.optional) {
+    return null;
+  }
+  const callExpr: CallExpression = expr;
+  if (callExpr.callee.type !== "Identifier") {
+    return null;
+  }
+  const helperName = callExpr.callee.name;
+  if (!allowedHelpers.includes(helperName)) {
+    return null;
+  }
+  const literals: StringLiteral[] = [];
+  for (const arg of callExpr.arguments) {
+    if (arg.type !== "Literal" || typeof arg.value !== "string") {
+      return null;
+    }
+    literals.push(arg);
+  }
+  return {
+    call: callExpr,
+    helperName,
+    args: literals,
   };
 }
 

@@ -1,0 +1,33 @@
+# Feature Skill: 回环纵深安全、双通道鉴权与防伪造守卫
+
+- **覆盖路径**: `packages/daemon/src/security.ts`, `packages/daemon/src/server.ts`, `packages/daemon/src/daemon.ts`, `packages/daemon/src/tab-registry.ts`, `packages/daemon/src/edit-coordinator.ts`, `packages/daemon/src/lockfile.ts`, `packages/daemon/src/report-packer.ts`, `packages/daemon/src/feature-map-validator.ts`, `packages/daemon/src/skill-content-loader.ts`, `packages/vite/src/security.ts`, `packages/vite/src/middleware.ts`, `packages/core/src/utils/path-guard.ts`, `packages/overlay/src/api-client.ts`
+- **关联 Skill**: `layer-boundaries.md`, `mcp-and-audit.md`, `rollback-and-permissions.md`
+
+## 1. 核心设计决策与约束（Why & Invariants）
+
+- **真实回环连接校验（防御 `vite --host` 局域网暴露）**：Daemon 严格绑定 `127.0.0.1`；Vite 中间件与 Daemon 均校验底层 TCP `socket.remoteAddress` 为回环地址（`127.0.0.1` / `::1` / `::ffff:127.0.0.1`），**完全忽略** `X-Forwarded-*`、`Forwarded`、`X-Real-IP`，并校验回环 `Host`/`Origin` 防御 DNS Rebinding。
+- **双通道凭据严格隔离**：
+  - **浏览器通道**（`/__pev/api/*`）：受保护引导交换获取 `HttpOnly; SameSite=Strict; Path=/__pev` 会话 Cookie，配合私有内存字段 `#csrfToken`（`X-PEV-CSRF`）、`Origin`、`X-PEV-Proxy-Secret` 与阻断 `Sec-Fetch-Site: cross-site`；**拒绝** `Authorization: Bearer`。
+  - **MCP 通道**（`POST http://127.0.0.1:<port>/mcp`）：仅接受独立 `Authorization: Bearer <mcpToken>`（恒定时间比对 `timingSafeEqualString`），**拒绝**浏览器 Cookie；且 Vite 中间件显式拦截 `/__pev/mcp*`（`404 MCP_NOT_EXPOSED`）。
+  - **严禁 Token 进 URL / `window` / `localStorage`**：`/__pev/boot.js` 携带认证查询参数直接返回 `URL_TOKEN_FORBIDDEN`。
+- **最小路由与服务端签发 `EditPlan` 防伪造**：Daemon 不暴露任意文件读写或任意命令执行接口；`/api/apply` 仅接受由当前 Daemon 签发、未篡改、未过期（`DEFAULT_PLAN_TTL_MS`）且未消费的 `EditPlan`（否则拒绝 `FORGED_OR_UNKNOWN_PLAN_MESSAGE`）。
+- **路径与数据脱敏红线**：
+  - 所有文件路径经 `normalizeAndContainPath` 严格限制在项目根内（禁空、禁 `\0`、禁 `..`、禁绝对逃逸；读取 `.agent/skill`、`evidenceBundleFile` 与 `reportFile` 时还强制 `lstat` 拒直接符号链接 + `realpath` 祖先校验防符号链接/Windows Junction 逃逸；`report-packer.ts` 严格拦截 `.git/**`、`.pev/daemon.json`、`.pev/journal/**`，`.pev/` 内仅允许 `.pev/reports/*.json` 且限制最大 16 MiB）。
+  - `ContextRouter` 的长期缓存同样受 containment 约束：`loadValidatedFeatureMap` 每次命中前重新 `realpath` 校验 feature-map / skillDir 并核对文件身份，`skill-content-loader.ts` 每次读取/命中前都对真实路径重跑 projectRoot 与 skillDir 双 containment；缓存 key 含 `projectRoot`。缓存预热后若目录被替换为指向外部的 Junction/symlink，必须 fail-closed（`PathEscapeError`），绝不能返回旧 `content` / `fileHash`。`includeContent: false` 也不得绕过 `realpath` 检查，但只做 `stat`、不读取正文或计算哈希。
+  - `propsShape` 仅上报 key -> 类型名，且 Daemon 侧用 `ALLOWED_PROP_TYPE_NAMES` 白名单二次归一化，未识别值一律降级为 `"unknown"`，防止 PII/Token 泄露。
+  - `.pev/daemon.json` 权限为 `0600` 并自动写入 `.git/info/exclude`；所有子进程调用一律 `execFile(..., { shell: false })`，严禁经 CLI 参数传凭据。
+
+## 2. 常见踩坑记录（Gotchas）
+
+- 在 Windows 上 `path.relative` 返回反斜杠，`normalizeAndContainPath` 已统一转为 POSIX `/`；新增路径判断逻辑前必须先走 `normalizeAndContainPath`，不要手写 `startsWith(projectRoot)`（易被前缀目录如 `projectRoot-evil` 绕过）。
+- `POST /api/selection` 等端点传入的 `propsShape` 即使来自浏览器适配器也不可直接信任，必须经过 Daemon 的 `ALLOWED_PROP_TYPE_NAMES` 过滤。
+- 新增 Daemon HTTP 路由时，必须明确归属公共回环 / 浏览器会话 / MCP 三者之一，绝不可破坏双通道互斥校验。
+- 为 `.agent/skill` 加缓存时，不要只按字符串路径缓存正文或校验结果；至少同时验证 `realpath`、`dev/ino/size/mtimeMs/ctimeMs`，并以规范化 `projectRoot` 作 key，否则会在 Git Worktree 或符号链接替换场景下串味/泄露。
+
+## 3. 验收与回归验证命令
+
+- Daemon 安全负向测试：`pnpm --filter @pev/daemon test -- test/security-negative.test.ts`
+- ContextRouter 缓存失效、Worktree 隔离与符号链接替换负向回归：`pnpm --filter @pev/daemon test -- test/context/`
+- Vite 回环与中间件安全测试：`pnpm --filter @pev/vite test -- test/security.test.ts`
+- 路径逃逸单测：`pnpm --filter @pev/core test -- test/utf16-and-path-guard.test.ts`
+- CLI 凭据与权限边界：`pnpm --filter @pev/agent-runner test`

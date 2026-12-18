@@ -3,6 +3,10 @@ import type {
   RuntimeInstance,
   SourceAnchor,
 } from "./anchor.js";
+import type {
+  PevModesConfig,
+  SelectionFeatureContextSummary,
+} from "./context.js";
 
 /**
  * Compact wire payload encoded into the `data-pev-loc="v1:<base64url-json>"` attribute
@@ -34,6 +38,11 @@ export interface SelectionSnapshot {
   instance: RuntimeInstance;
   capability: EditCapability;
   selectedAt: string;
+  /**
+   * Optional metadata-only `.agent/skill` matches for Overlay display.
+   * Raw Skill markdown bodies are intentionally omitted on the browser channel.
+   */
+  featureContext?: SelectionFeatureContextSummary;
 }
 
 /**
@@ -94,6 +103,8 @@ export interface DaemonHealthResponse {
   startedAt: string;
   vitePort?: number;
   connectedTabs: number;
+  /** Transparent snapshot of active optional modes (all default to false in Core Mode). */
+  enabledModes?: PevModesConfig;
 }
 
 /**
@@ -122,7 +133,10 @@ export type WriteAuditFindingKind =
   | "out_of_scope_write"
   | "manifest_or_lockfile_modified"
   | "test_deleted"
-  | "unsafe_type_escape";
+  | "unsafe_type_escape"
+  | "skill_sync_suggested";
+
+export type MemorySyncTier = "invariant" | "advisory";
 
 export interface WriteAuditFinding {
   kind: WriteAuditFindingKind;
@@ -131,6 +145,10 @@ export interface WriteAuditFinding {
   severity: "warning" | "high";
   line?: number;
   snippet?: string;
+  /** Populated on `skill_sync_suggested` findings to separate high-signal invariant files from low-noise hints. */
+  syncTier?: MemorySyncTier;
+  /** Project-relative `.agent/skill/*.md` paths suggested for review. */
+  suggestedSkills?: string[];
 }
 
 /**

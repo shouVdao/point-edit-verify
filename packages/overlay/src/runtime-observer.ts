@@ -41,6 +41,7 @@ export interface CaptureBaselineInput {
 export interface BuildObservationOptions {
   changeId?: string;
   updateApplied: boolean;
+  appliedFiles?: string[];
   crossedFullReload?: boolean;
   pageUnstable?: boolean;
   timedOut?: boolean;
@@ -286,6 +287,22 @@ export function detectSuspectedLayoutAnomalies(
   return anomalies;
 }
 
+function normalizeBrowserHmrPath(rawPath: string): {
+  isAbsoluteFs: boolean;
+  normalized: string;
+} {
+  const withoutQuery = (rawPath.split(/[?#]/, 1)[0] ?? rawPath)
+    .replaceAll("\\", "/")
+    .trim();
+  if (withoutQuery.startsWith("/@fs/") || /^[A-Za-z]:\//.test(withoutQuery)) {
+    return { isAbsoluteFs: true, normalized: withoutQuery };
+  }
+  return {
+    isAbsoluteFs: false,
+    normalized: withoutQuery.replace(/^\.\//, "").replace(/^\/+/, ""),
+  };
+}
+
 function isHmrBridgeEvent(value: unknown): value is HmrBridgeEvent {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -507,6 +524,43 @@ export class RuntimeObserver {
     return this.#activeChangeId;
   }
 
+  get activeExpectedFiles(): readonly string[] {
+    return this.#activeExpectedFiles;
+  }
+
+  /**
+   * Returns true ONLY when `updatedFiles` matches an active expected file by exact
+   * web-root relative path (never unsafe suffix matching across different directories),
+   * or when an `/@fs/` absolute path must be forwarded to Daemon for authoritative
+   * projectRoot-relative verification. Empty `expectedFiles` returns false.
+   */
+  matchesActiveExpectedFiles(updatedFiles?: readonly string[]): boolean {
+    const expectedSet = new Set(
+      this.#activeExpectedFiles
+        .map((file) =>
+          file.replaceAll("\\", "/").trim().replace(/^\.\//, "").replace(/^\/+/, "")
+        )
+        .filter((file) => file.length > 0)
+    );
+    if (expectedSet.size === 0) {
+      return false;
+    }
+    if (updatedFiles === undefined || updatedFiles.length === 0) {
+      return false;
+    }
+    for (const rawFile of updatedFiles) {
+      const parsed = normalizeBrowserHmrPath(rawFile);
+      if (parsed.isAbsoluteFs) {
+        // Forward /@fs/ absolute paths to Daemon so ChangeVerifier validates strictly against projectRoot.
+        return true;
+      }
+      if (expectedSet.has(parsed.normalized)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   get crossedFullReload(): boolean {
     return this.#crossedFullReload;
   }
@@ -667,6 +721,9 @@ export class RuntimeObserver {
       pageGeneration: this.#pageGeneration,
       observedAt: new Date().toISOString(),
       updateApplied: options.updateApplied,
+      ...(options.appliedFiles !== undefined
+        ? { appliedFiles: [...options.appliedFiles] }
+        : {}),
       crossedFullReload: options.crossedFullReload ?? this.#crossedFullReload,
       ...(options.pageUnstable !== undefined
         ? { pageUnstable: options.pageUnstable }

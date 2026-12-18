@@ -23,6 +23,7 @@ export {
   analyzeReactNodeCapability,
   createReactSyntaxValidator,
   type AnalyzeReactCapabilityOptions,
+  type ReactAstLocatorOptions,
   type TailwindResponsivePrefix,
 } from "./locator.js";
 

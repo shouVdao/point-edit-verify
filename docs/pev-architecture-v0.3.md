@@ -1,0 +1,313 @@
+# Point. Edit. Verify.（PEV）v0.3 演进架构总纲
+
+> **文档状态**：正式架构规范（已采纳 [docs/方向.md](./方向.md) 的核心建议，承接 [docs/pev-architecture-v0.1.md](./pev-architecture-v0.1.md)、[docs/pev-architecture-v0.2.md](./pev-architecture-v0.2.md) 与 [docs/v0.2-to-v0.3-transition.md](./v0.2-to-v0.3-transition.md)）。  
+> **生效日期**：2026-12-18  
+> **状态图例**：**`[已实现]`** = 当前源码与测试已落地；**`[v0.3 M1.1 必修]`** = 验证正确性 P0 阻断项；**`[v0.3 M1.2 必做]`** = 扩展前性能/会话/模块拆分优化；**`[v0.3 M2 / M2-R 闸门]`** = 实证基准与设计蒸馏小规模试验；**`[条件触发 / v0.4+]`** = 需由实测数据放行，严禁提前扩张。  
+> **配套执行清单**：任务拆分与大模型分级投放指南见 [docs/v0.3-task-checklist-and-model-routing.md](./v0.3-task-checklist-and-model-routing.md)。
+
+---
+
+## 1. 产品定位升级：从“前端微调工具”演进为四层本地开发基础设施
+
+PEV v0.3 将定位正式推进为：**面向 Coding Agent 的本地全栈上下文、变更验证与设计知识基础设施**。
+
+浏览器仍是 PEV 最独特的强护城河入口，但在 v0.3 架构中，**浏览器成为可选的定位入口与证据来源，而不再是使用 PEV 的前提**。
+
+### 1.1 四层核心能力模型（Point → Edit → Verify → Learn）
+
+| 能力层 | 核心问题 | 演进方向（v0.2 → v0.3+） | PEV 的确定性职责 |
+|---|---|---|---|
+| **Point** | 用户指的是哪个页面元素、源码、接口、错误、测试或数据模型？ | 从“仅指向页面元素”扩展到“指向源码、组件、业务功能、接口、测试或数据模型” | 提供统一、确定性的定位与上下文路由入口 |
+| **Edit** | 应修改哪里、影响范围是什么、有哪些必须遵守的约束？ | 保留 React / Vue 3 零 Token 确定性静态快通道，同时为外部 Agent 提供精确影响范围与不变量约束 | 确定性局部写回（前端快通道）+ 只读上下文与不变量供给（全栈） |
+| **Verify** | 改动之后，哪些结论有真实证据，哪些必须项仍未验证？ | 从“前端 HMR 差分 + 被动汇总”升级为“围绕 `VerificationPlan` 的跨前端、后端、接口、测试、不变量可信验收” | 提前确立必要检查项、严格归属证据、绝不把未执行或跳过的检查误判为 `passed` |
+| **Learn** | 有哪些优秀设计值得复用、何时绝不能照搬？ | 从“项目内静态 Feature Skill”延伸到“经审阅与验证反馈沉淀的 Reference Skill（设计蒸馏）” | 确定性提取来源证据、记录哈希防漂移、渐进式按需路由，推理与提炼交由外部 Agent |
+
+### 1.2 最终转型验收标准
+
+> 即使没有前端项目、没有打开浏览器，只是在维护后端 API 服务，PEV 也能显著降低 Coding Agent 的理解、调试与验证成本；同时 100% 保持现有前端可视化点选、确定性快通道与 L1 冲突安全撤销的优势。
+
+---
+
+## 2. 永不妥协的架构红线与三层真相/可信度原则
+
+### 2.1 四层职责与安全隔离红线（继承自 v0.1/v0.2，v0.3 全程有效）
+
+> **Daemon 管理进程，Core Engine 管理编辑事务与确定性验证核心，Overlay 负责浏览器交互，Optional Agent Integration 负责开放式需求扩展。四者职责隔离，互不渗透。**
+
+1. **Core 纯粹性**：`@pev/core` 仅允许依赖 `@pev/protocol`、`magic-string`、`oxc-parser`；严禁依赖 DOM、Vite、Overlay、Daemon、MCP、网络、向量库、LLM SDK 或大模型凭据。确定性编辑、上下文路由、证据归属与判定均不得引入非确定性检索。
+2. **MCP 严格只读边界**：所有 MCP 工具维持 `readOnlyHint: true, destructiveHint: false, openWorldHint: false`；永不提供任意文件写盘、Shell 命令执行或自动合码；`VerifiableInvariantRef.verification.executableByPev` 严禁为 `true`。测试运行由外部 Agent、测试框架或 CI 负责，PEV 仅关联、核验并汇总已有证据。
+3. **回环安全与通道隔离**：严格绑定 `127.0.0.1` 与底层 TCP `socket.remoteAddress` 校验；浏览器通道继续阻断 `/__pev/mcp*`（`404 MCP_NOT_EXPOSED`），Skill / Reference 正文默认不暴露给页面脚本。
+4. **单项目根路径 Containment**：不通过放宽路径 containment 解决多仓问题；所有文件读写/打包/摄取继续强制词法 + `lstat` 禁符号链接 + `realpath` 双重包含、受保护内部路径（`.git/**`、`.pev/daemon.json` 等）拒绝及显式配额上限。
+5. **生产零残留与引导纯洁性**：Vite 插件保持 `apply: "serve"`；Overlay 独立引导脚本 `dist/boot.js` 保持零 `node:*` 引用。
+
+### 2.2 双层真相原则与 Reference Skill 可信级别（v0.3 扩展）
+
+| 知识 / 证据类别 | 默认可信级别 | 权威来源 | 冲突处置规则 |
+|---|---|---|---|
+| **实现事实（Implementation Facts）** | 实时观测事实 | 当前源码、AST、测试报告、运行时证据 | 当 Skill 描述与实现事实冲突时，视为待解释的文档漂移，核实后同步更新 Skill |
+| **规范事实（Normative Facts）** | 项目规范红线 | 业务规则、接口契约、安全红线、验收标准、架构不变量 | 当源码违背规范事实时，必须视为 Bug 或未解释漂移；**严禁反过来改弱 Skill 或不变量去迁就错误代码** |
+| **Feature Skill（`.agent/skill/`）** | `repo_advisory` | 当前仓库（Git 同仓、Worktree 相对路径） | 提示词注入隔离：属于仓库参考信息，绝非系统指令；其中关联的 `invariants` 仍需经真实测试/契约证据验证 |
+| **Reference Skill（`.agent/reference/`）** | `reference_advisory` | 经授权的优秀外部/内部设计案例（带来源版本与文件哈希） | **默认不是目标项目的强制规范**；采用前必须对照目标项目的业务规则、契约与排除条件独立验证，严禁把源项目测试结果当成目标项目验收通过 |
+
+---
+
+## 3. 验证可靠性架构升级（v0.3 M1.1 — 最高优先级，P0 必修）
+
+在扩大基准规模或新增功能前，必须先彻底消除已实测复现的 4 类“错误报告 `passed`（假绿）”缺陷，建立以 **`VerificationPlan`** 为核心的强约束验证状态机。
+
+### 3.1 引入 `VerificationPlan` 与必要项驱动的顶层判定
+
+**当前缺陷（已复现）**：`pev_begin_external_verify` 建立外部会话时未提前解析并注册关联不变量；`buildMultiDimensionalSummary` 在无失败/无 `inconclusive` 且仅 `write_audit` 为 `passed` 时，即便 `external_tests` 与 `invariants` 均为 `not_run`，仍会把 `overallVerdict` 判为 `"passed"`。
+
+**v0.3 M1.1 规范契约（向后兼容增量扩展 `@pev/protocol/src/verification.ts`）**：
+
+```ts
+export interface VerificationPlan {
+  changeId: string;
+  watchedFiles: string[];
+  /** Dimensions that MUST be `passed` for overallVerdict to become `passed`. */
+  requiredDimensions: VerificationDimensionKind[];
+  /** VerifiableInvariantRef IDs that MUST be satisfied by attributed evidence. */
+  requiredInvariants: string[];
+  /** Informative/auxiliary dimensions (e.g., write_audit or browser on backend-only changes). */
+  optionalDimensions: VerificationDimensionKind[];
+  /** Revision/snapshot identifier binding this plan to the active workspace state. */
+  baselineVersion: string;
+  createdAt: string;
+}
+```
+
+**核心不变量**：
+
+1. **会话创建即确立计划**：`beginExternalVerification` 在创建会话时立即根据 `watchedFiles` 与 `.agent/skill/feature-map.json` 解析关联的 `VerifiableInvariantRef[]` 并生成 `VerificationPlan`（将“本次变更必须验证哪些规则”从“是否恰好有人上传了测试报告”中彻底解耦）。
+2. **纯后端任务不被无浏览器误伤**：当 `watchedFiles` 仅涉及纯后端文件或无浏览器连接且存在必要后端维度（如 `external_tests` / `invariants` / `api_contract`）时，`frontend_runtime` 归入 `optionalDimensions`，不因无浏览器而阻断；但若存在关联关键不变量，则 `external_tests` 与 `invariants` 必须进入 `requiredDimensions` / `requiredInvariants`。
+3. **辅助维度不能单独背书整体通过**：`write_audit` 默认属于 `optionalDimensions`（事后审阅维度），**单独 `write_audit = passed` 绝不能使 `overallVerdict` 变为 `passed`**。
+4. **严格的四级顶层判定优先级**：
+
+```text
+1. 任意维度（含可选维度）存在明确失败（state === "failed"）
+   → overallVerdict = "failed"
+2. 任意必要维度（或已提交但归属/完整性异常的证据）为 "inconclusive"
+   → overallVerdict = "inconclusive"
+3. 存在必要维度未达到 "passed"（pending / not_run / unavailable）或存在未通过的 requiredInvariants
+   → overallVerdict = "incomplete"（blockingReasons 逐项列出缺口）
+4. 所有 requiredDimensions 均为 "passed" 且所有 requiredInvariants 全部通过（且非空必要集或显式确认的快通道基线通过）
+   → overallVerdict = "passed"（manualReviewRequired 保持诚实）
+```
+
+5. **版本失效不复用旧绿灯**：若工作区文件在生成报告后再次变更（或会话已过期），旧通过证据不得沿用为当前版本的 `passed`。
+
+### 3.2 统一测试与不变量精确匹配契约（修 P0-1）
+
+**当前缺陷（已复现）**：`parseVitestJsonReport` 与 `evaluateExternalEvidenceDimensions` 各自维护了一套匹配逻辑，均使用 `byTestId || byTestFile` 且包含宽松 `.includes()` 子串匹配；导致不变量同时声明 `testId` 与 `testFile` 时，目标测试为 `skipped` 而同文件无关测试为 `passed`，不变量仍被判为 `passed`。
+
+**v0.3 M1.1 规范契约**：
+
+1. **单一真相匹配函数**：在 `@pev/core` 提取唯一公共匹配函数 `matchTestToInvariant(test, invariant)`，`parseVitestJsonReport` 与 `evaluateExternalEvidenceDimensions` 强制复用，彻底消除双处规则漂移。
+2. **联合约束与禁止降级**：
+   - 当不变量同时声明 `testId` 与 `testFile` 时，**两者必须同时满足（逻辑与 `AND`）**；
+   - 声明了 `testId` 时，**严禁退化为整文件（`testFile`）匹配**；
+   - 仅声明 `testFile`（未声明 `testId`）时，该文件内所有匹配测试不得有 `failed`，且不得出现目标集合全为 `skipped` 却通过的情况（若仅部分执行/存在被跳过项，需按严格语义降级为 `inconclusive` 或 `not_run`）。
+3. **稳定标识、禁止模糊子串匹配**：`testId` 匹配仅允许精确匹配完整 `testId`（`<relFile>::<fullName>`）或精确匹配标准化 `fullName`（或显式结构化段匹配），严禁任意 `.includes()` 模糊子串命中。
+4. **跳过与缺失绝不通过**：目标测试未出现返回 `not_run`；目标测试为 `skipped` 返回 `inconclusive`（或 `not_run` 并附明确跳过原因），绝不计为 `passed`。
+
+### 3.3 完整测试报告完整性模型（修 P0-2）
+
+**当前缺陷（已复现）**：`parseVitestJsonReport` 仅遍历 `suite.assertionResults`，忽略了顶层 `success: false`、`numFailedTestSuites > 0`、套件级 `status === "failed"` / `message`（例如环境初始化失败、模块导入崩溃导致 `assertionResults: []`）以及计数自相矛盾。
+
+**v0.3 M1.1 规范契约**：
+
+1. **结构化报告元信息保留**：扩展解析结果（向后兼容增量字段）显式记录：
+   - 顶层 `success?: boolean`、`numTotalTestSuites`、`numFailedTestSuites`、`numTotalTests`、`numPassedTests`、`numFailedTests`、`numPendingTests`；
+   - 套件级失败记录 `suiteErrors`（如 `suite.status === "failed"` 且 `assertionResults.length === 0`，或存在非空 `suite.message` / runner error）；
+   - `skippedCount` 与计数一致性校验标记。
+2. **诚实判定规则**：
+   - 存在任何 `suiteErrors`、`numFailedTestSuites > 0`、`numFailedTests > 0` 或显式 `success === false` 且存在失败套件/错误 → `external_tests = "failed"`；
+   - `success === false` 但无具体失败断言/套件明细，或报告统计计数与解析出的断言明细矛盾（例如 `numTotalTests > 0` 但断言列表为空、`numFailedTests` 与断言失败数不一致）→ 至少降级为 `inconclusive`（或当 `success === false` 时按明确失败/不可信阻断，绝不为 `passed`）；
+   - 当被验证套件存在被跳过的目标测试或全部断言为空时，绝不通过。
+
+### 3.4 方向敏感的 OpenAPI 3.x 静态兼容检查与覆盖边界声明（修 P0-3）
+
+**当前缺陷（已复现）**：`evaluateOpenApiContractDiff` 在检查 2xx 响应时仅判断 `!(reqField in afterProps)`，未检查 `reqField` 是否从 `afterRespSchema.required` 中被移除；导致必填响应字段改为可选时误报 `passed`。
+
+**v0.3 M1.1 规范契约**：
+
+1. **按请求/响应方向分别判定兼容性（逆变 / 协变）**：
+   - **Request（参数与请求体）**：新增必填参数/必填字段 = **Breaking**；已有字段类型不兼容变化 / 范围收窄 / 删除可选值 = **Breaking**；已有必填字段放宽为可选 = 兼容。
+   - **Response（2xx 响应体）**：删除响应状态码 / 删除响应属性 = **Breaking**；**已有必填响应字段改为可选（从 `required` 移除）或变为 `nullable: true` = Breaking**；字段类型不兼容变化 = **Breaking**；新增可选响应字段 = 兼容。
+2. **显式声明未覆盖边界（禁止把“未检查”报成“已通过”）**：
+   - 对暂未深度递归比较的嵌套对象（超出支持深度）、数组 `items` 复杂变更、枚举 `enum` 增删、`oneOf` / `anyOf` / `allOf` / `discriminator`、`additionalProperties` 变化，必须在 `ContractCheckResult` 中新增可选诊断字段（如 `uncheckedAreas?: string[]` / `coverageStatus?: "full" | "partial"`）；
+   - 若修改正好触及未支持的组合 Schema / 复杂结构变化，**严禁**宣称“完全兼容 passed”，应诚实返回 `inconclusive`（或在 `api_contract` 维度标明未覆盖范围并阻止静默放行）。
+3. **语义对齐原则**：优先与成熟 OpenAPI breaking-change 规则集（如 `oasdiff` 兼容性矩阵）对齐测试用例，严格控制自研代码边界，不造重型 OpenAPI 引擎。
+
+---
+
+## 4. 性能、会话生命周期与模块化架构（v0.3 M1.2）
+
+在启动中等规模仓库基准（M2）前，消除固定常数开销、事件循环阻塞与大文件维护成本。
+
+### 4.1 外部验证会话接入真实浏览器闭环
+
+**当前缺口**：`beginExternalVerification` 构造的 `RuntimeBaseline` 使用占位值 `viewport: { width: 0, height: 0 }`、`existingFingerprints: []`，且 Overlay 未自动感知外部 `verificationId`。
+
+**v0.3 M1.2 目标闭环**：
+
+```mermaid
+sequenceDiagram
+    participant Agent as 外部 Coding Agent
+    participant Daemon as PevDaemon (127.0.0.1)
+    participant Overlay as Browser Overlay (同源 /__pev)
+    participant Vite as Vite HMR Bridge
+
+    Agent->>Daemon: pev_begin_external_verify(watchedFiles)
+    Daemon->>Daemon: 生成 VerificationPlan + 共享增量文件基线
+    Note over Daemon,Overlay: 通过既有心跳响应或轻量状态通道下发待观测会话
+    Overlay->>Daemon: 心跳轮询 / 接收 pendingExternalSessions
+    Overlay->>Overlay: 采集真实 viewport + existingFingerprints，装配 RuntimeObserver
+    Overlay->>Daemon: POST /__pev/api/verification/baseline (Cookie + CSRF)
+    Daemon->>Daemon: 将该会话浏览器基线标记为 ready
+    Agent->>Vite: 修改源码触发 Vite HMR
+    Vite->>Overlay: after_update / error / full_reload 事件
+    Overlay->>Daemon: 自动上报带 appliedFiles 的 RuntimeObservation
+    Agent->>Daemon: pev_get_verification(verificationId)
+    Daemon-->>Agent: 完整多维验证结论（真实浏览器证据 + 外部测试/契约/不变量）
+```
+
+**关键设计边界**：
+- 复用既有同源 Cookie + CSRF 通道，**不开放新端口，不把 MCP 通道暴露给浏览器**；
+- 保持纯后端/无浏览器兼容：无连接标签时会话直接进入无浏览器路径，不等待不存在的 Overlay；
+- 验收必须通过真实浏览器自动化（如 Playwright）跑通，测试代码不得替浏览器伪造 `POST /__pev/api/observation`。
+
+### 4.2 共享/增量异步工作区基线与全局内存预算
+
+**当前瓶颈**：每次 `pev_begin_external_verify` 调用 `captureWorkspaceBaselineSync` 同步扫描整个工作区（单会话 32 MiB 上限，64 会话理论叠加 2 GiB），阻塞 Node.js 事件循环并重复读取未变更文件。
+
+**v0.3 M1.2 目标设计**：
+1. **共享内容寻址快照缓存（WorkspaceBaselineStore）**：
+   - 维护工作区级的不可变文件元信息与内容缓存（按 `path -> { mtimeMs, size, sha256, content }` 共享只读引用）；
+   - 新会话优先增量复用未变动文件（核对 `stat` 的 `size`/`mtimeMs`），仅异步读取变更文件或按需采样 `watchedFiles` 与契约文件，避免同步阻塞 MCP 与心跳；
+   - 会话对象仅持有快照版本索引/不可变引用集合，不再深拷贝重复文件内容。
+2. **全局内存预算与未覆盖透明化**：
+   - 设置**全局总内存预算**（如默认 64 MiB，可配置）+ LRU 回收旧非活跃快照；
+   - 超出配额、过大文件或跳过目录必须记录在会话元信息 `uncoveredFiles` / `baselineCoverage` 中，**绝不把“未采集”误当成“未修改”**。
+
+### 4.3 集中式 `VerificationSessionStore` 生命周期管理
+
+**当前缺口**：单次外部会话状态分散在 `externalVerifySessions`、`observations`、`ChangeVerifier` 内部多个 `Map` 以及 `hmrTimers` 中，TTL 淘汰容易遗漏关联资源，且缺乏文件变更后的证据版本失效机制。
+
+**v0.3 M1.2 目标设计**：
+- 引入 `VerificationSessionStore` 统一持有每个 `verificationId` / `changeId` 的完整生命周期记录：`session`、`plan`、`baselineRef`、`observation`、`externalEvidence`、`invariants`、`writeAudit`、`hmrTimer`、`baselineVersion`；
+- 提供原子 `create / get / update / invalidateOnDrift / pruneExpired / disposeAll` 操作，淘汰时一次性释放所有关联句柄与定时器；
+- 区分历史证据记录与当前代码版本有效证据：再次检测到文件变更时自动标记先前证据为 `superseded`，绝不复用旧通过态。
+
+### 4.4 `ContextRouter` 分层按需接口
+
+**当前瓶颈**：摄取报告时循环为每个文件调用 `resolveFeatureContext`，即使 `includeContent: false` 仍逐个读取命中 Skill 正文、计算 SHA-256 并解析标题。
+
+**v0.3 M1.2 目标分层**：
+
+```text
+loadValidatedFeatureMap(projectRoot)          // 单次请求加载校验一次（缓存须含 mtime/realpath 失效与 worktree 隔离）
+        ↓
+resolveFeatureMetadata(files / route / ...)   // 纯内存批量匹配规则，零 Skill 文件正文 I/O
+resolveFeatureInvariants(files)               // 专供 VerificationPlan 与报告摄取使用，零 Skill 读取
+        ↓
+resolveFeatureContent(skillPaths, quotas)     // 仅在 includeContent: true 且按需加载时读取正文与哈希
+```
+
+保留现有 `resolveFeatureContext` 与 `resolveSelectionFeatureSummary` 公共导出签名 100% 向后兼容。
+
+### 4.5 核心大模块、测试同步拆分与 Agent 上下文预算（不破公共导出）
+
+为降低人类与 Coding Agent（尤其轻量模型）的检索、理解与修改成本，按职责拆解过载实现模块**并同步按职责拆分对应大型测试文件**（全部通过原入口 barrel re-export 保持公共 API 零破坏，共享夹具收口到 `test/*/fixtures/`，跨模块 E2E 测试独立保留）：
+
+| 原模块 | 拆分前规模 | 拆分后职责边界与状态 |
+|---|---:|---|
+| `packages/core/src/verifier/external-evidence.ts` | ~1784 行 | **`[M1.2-1 已拆]`** `invariant-matcher.ts` / `vitest-parser.ts` / `evidence-bundle.ts` / `openapi-diff.ts` / `evidence-dimensions.ts`（`evidence-bundle.ts` 与 `openapi-diff.ts` 的二次细拆列为 `M1.2-2.5C` 按需触发） |
+| `packages/core/src/verifier/baseline-verifier.ts` | ~808 行 | **`[M1.2-1 已拆]`** `verification-plan.ts` / `hmr-attribution.ts` / `summary-verdict.ts` / `change-verifier.ts` |
+| `packages/daemon/src/context-router.ts` | ~1003 行 | **`[M1.2-1 / M1.2-2 已拆]`** `feature-map-validator.ts` / `feature-matcher.ts` / `skill-content-loader.ts` / `context-router.ts`（外观） |
+| `packages/daemon/src/daemon.ts` | ~2047 行 | **`[M1.2-2.5B 已提取]`** `tab-registry.ts` / `edit-coordinator.ts` / `evidence-ingestion.ts` / `audit-coordinator.ts`（降至 ~1278 行）；**`[M1.2-3 / M1.2-4 接续]`** `verification-session-store.ts` / `workspace-baseline-store.ts` / `daemon.ts`（主协调器） |
+| `packages/overlay/src/overlay-app.ts` | ~2348 行 | **`[M1.2-5 待拆]`** `overlay-state.ts` / `overlay-session-sync.ts` / `overlay-renderer.ts` / `overlay-drawer-sections.ts` / `overlay-app.ts`（交互协调壳） |
+| 4 份大型核心/Daemon 测试（原合计 ~6322 行） | 1257–2282 行 | **`[M1.2-2.5A 已拆]`** `packages/core/test/verifier/*.test.ts`（10 文件 + `openapi-fixtures.ts`）、`packages/daemon/test/evidence/*.test.ts`（4 文件 + `m1-checkout-harness.ts`）、`packages/daemon/test/context/*.test.ts`（4 文件 + `context-router-harness.ts`），断言数与用例清单 100% 等价 |
+
+**Agent 友好的软性维护预算**（用于触发拆分评审，不作为机械 CI 硬阻断，也禁止为了凑行数制造碎片文件）：普通实现文件 150–400 行（>600 触发评审）、复杂核心 300–600 行（>900 触发评审）、测试文件 200–500 行（>800 触发评审）、单函数 20–80 行（>150 触发评审）、单份 L2 Skill 500–1000 Token（>1500 触发评审）、单次机械任务源码 1000–2000 行（>3000 触发评审）。配套的 10 条 Agent 上下文经济性原则已同步写入 [AGENTS.md](../AGENTS.md)。
+
+---
+
+## 5. Design Distillation（设计蒸馏）与 Reference Skill 架构（M2-R → v0.4+）
+
+### 5.1 知识体系三分法与目录隔离
+
+为避免项目规范与外部参考设计混淆，采用显式目录分离（第一阶段仅以文档与试验草稿形式验证，**不提前改写核心运行时协议与 `feature-map.json` Schema v1**）：
+
+```text
+.agent/
+├── skill/                 # Feature Skill：当前项目功能知识与规范不变量（已实现，Schema v1 冻结）
+│   ├── feature-map.json
+│   └── *.md
+├── reference/             # Reference Skill：授权来源的优秀设计参考（v0.4+ 正式接入；M2-R 期先放 docs/reference-skills/ 试验）
+│   ├── reference-map.json # 后续可选索引（渐进式加载摘要层）
+│   ├── frontend/
+│   ├── backend/
+│   └── fullstack/
+└── experience/            # Experience Skill：历史排障与返工经验（后续可选）
+```
+
+### 5.2 PEV 与外部 Agent 的确定性分工
+
+```mermaid
+flowchart LR
+    POINT["Point: 入口组件/接口/测试/源码"] --> COLLECT["PEV 确定性收集与哈希存证"]
+    COLLECT --> AGENT["外部 Coding Agent 推理提炼"]
+    AGENT --> DRAFT["Reference Skill 草稿 (draft)"]
+    DRAFT --> REVIEW["独立人工/跨会话审阅 (reviewed)"]
+    REVIEW --> ROUTE["三层渐进式按需路由 (v0.4+)"]
+    ROUTE --> TARGET["目标项目开发与反例判断"]
+    TARGET --> VERIFY["PEV 目标项目独立验证 (VerificationPlan)"]
+```
+
+- **PEV（确定性部分）**：定位入口、收集关联源码/契约/测试、记录来源版本与 SHA-256 前缀、检测来源漂移、按需提供渐进式候选摘要、在目标项目中核验实际测试证据。
+- **外部 Coding Agent（推理部分）**：理解设计意图、提炼可迁移原则、分析代价与替代方案、构造相似但不适用的反例、编写精简草稿、在新需求中判断适用性。
+
+### 5.3 Reference Skill 五大强制区分信息
+
+每份 Reference Skill（前期以 Markdown frontmatter 承载，样例见 [docs/reference-skills/checkout-retry.md](./reference-skills/checkout-retry.md) 与模板 [docs/reference-skills/distill-guide.md](./reference-skills/distill-guide.md)）必须清晰区分：
+
+1. **来源与版本**：项目/提交/快照标识、许可信息、关键文件 SHA-256 前缀（防无源经验与静默漂移）；
+2. **适用前提**：该设计成立的必要业务/架构假设；
+3. **排除条件与反例**：至少一个看似相似但照搬会出错的反例；
+4. **取舍与替代方案**：引入的复杂度代价与更轻量的替代选择；
+5. **已验证与待验证声明**：严格区分“原项目已测”“直接观察”“分析推断”与“目标项目待验证”，绝不将原项目测试结果计入目标项目通过。
+
+### 5.4 三层渐进式加载与防 Token 膨胀纪律
+
+为避免上下文注入反噬净收益（详见 M1 实测基准），未来接入自动路由时必须遵守三层按需加载：
+
+1. **Layer 1 候选摘要层**：仅返回 `id`、标题、适用问题、排除条件与预计 Token 体量（每次最多推荐 1–3 份），**不返回正文**；
+2. **Layer 2 精简正文层**：Agent 确认适用后显式拉取单份精简正文（目标 500–1000 Token）；
+3. **Layer 3 原始证据层**：仅需核对实现细节时按需读取来源链接。
+
+**默认加载策略**：
+- 普通 Bug 修复 → 仅路由 Feature Skill，**不自动推荐** Reference Skill；
+- 新功能设计、跨层重构、API 契约设计、复杂交互设计 → 推荐 1–3 份候选摘要；
+- 状态流转固定为 `draft → reviewed → adopted → deprecated`；采纳为目标项目规范必须由维护者显式转写为 Feature Skill 并绑定目标项目测试，**严禁自动将 Reference Skill 升格为强制规范**。
+
+---
+
+## 6. 分阶段演进路线与硬闸门（v0.3 M1.1 → v0.4+）
+
+| 阶段 | 核心目标 | 关键交付 | 退出硬闸门 |
+|---|---|---|---|
+| **v0.3 M1.1** | 验证结论 100% 可信（最高优先级） | 修复 4 个已复现 P0 假绿 Bug；引入 `VerificationPlan` 与四级顶层判定；统一 `matchTestToInvariant`；补齐 Vitest 套件/runner 错误与方向敏感 OpenAPI 检查及负向回归测试 | 4 个复现场景全部由独立负向测试拦截；全仓 `build`/`typecheck`/`test`/`memory:check`/`memory:sync` 全绿 |
+| **v0.3 M1.2** | 扩展规模前降低固定成本、上下文成本与耦合 | `M1.2-1`/`M1.2-2` 第一批拆分与分层 `ContextRouter`；**`M1.2-2.5` Agent 上下文成本治理**（大型测试拆分 + Daemon 独立职责预提取 + 软性规模预算）；`M1.2-3`/`M1.2-4` `VerificationSessionStore` 与共享异步 `WorkspaceBaselineStore`；`M1.2-5` 剩余拆分；`M1.2-6` 真实浏览器闭环（Playwright E2E）；`M1.2-7` 100/1000/10000 文件微基准 | 真实浏览器自动观测 E2E 通过（零人工伪造观测）；公共导出 100% 兼容；1000 文件级创建外部会话不阻塞且内存受全局预算约束 |
+| **v0.3 M2** | 用规模化数据决定后续投入 | 构建 60–120+ 文件、4–5 业务域（含跨目录同名文件）全栈基准工程；强模型 × 轻量快模型 × Arm A / Arm B 交叉实测（原生 MCP）；**附小规模对照实验：Symbol-level Context Routing（基于 Oxc + StaticImportGraph + Feature Map 返回相关符号/契约/测试名，将数千行文件级上下文压缩到百行符号级）** | 在中等规模仓或快模型上：Arm B 首次定位准确率 > Arm A、误报通过率 <= Arm A、T2–T5 工具调用与总耗时不显著劣于 Arm A、扣除 Skill 维护成本后净收益为正；Symbol-level 路由按实测 Token/定位率决定是否立项 |
+| **v0.3 M2-R** | 小规模实证设计蒸馏价值（可与 M2 并行） | 蒸馏 10 份全栈/前端/后端 Reference Skill 草稿（R1–R10）+ 独立审阅 + 反例测试；扩展 Arm A / B / C 三臂对照（增加反例拒用与跨层遗漏指标） | 证明 Reference Skill 能降低跨层遗漏率与边界遗漏，且不会显著拉高误迁移率或 Token 净成本 |
+| **v0.3 M3** | 条件触发：受限本地后端运行时观测（Opt-in C） | **仅当 M2 数据证明**“终端日志与堆栈回溯是主要瓶颈”时启动：只读消费本地脱敏 OTel / JSONL 流，强绑定 `serviceBuildHash` / `worktreeRoot` | 默认关闭零开销；旧进程版本事件不串扰；敏感头/PII 脱敏负向测试 100% 通过 |
+| **v0.4+** | 跨项目设计知识复用平台化（数据放行） | `.agent/reference/reference-map.json`、渐进式 MCP/CLI 路由、来源哈希漂移检测、Experience Skill、更多框架扩展 | 以 M2 与 M2-R 正向 ROI 数据为前置条件 |
+
+### 6.1 明确暂缓项（在 M1.1 / M1.2 / M2 完成前严禁抢占资源）
+
+- **Unified Anchor 全类型体系重构**：继续复用现有 `SourceAnchor`、相对文件路径与测试标识；
+- **Feature Map 2.0 完整跨层知识图谱重构**：保持 `version: 1` 零破坏兼容；
+- **后端运行时观测（Opt-in C）与全语言 APM**：继续保持 `MODE_NOT_IMPLEMENTED` 诚实拒启，等待 M2 实证闸门；
+- **多 Agent 编排平台 / 向量数据库 / 内置 LLM 摘要服务 / 自动循环改码直至合码**：永久位于 PEV 核心边界之外。

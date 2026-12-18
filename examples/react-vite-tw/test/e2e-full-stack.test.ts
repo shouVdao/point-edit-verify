@@ -1461,10 +1461,13 @@ describe("Point. Edit. Verify. Full-Stack E2E (Real Daemon + Real Vite 8 + Real 
     const toolNames = listResult.tools.map((t) => t.name).sort();
     expect(toolNames).toEqual([
       "pev_audit_changes",
+      "pev_begin_external_verify",
+      "pev_get_feature_context",
       "pev_get_impact",
       "pev_get_journal",
       "pev_get_selection",
       "pev_get_verification",
+      "pev_ingest_check_report",
     ]);
 
     // 3. pev_get_selection

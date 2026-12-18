@@ -33,7 +33,7 @@ export interface StdioMcpBridge {
 
 const SERVER_INFO = {
   name: "pev-mcp",
-  version: "0.1.0",
+  version: "0.2.0",
 } as const;
 
 const JSON_RPC_PARSE_ERROR = -32700;

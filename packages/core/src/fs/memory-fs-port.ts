@@ -6,15 +6,21 @@ import { normalizeAndContainPath } from "../utils/path-guard.js";
  */
 export class InMemoryFileSystemPort implements FileSystemPort {
   private readonly files = new Map<string, string>();
+  private readonly mtimes = new Map<string, number>();
+  private readonly nowMs: () => number;
   private failNextWrite = false;
 
   constructor(
     readonly projectRoot = "/project",
-    initialFiles: Record<string, string> = {}
+    initialFiles: Record<string, string> = {},
+    options: { nowMs?: () => number } = {}
   ) {
+    this.nowMs = options.nowMs ?? (() => Date.now());
+    const initTime = this.nowMs();
     for (const [filePath, content] of Object.entries(initialFiles)) {
       const normalized = this.normalizeProjectPath(filePath);
       this.files.set(normalized, content);
+      this.mtimes.set(normalized, initTime);
     }
   }
 
@@ -36,6 +42,14 @@ export class InMemoryFileSystemPort implements FileSystemPort {
     return content;
   }
 
+  async getFileMtimeMs(relativePath: string): Promise<number | null> {
+    const normalized = this.normalizeProjectPath(relativePath);
+    if (!this.files.has(normalized)) {
+      return null;
+    }
+    return this.mtimes.get(normalized) ?? null;
+  }
+
   async writeFileAtomic(relativePath: string, content: string): Promise<void> {
     const normalized = this.normalizeProjectPath(relativePath);
     if (this.failNextWrite) {
@@ -43,12 +57,23 @@ export class InMemoryFileSystemPort implements FileSystemPort {
       throw new Error(`Simulated atomic write failure on "${normalized}"`);
     }
     this.files.set(normalized, content);
+    this.mtimes.set(normalized, this.nowMs());
   }
 
   /** Test helper to simulate an external editor writing directly to disk. */
-  setFileDirectly(relativePath: string, content: string): void {
+  setFileDirectly(relativePath: string, content: string, mtimeMs?: number): void {
     const normalized = this.normalizeProjectPath(relativePath);
     this.files.set(normalized, content);
+    this.mtimes.set(normalized, mtimeMs ?? this.nowMs());
+  }
+
+  /** Test helper to deterministically set or tamper a file's mtimeMs in memory. */
+  setFileMtimeMs(relativePath: string, mtimeMs: number): void {
+    const normalized = this.normalizeProjectPath(relativePath);
+    if (!this.files.has(normalized)) {
+      throw new Error(`ENOENT: no such file "${normalized}"`);
+    }
+    this.mtimes.set(normalized, mtimeMs);
   }
 
   /** Test helper to inject a write failure for crash-recovery testing. */

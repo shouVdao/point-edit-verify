@@ -46,8 +46,33 @@ export { OxcSyntaxValidator } from "./patcher/oxc-syntax-validator.js";
 export { StaticImportGraph } from "./planner/import-graph.js";
 export {
   ChangeVerifier,
+  buildMultiDimensionalSummary,
+  createVerificationPlan,
+  evaluateHmrFileAttribution,
+  type BuildMultiDimensionalSummaryOptions,
+  type CreateVerificationPlanInput,
   type EvaluateVerificationInput,
+  type HmrFileAttributionResult,
 } from "./verifier/baseline-verifier.js";
+export {
+  DEFAULT_MTIME_TOLERANCE_MS,
+  PEV_EVIDENCE_BUNDLE_FORMAT,
+  computeEvidenceBundleDigest,
+  evaluateExternalEvidenceDimensions,
+  evaluateOpenApiContractDiff,
+  ingestExternalCheckReport,
+  matchTestToInvariant,
+  normalizeWorktreeRoot,
+  packEvidenceBundle,
+  parseEvidenceBundle,
+  parseVitestJsonReport,
+  type IngestExternalCheckReportDeps,
+  type PackEvidenceBundleOptions,
+  type PackEvidenceBundleResult,
+  type ParseEvidenceBundleResult,
+  type ParseVitestJsonOptions,
+  type ParseVitestJsonResult,
+} from "./verifier/external-evidence.js";
 export { InMemoryFileSystemPort } from "./fs/memory-fs-port.js";
 export { NodeFileSystemPort } from "./fs/node-fs-port.js";
 export {

@@ -925,5 +925,99 @@ describe("ReactAstLocator + @pev/core end-to-end editing", () => {
       expect(lowConfCap.canPlan).toBe(false);
       expect(lowConfCap.operations).toEqual([]);
     });
+
+    it("supports v0.2 explicit allowlisted static helper calls (clsx/twMerge) while keeping unallowlisted cn() and conditional calls rejected", async () => {
+      const code = [
+        'import { clsx } from "clsx";',
+        "export function HelperCard({ active }: { active: boolean }) {",
+        "  return (",
+        "    <div>",
+        '      <button id="ok-clsx" className={clsx("px-4", "py-2 bg-blue-600")}>Save</button>',
+        '      <button id="bad-cond" className={clsx("px-4", active && "bg-red-500")}>Cond</button>',
+        '      <button id="unlisted-cn" className={cn("px-4", "py-2")}>Custom</button>',
+        "    </div>",
+        "  );",
+        "}",
+      ].join("\n");
+
+      const inst = instrumentReactSource(code, { file: "src/HelperCard.tsx" });
+      const byId = (id: string) => {
+        const matches = inst.anchors.filter((a) =>
+          code.slice(a.range[0], a.range[1]).includes(`id="${id}"`)
+        );
+        matches.sort(
+          (a, b) => a.range[1] - a.range[0] - (b.range[1] - b.range[0])
+        );
+        return matches[0]!;
+      };
+
+      const allowlist = ["clsx", "twMerge"] as const;
+      const allowlistedLocator = new ReactAstLocator({
+        allowedClassHelpers: allowlist,
+      });
+
+      // Default (empty allowlist) still refuses clsx()
+      const defaultCap = analyzeReactNodeCapability(code, byId("ok-clsx"), {
+        observedInstances: 1,
+        staticReferrers: 0,
+      });
+      expect(defaultCap.operations).not.toContain("replace_class_token");
+
+      // Explicit allowlist unlocks provably static clsx(...)
+      const allowedCap = analyzeReactNodeCapability(code, byId("ok-clsx"), {
+        observedInstances: 1,
+        staticReferrers: 0,
+        allowedClassHelpers: allowlist,
+      });
+      expect(allowedCap.operations).toContain("replace_class_token");
+
+      // Conditional clsx(...) and unlisted cn(...) remain strictly rejected even with allowlist!
+      const condCap = analyzeReactNodeCapability(code, byId("bad-cond"), {
+        observedInstances: 1,
+        staticReferrers: 0,
+        allowedClassHelpers: allowlist,
+      });
+      expect(condCap.operations).not.toContain("replace_class_token");
+
+      const cnCap = analyzeReactNodeCapability(code, byId("unlisted-cn"), {
+        observedInstances: 1,
+        staticReferrers: 0,
+        allowedClassHelpers: allowlist,
+      });
+      expect(cnCap.operations).not.toContain("replace_class_token");
+
+      const fs = new InMemoryFileSystemPort("/workspace/react-app", {
+        "src/HelperCard.tsx": code,
+      });
+      const journal = new InMemoryJournalStore();
+      const engine = new EditTransactionEngine({
+        fs,
+        journal,
+        syntaxValidator: createReactSyntaxValidator(),
+      });
+
+      const planRes = await createEditPlan(
+        {
+          changeId: "react-helper-1",
+          anchor: byId("ok-clsx"),
+          observedInstances: 1,
+          staticReferrers: 0,
+          payload: {
+            operation: "replace_class_token",
+            previousToken: "px-4",
+            nextToken: "px-8",
+          },
+        },
+        { fs, locator: allowlistedLocator }
+      );
+      expect(planRes.ok).toBe(true);
+      if (planRes.ok) {
+        const applyRes = await engine.apply(planRes.plan);
+        expect(applyRes.ok).toBe(true);
+        expect(await fs.readFile("src/HelperCard.tsx")).toContain(
+          'className={clsx("px-8", "py-2 bg-blue-600")}'
+        );
+      }
+    });
   });
 });

@@ -34,6 +34,23 @@ export interface VueNativeElementRecord {
   hasPevLoc: boolean;
 }
 
+export interface VueNativeElementAstRecord extends VueNativeElementRecord {
+  node: ElementNode;
+  templateStartOffset: number;
+}
+
+export type CollectVueElementsWithAstResult =
+  | {
+      ok: true;
+      normalizedFile: string;
+      templateStartOffset: number;
+      elements: VueNativeElementAstRecord[];
+    }
+  | {
+      ok: false;
+      normalizedFile: string;
+    };
+
 export type CollectVueElementsResult =
   | {
       ok: true;
@@ -166,21 +183,19 @@ function computeVueElementFingerprint(
  * we validate exact slice alignment against `code` (with a verified template-base fallback)
  * so CJK, Emoji surrogate pairs, CRLF/LF, and preceding `<script>` blocks never drift.
  */
-function resolveFullSfcRange(
+export function resolveSfcLocRange(
   code: string,
   templateStartOffset: number,
-  node: ElementNode
+  loc: { start: { offset: number }; end: { offset: number }; source: string }
 ): Utf16Range | null {
-  const rawStart = node.loc.start.offset;
-  const rawEnd = node.loc.end.offset;
-  const expectedOpen = `<${node.tag}`;
+  const rawStart = loc.start.offset;
+  const rawEnd = loc.end.offset;
 
   if (
     rawStart >= 0 &&
     rawEnd <= code.length &&
     rawStart <= rawEnd &&
-    code.slice(rawStart, rawEnd) === node.loc.source &&
-    code.slice(rawStart, rawStart + expectedOpen.length) === expectedOpen
+    code.slice(rawStart, rawEnd) === loc.source
   ) {
     return [rawStart, rawEnd] as const;
   }
@@ -191,8 +206,7 @@ function resolveFullSfcRange(
     shiftedStart >= 0 &&
     shiftedEnd <= code.length &&
     shiftedStart <= shiftedEnd &&
-    code.slice(shiftedStart, shiftedEnd) === node.loc.source &&
-    code.slice(shiftedStart, shiftedStart + expectedOpen.length) === expectedOpen
+    code.slice(shiftedStart, shiftedEnd) === loc.source
   ) {
     return [shiftedStart, shiftedEnd] as const;
   }
@@ -200,15 +214,31 @@ function resolveFullSfcRange(
   return null;
 }
 
+function resolveFullSfcRange(
+  code: string,
+  templateStartOffset: number,
+  node: ElementNode
+): Utf16Range | null {
+  const expectedOpen = `<${node.tag}`;
+  const range = resolveSfcLocRange(code, templateStartOffset, node.loc);
+  if (!range) {
+    return null;
+  }
+  if (code.slice(range[0], range[0] + expectedOpen.length) !== expectedOpen) {
+    return null;
+  }
+  return range;
+}
+
 /**
  * Parses a Vue 3 `.vue` SFC and collects all native HTML/SVG/MathML elements inside
- * `<template>` with exact full-SFC UTF-16 ranges and structural fingerprints.
- * Shared by both compile-time instrumentation and `VueAstLocator` relocation.
+ * `<template>` along with their AST `ElementNode` references and verified full-SFC
+ * UTF-16 ranges.
  */
-export function collectVueNativeElements(
+export function collectVueNativeElementsWithAst(
   code: string,
   file: string
-): CollectVueElementsResult {
+): CollectVueElementsWithAstResult {
   const normalizedFile = normalizeVueFilePath(file);
 
   let parsed: ReturnType<typeof parse>;
@@ -232,7 +262,7 @@ export function collectVueNativeElements(
   }
 
   const templateStartOffset = template.loc.start.offset;
-  const elements: VueNativeElementRecord[] = [];
+  const elements: VueNativeElementAstRecord[] = [];
   const ancestorTags: string[] = [];
 
   const visitChildren = (children: readonly TemplateChildNode[]): void => {
@@ -247,6 +277,8 @@ export function collectVueNativeElements(
               insertOffset: range[0] + 1 + child.tag.length,
               fingerprint: computeVueElementFingerprint(child, ancestorTags),
               hasPevLoc: hasPevLocProp(child),
+              node: child,
+              templateStartOffset,
             });
           }
         }
@@ -271,7 +303,36 @@ export function collectVueNativeElements(
   return {
     ok: true,
     normalizedFile,
+    templateStartOffset,
     elements,
+  };
+}
+
+/**
+ * Parses a Vue 3 `.vue` SFC and collects all native HTML/SVG/MathML elements inside
+ * `<template>` with exact full-SFC UTF-16 ranges and structural fingerprints.
+ * Shared by both compile-time instrumentation and `VueAstLocator` relocation.
+ */
+export function collectVueNativeElements(
+  code: string,
+  file: string
+): CollectVueElementsResult {
+  const result = collectVueNativeElementsWithAst(code, file);
+  if (!result.ok) {
+    return { ok: false, normalizedFile: result.normalizedFile };
+  }
+  return {
+    ok: true,
+    normalizedFile: result.normalizedFile,
+    elements: result.elements.map(
+      ({ tag, range, insertOffset, fingerprint, hasPevLoc }) => ({
+        tag,
+        range,
+        insertOffset,
+        fingerprint,
+        hasPevLoc,
+      })
+    ),
   };
 }
 

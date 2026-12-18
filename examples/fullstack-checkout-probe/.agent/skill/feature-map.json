@@ -1,0 +1,40 @@
+{
+  "$schema": "https://pev.dev/schemas/feature-map-v2.json",
+  "version": 1,
+  "skillDir": ".agent/skill",
+  "rules": [
+    {
+      "id": "checkout-payment",
+      "source": "declared",
+      "description": "End-to-end checkout payment flow spanning React PayButton, Node CheckoutService, OpenAPI contract, and idempotency invariant",
+      "invariantFiles": [
+        "server/checkout-service.ts",
+        "server/http-handler.ts",
+        "server/models.ts",
+        "contracts/checkout.openapi.json"
+      ],
+      "files": [
+        "src/features/checkout/PayButton.tsx"
+      ],
+      "components": ["PayButton"],
+      "routes": ["/checkout", "/api/orders"],
+      "invariants": [
+        {
+          "id": "inventory-deduct-once",
+          "description": "Same order can only deduct inventory once across duplicate clicks or webhook retries",
+          "severity": "critical",
+          "verification": {
+            "type": "test_id",
+            "testId": "payment.idempotency.deduct-once",
+            "testFile": "test/payment-idempotency.test.ts",
+            "command": "pnpm --filter @pev/example-fullstack-checkout-probe test -- test/payment-idempotency.test.ts",
+            "executableByPev": false
+          }
+        }
+      ],
+      "skills": [
+        ".agent/skill/checkout-payment.md"
+      ]
+    }
+  ]
+}

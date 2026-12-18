@@ -1407,12 +1407,22 @@ export class PevOverlayApp {
         break;
       }
       case "after_update": {
+        if (
+          activeChangeId &&
+          event.files !== undefined &&
+          !this.#runtimeObserver.matchesActiveExpectedFiles(event.files)
+        ) {
+          // Ignore unrelated HMR updates so they neither clear the timeout nor
+          // falsely confirm the pending edit as applied.
+          break;
+        }
         this.#clearHmrTimeout();
         this.#crashRescue.handleHmrEvent(event);
         if (activeChangeId) {
           const observation = this.#runtimeObserver.buildObservation({
             changeId: activeChangeId,
             updateApplied: true,
+            ...(event.files !== undefined ? { appliedFiles: event.files } : {}),
             targetElement: this.#inspected?.element ?? null,
           });
           void this.#submitObservation(activeChangeId, observation);
@@ -1447,6 +1457,15 @@ export class PevOverlayApp {
     // 1. Selection & Capability section
     body.appendChild(this.#renderSelectionSection());
 
+    // 1b. Matched `.agent/skill` Feature Context & Verifiable Invariants (metadata-only)
+    if (
+      this.#selection?.featureContext &&
+      (this.#selection.featureContext.skills.length > 0 ||
+        this.#selection.featureContext.invariants.length > 0)
+    ) {
+      body.appendChild(this.#renderFeatureContextSection());
+    }
+
     // 2. Fast-path Editors OR Agent Handoff Notice
     if (this.#selection && this.#inspected) {
       if (this.#selection.capability.canPlan) {
@@ -1477,11 +1496,69 @@ export class PevOverlayApp {
       body.appendChild(alert);
     }
 
-    // 4. 7-State Verification Evidence Panel
+    // 4. 8-State & Multi-Dimensional Verification Evidence Panel
     body.appendChild(this.#renderVerificationSection());
 
     // 5. L1 Undo & Transaction History Panel
     body.appendChild(this.#renderJournalSection());
+  }
+
+  #renderFeatureContextSection(): HTMLElement {
+    const card = this.#doc.createElement("section");
+    card.className = "card";
+    card.dataset.pevSection = "feature-context";
+
+    const title = this.#doc.createElement("div");
+    title.className = "card-title";
+    title.textContent = "Matched Feature Context (.agent/skill)";
+    card.appendChild(title);
+
+    const ctx = this.#selection?.featureContext;
+    if (!ctx) {
+      return card;
+    }
+
+    if (ctx.skills.length > 0) {
+      const list = this.#doc.createElement("div");
+      list.style.display = "flex";
+      list.style.flexDirection = "column";
+      list.style.gap = "6px";
+      for (const skill of ctx.skills) {
+        const row = this.#doc.createElement("div");
+        row.dataset.pevFeatureSkill = skill.path;
+        row.style.fontSize = "12px";
+        row.style.color = "#e2e8f0";
+        const heading = skill.title ? ` — ${skill.title}` : "";
+        row.textContent = `${skill.path}${heading} [${skill.matchedBy.join(", ")} · ${skill.source}]`;
+        list.appendChild(row);
+      }
+      card.appendChild(list);
+    }
+
+    if (ctx.invariants.length > 0) {
+      const invWrap = this.#doc.createElement("div");
+      invWrap.style.display = "flex";
+      invWrap.style.flexDirection = "column";
+      invWrap.style.gap = "4px";
+      for (const inv of ctx.invariants) {
+        const invEl = this.#doc.createElement("div");
+        invEl.dataset.pevInvariant = inv.id;
+        invEl.style.fontSize = "11px";
+        invEl.style.color = inv.severity === "critical" ? "#fbbf24" : "#cbd5e1";
+        invEl.textContent = `[${inv.severity}] ${inv.id}: ${inv.description}`;
+        invWrap.appendChild(invEl);
+      }
+      card.appendChild(invWrap);
+    }
+
+    const hint = this.#doc.createElement("div");
+    hint.className = "empty-muted";
+    hint.style.fontSize = "11px";
+    hint.textContent =
+      "Metadata only (browser channel). Pull full Skill text via pev_get_feature_context (MCP).";
+    card.appendChild(hint);
+
+    return card;
   }
 
   #renderSelectionSection(): HTMLElement {

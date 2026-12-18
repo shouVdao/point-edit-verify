@@ -296,4 +296,76 @@ describe("auditWorkspaceChanges (Post-hoc Write Audit)", () => {
       file: "src/Secret.tsx",
     });
   });
+
+  it("emits tiered advisory skill_sync_suggested findings when featureMap is provided without failing hard audit pass status", () => {
+    const featureMap = {
+      version: 1 as const,
+      skillDir: ".agent/skill",
+      rules: [
+        {
+          id: "checkout-payment",
+          source: "declared" as const,
+          invariantFiles: ["src/payment/contract.ts"],
+          files: ["src/payment/styles.css", "src/payment/helper.ts"],
+          skills: [".agent/skill/payment.md"],
+        },
+      ],
+    };
+
+    // High-signal invariant file + low-noise CSS file changed without updating .agent/skill/payment.md
+    const report = auditWorkspaceChanges({
+      allowedFiles: ["src/payment/contract.ts", "src/payment/styles.css"],
+      beforeFiles: {
+        "src/payment/contract.ts": "export type Amount = number;\n",
+        "src/payment/styles.css": ".pay { color: blue; }\n",
+        ".agent/skill/payment.md": "# Payment\n",
+      },
+      afterFiles: {
+        "src/payment/contract.ts": "export type Amount = bigint;\n",
+        "src/payment/styles.css": ".pay { color: green; }\n",
+        ".agent/skill/payment.md": "# Payment\n",
+      },
+      featureMap,
+    });
+
+    // Strictly advisory: does NOT cause hard security/scope failure
+    expect(report.permissionLayer).toBe("write_audit");
+    expect(report.passed).toBe(true);
+    expect(report.findings).toHaveLength(2);
+
+    const contractFinding = report.findings.find(
+      (f) => f.file === "src/payment/contract.ts"
+    );
+    const cssFinding = report.findings.find(
+      (f) => f.file === "src/payment/styles.css"
+    );
+    expect(contractFinding).toMatchObject({
+      kind: "skill_sync_suggested",
+      severity: "warning",
+      syncTier: "invariant",
+      suggestedSkills: [".agent/skill/payment.md"],
+    });
+    expect(cssFinding).toMatchObject({
+      kind: "skill_sync_suggested",
+      severity: "warning",
+      syncTier: "advisory",
+      suggestedSkills: [".agent/skill/payment.md"],
+    });
+
+    // Once the mapped Skill is also updated in the same diff, no skill_sync_suggested is emitted
+    const syncedReport = auditWorkspaceChanges({
+      allowedFiles: ["src/payment/contract.ts", ".agent/skill/payment.md"],
+      beforeFiles: {
+        "src/payment/contract.ts": "export type Amount = number;\n",
+        ".agent/skill/payment.md": "# Payment\n",
+      },
+      afterFiles: {
+        "src/payment/contract.ts": "export type Amount = bigint;\n",
+        ".agent/skill/payment.md": "# Payment\n- Updated Amount to bigint\n",
+      },
+      featureMap,
+    });
+    expect(syncedReport.passed).toBe(true);
+    expect(syncedReport.findings).toEqual([]);
+  });
 });

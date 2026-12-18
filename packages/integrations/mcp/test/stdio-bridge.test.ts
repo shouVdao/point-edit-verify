@@ -91,7 +91,7 @@ afterEach(async () => {
 });
 
 describe("@pev/mcp/stdio-bridge & Streamable HTTP client", () => {
-  it("defines the 5 read-only/post-hoc review Point. Edit. Verify. MCP tools with accurate schemas", () => {
+  it("defines the 8 read-only/post-hoc/observation Point. Edit. Verify. v0.2 MCP tools with accurate schemas", () => {
     expect(MCP_PROTOCOL_VERSION).toBe("2025-03-26");
     expect(PEV_MCP_TOOLS.map((tool) => tool.name)).toEqual([
       "pev_get_selection",
@@ -99,6 +99,9 @@ describe("@pev/mcp/stdio-bridge & Streamable HTTP client", () => {
       "pev_get_verification",
       "pev_get_journal",
       "pev_audit_changes",
+      "pev_get_feature_context",
+      "pev_begin_external_verify",
+      "pev_ingest_check_report",
     ]);
 
     for (const tool of PEV_MCP_TOOLS) {
@@ -111,6 +114,18 @@ describe("@pev/mcp/stdio-bridge & Streamable HTTP client", () => {
     );
     expect(auditTool?.description.toLowerCase()).toContain("post-hoc");
     expect(auditTool?.inputSchema.required).toEqual(["allowedFiles"]);
+
+    const ingestTool = PEV_MCP_TOOLS.find(
+      (tool) => tool.name === "pev_ingest_check_report"
+    );
+    expect(ingestTool?.inputSchema.required).toEqual(["changeId"]);
+    expect(ingestTool?.inputSchema.properties.evidenceBundleFile).toBeDefined();
+    expect(ingestTool?.inputSchema.properties.reportFile).toBeDefined();
+    expect(ingestTool?.inputSchema.properties.source?.enum).toEqual([
+      "vitest_json",
+      "openapi_diff",
+      "structured_report",
+    ]);
   });
 
   it("validates loopback client constructor inputs and parses SSE streams with notifications", () => {
@@ -366,7 +381,7 @@ describe("@pev/mcp/stdio-bridge & Streamable HTTP client", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "pev-mcp", version: "0.1.0" },
+        serverInfo: { name: "pev-mcp", version: "0.2.0" },
       },
     });
 
@@ -434,7 +449,7 @@ describe("@pev/mcp/stdio-bridge & Streamable HTTP client", () => {
     expect(responses[0]?.error).toBeUndefined();
 
     const toolsList = responses[1]?.result as { tools: typeof PEV_MCP_TOOLS };
-    expect(toolsList.tools).toHaveLength(5);
+    expect(toolsList.tools).toHaveLength(8);
 
     expect(responses[2]).toEqual({
       jsonrpc: "2.0",

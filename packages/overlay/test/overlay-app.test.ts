@@ -1294,6 +1294,85 @@ describe("PevOverlayApp Security, Selection, Shared-Source Gate, Editors & Verif
     expect(app.getVerification()?.status).toBe("hmr_timeout");
   });
 
+  it("ignores unrelated HMR after_update files and only confirms once an expected file updates (keeping timeout active otherwise)", async () => {
+    const loc = encodePevLoc({
+      v: 1,
+      id: "src/components/Target.tsx:p:10:40",
+      fw: "react",
+      f: "src/components/Target.tsx",
+      h: "sha256-target",
+      r: [10, 40],
+      fp: "jsx=p|target",
+    });
+
+    const p = document.createElement("p");
+    p.setAttribute(PEV_LOC_ATTR, loc);
+    p.textContent = "Original";
+    document.body.appendChild(p);
+
+    const { fetchMock, calls } = createMockDaemonFetch({
+      verifyStatusOnObserve: "checks_passed",
+    });
+    const app = new PevOverlayApp({
+      win: window,
+      doc: document,
+      fetchImpl: fetchMock,
+      heartbeatIntervalMs: 0,
+      hmrTimeoutMs: 5000,
+    });
+    cleanups.push(() => app.destroy());
+    app.mount();
+    await app.ready();
+
+    await app.selectElement(p);
+    await app.commitEdit({
+      operation: "replace_text",
+      nextText: "Updated",
+      escapeJsxText: true,
+    });
+
+    // Unrelated HMR after_update (including same-filename different-directory & nested suffix trap!) must be ignored
+    document.dispatchEvent(
+      new CustomEvent(PEV_HMR_EVENT_NAME, {
+        detail: {
+          kind: "after_update",
+          timestamp: new Date().toISOString(),
+          files: [
+            "/src/components/Unrelated.tsx?t=12345",
+            "/src/admin/Target.tsx?t=12345",
+            "/src/legacy/src/components/Target.tsx?t=12345",
+          ],
+        } satisfies HmrBridgeEvent,
+      })
+    );
+    await flushMicrotasks();
+
+    expect(calls.filter((c) => c.url === "/__pev/api/verify/observe")).toHaveLength(0);
+    expect(app.getVerification()?.status).toBe("waiting_for_runtime");
+
+    // Matching HMR after_update with Vite leading slash + query confirms and forwards appliedFiles
+    document.dispatchEvent(
+      new CustomEvent(PEV_HMR_EVENT_NAME, {
+        detail: {
+          kind: "after_update",
+          timestamp: new Date().toISOString(),
+          files: ["/src/components/Target.tsx?t=12346"],
+        } satisfies HmrBridgeEvent,
+      })
+    );
+    await flushMicrotasks();
+
+    const observeCalls = calls.filter(
+      (c) => c.url === "/__pev/api/verify/observe"
+    );
+    expect(observeCalls).toHaveLength(1);
+    const obs = (observeCalls[0]!.body as { observation: RuntimeObservation })
+      .observation;
+    expect(obs.updateApplied).toBe(true);
+    expect(obs.appliedFiles).toEqual(["/src/components/Target.tsx?t=12346"]);
+    expect(app.getVerification()?.status).toBe("checks_passed");
+  });
+
   it("falls back to React Fiber low-confidence owner_stack selection when data-pev-loc is absent", async () => {
     const uninstrumented = document.createElement("span");
     uninstrumented.textContent = "Third-party label";
@@ -1341,5 +1420,79 @@ describe("PevOverlayApp Security, Selection, Shared-Source Gate, Editors & Verif
     expect(script).toContain("/__pev/api");
     expect(script).toContain("X-PEV-CSRF");
     expect(script).toContain("pev:hmr-event");
+  });
+
+  it("renders metadata-only matched .agent/skill Feature Context and Invariants in drawer without exposing raw Skill markdown", async () => {
+    const loc = encodePevLoc({
+      v: 1,
+      id: "src/features/checkout/PayButton.tsx:button:10:60",
+      fw: "react",
+      f: "src/features/checkout/PayButton.tsx",
+      h: "sha256-pay",
+      r: [10, 60],
+      fp: "jsx=button|pay",
+    });
+
+    const btn = document.createElement("button");
+    btn.setAttribute(PEV_LOC_ATTR, loc);
+    btn.textContent = "Pay Now";
+    document.body.appendChild(btn);
+
+    const { fetchMock } = createMockDaemonFetch();
+    const wrappedFetch: typeof fetchMock = vi.fn(async (input, init) => {
+      const res = await fetchMock(input, init);
+      if (String(input) === "/__pev/api/selection") {
+        const json = (await res.json()) as {
+          ok: true;
+          selection: SelectionSnapshot;
+          impact: unknown;
+        };
+        json.selection.featureContext = {
+          skillDir: ".agent/skill",
+          skills: [
+            {
+              path: ".agent/skill/payment-webhook.md",
+              ruleIds: ["checkout-payment"],
+              matchedBy: ["file", "route"],
+              source: "declared",
+              title: "Payment Webhook",
+              byteLength: 512,
+            },
+          ],
+          invariants: [
+            {
+              id: "inventory-deduct-once",
+              description: "Deduct inventory at most once per order",
+              severity: "critical",
+            },
+          ],
+        };
+        return jsonResponse(json);
+      }
+      return res;
+    });
+
+    const app = new PevOverlayApp({
+      win: window,
+      doc: document,
+      fetchImpl: wrappedFetch,
+      heartbeatIntervalMs: 0,
+    });
+    cleanups.push(() => app.destroy());
+    app.mount();
+    await app.ready();
+    await app.selectElement(btn);
+
+    const shadow = app.getShadowRoot()!;
+    const section = shadow.querySelector('[data-pev-section="feature-context"]');
+    expect(section).not.toBeNull();
+    expect(
+      section!.querySelector('[data-pev-feature-skill=".agent/skill/payment-webhook.md"]')
+        ?.textContent
+    ).toContain("Payment Webhook");
+    expect(
+      section!.querySelector('[data-pev-invariant="inventory-deduct-once"]')
+        ?.textContent
+    ).toContain("Deduct inventory at most once per order");
   });
 });

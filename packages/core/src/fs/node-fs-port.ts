@@ -7,6 +7,7 @@ import {
   realpath,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -196,6 +197,21 @@ export class NodeFileSystemPort implements FileSystemPort {
     const absPath = this.toAbsolute(relativePath);
     await this.assertRealPathContained(absPath, relativePath);
     return readFile(absPath, "utf8");
+  }
+
+  async getFileMtimeMs(relativePath: string): Promise<number | null> {
+    const absPath = this.toAbsolute(relativePath);
+    await this.assertRealPathContained(absPath, relativePath);
+    try {
+      const info = await stat(absPath);
+      return info.isFile() ? info.mtimeMs : null;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ENOENT" || code === "ENOTDIR") {
+        return null;
+      }
+      throw err;
+    }
   }
 
   async writeFileAtomic(relativePath: string, content: string): Promise<void> {

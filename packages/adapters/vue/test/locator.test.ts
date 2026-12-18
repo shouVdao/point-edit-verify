@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  EditTransactionEngine,
   InMemoryFileSystemPort,
+  InMemoryJournalStore,
   createEditPlan,
   sha256,
   verifyOrRelocateAnchor,
@@ -8,14 +10,16 @@ import {
 import type { SourceAnchor } from "@pev/protocol";
 import { instrumentVueSfc } from "../src/instrument.js";
 import {
-  VUE_FAST_PATH_UNSUPPORTED_MESSAGE,
   VUE_V01_LOCATOR_ONLY_REASON,
   VueAstLocator,
   analyzeVueNodeCapability,
+  createVueSyntaxValidator,
+  escapeVueTemplateText,
 } from "../src/locator.js";
 
-describe("VueAstLocator & analyzeVueNodeCapability", () => {
+describe("VueAstLocator, v0.2 Static Fast-Path & Gate 1 SFC Fidelity Probe", () => {
   const locator = new VueAstLocator();
+  const syntaxValidator = createVueSyntaxValidator();
 
   it("verifies unchanged anchors directly and uniquely relocates anchors when lines are inserted above <template>", async () => {
     const originalSfc = [
@@ -35,7 +39,6 @@ describe("VueAstLocator & analyzeVueNodeCapability", () => {
     )!;
     expect(ctaAnchor).toBeDefined();
 
-    // Unchanged content -> verified without relocation
     const unchanged = await verifyOrRelocateAnchor(
       ctaAnchor,
       originalSfc,
@@ -47,10 +50,9 @@ describe("VueAstLocator & analyzeVueNodeCapability", () => {
       expect(unchanged.anchor.range).toEqual(ctaAnchor.range);
     }
 
-    // Insert script block with CJK + Emoji + CRLF lines above <template>
     const editedSfc = [
       '<script setup lang="ts">',
-      '// 新增脚本头部 🎉',
+      "// 新增脚本头部 🎉",
       'const subtitle = "你好世界";',
       "</script>",
       "",
@@ -132,28 +134,316 @@ describe("VueAstLocator & analyzeVueNodeCapability", () => {
     }
   });
 
-  it("reports accurate EditCapability with separate observedInstances and staticReferrers and canPlan: false", () => {
-    const sfc = "<template><button>Click</button></template>";
-    const anchor = instrumentVueSfc(sfc, { file: "src/Btn.vue" }).anchors[0]!;
+  it("Probe 1 / Gate 1: executes Point -> Plan -> Apply -> Verify Syntax -> L1 Undo on Vue SFC with CRLF, CJK, Emoji, <script setup lang='ts'>, <style scoped>, multi-root, and v-for with zero non-target byte drift", async () => {
+    const scriptBlock = [
+      '<script setup lang="ts">',
+      '// 顶部注释 🚀 测试 CRLF 与 UTF-16 代理对',
+      'const items: string[] = ["苹果🍎", "香蕉🍌"];',
+      'const isActive = true;',
+      "</script>",
+    ].join("\r\n");
 
-    const singleCap = analyzeVueNodeCapability(anchor, {
+    const styleBlock = [
+      "<style scoped>",
+      ".scoped-badge { border: 1px solid #ccc; }",
+      "</style>",
+    ].join("\r\n");
+
+    const originalSfc = [
+      scriptBlock,
+      "",
+      "<template>",
+      '  <header id="hero-title" class="px-4 py-2 md:px-6" style="color: red; opacity: 0.9;">你好 Vue 🚀</header>',
+      "  <ul>",
+      '    <li v-for="item in items" :key="item" class="py-1">{{ item }}</li>',
+      "  </ul>",
+      '  <button data-testid="hybrid" class="px-3 font-medium" :class="{ active: isActive }">Hybrid</button>',
+      "</template>",
+      "",
+      styleBlock,
+      "",
+    ].join("\r\n");
+
+    const instrumented = instrumentVueSfc(originalSfc, {
+      file: "src/ComplexCard.vue",
+    });
+    const heroAnchor = instrumented.anchors.find((a) =>
+      a.fingerprint.includes("id=hero-title")
+    )!;
+    const liAnchor = instrumented.anchors.find((a) =>
+      a.fingerprint.includes("vfor=1")
+    )!;
+    const hybridAnchor = instrumented.anchors.find((a) =>
+      a.fingerprint.includes("testid=hybrid")
+    )!;
+    expect(heroAnchor).toBeDefined();
+    expect(liAnchor).toBeDefined();
+    expect(hybridAnchor).toBeDefined();
+
+    const fs = new InMemoryFileSystemPort("/workspace/vue-app", {
+      "src/ComplexCard.vue": originalSfc,
+    });
+    const journal = new InMemoryJournalStore();
+    const engine = new EditTransactionEngine({
+      fs,
+      journal,
+      syntaxValidator,
+    });
+
+    // 1. Responsive class token requires explicit responsiveIntent
+    const missingIntent = await createEditPlan(
+      {
+        changeId: "vue-no-intent",
+        anchor: heroAnchor,
+        observedInstances: 1,
+        staticReferrers: 2,
+        payload: {
+          operation: "replace_class_token",
+          previousToken: "px-4",
+          nextToken: "px-8",
+        },
+      },
+      { fs, locator }
+    );
+    expect(missingIntent.ok).toBe(false);
+    if (!missingIntent.ok) {
+      expect(missingIntent.code).toBe("RESPONSIVE_INTENT_REQUIRED");
+    }
+
+    // 2. Replace base class token with explicit responsiveIntent: "base"
+    const classPlan = await createEditPlan(
+      {
+        changeId: "vue-class-1",
+        anchor: heroAnchor,
+        observedInstances: 1,
+        staticReferrers: 2,
+        payload: {
+          operation: "replace_class_token",
+          previousToken: "px-4",
+          nextToken: "px-8",
+          responsiveIntent: "base",
+        },
+      },
+      { fs, locator }
+    );
+    expect(classPlan.ok).toBe(true);
+    if (!classPlan.ok) return;
+
+    const classApply = await engine.apply(classPlan.plan);
+    expect(classApply.ok).toBe(true);
+    const afterClass = await fs.readFile("src/ComplexCard.vue");
+    expect(afterClass).toContain('class="px-8 py-2 md:px-6"');
+    // Script and <style scoped> blocks untouched byte-for-byte (preserving CRLF)
+    expect(afterClass.startsWith(`${scriptBlock}\r\n\r\n<template>`)).toBe(true);
+    expect(afterClass.endsWith(`${styleBlock}\r\n`)).toBe(true);
+
+    // 3. L1 Undo restores exact original SHA-256 byte-for-byte
+    const undoRes = await engine.undo("vue-class-1");
+    expect(undoRes.ok).toBe(true);
+    expect(await fs.readFile("src/ComplexCard.vue")).toBe(originalSfc);
+
+    // 4. Replace inline style property (camelCase -> kebab-case) and add new property
+    const stylePlan = await createEditPlan(
+      {
+        changeId: "vue-style-1",
+        anchor: heroAnchor,
+        observedInstances: 1,
+        staticReferrers: 2,
+        payload: {
+          operation: "replace_style_property",
+          property: "backgroundColor",
+          nextValue: "#0f172a",
+        },
+      },
+      { fs, locator }
+    );
+    expect(stylePlan.ok).toBe(true);
+    if (!stylePlan.ok) return;
+    const styleApply = await engine.apply(stylePlan.plan);
+    expect(styleApply.ok).toBe(true);
+    expect(await fs.readFile("src/ComplexCard.vue")).toContain(
+      'style="color: red; opacity: 0.9; background-color: #0f172a;"'
+    );
+    await engine.undo("vue-style-1");
+
+    // 5. Replace static text with HTML + Mustache escaping (prevents accidental {{ injection!)
+    const textPlan = await createEditPlan(
+      {
+        changeId: "vue-text-1",
+        anchor: heroAnchor,
+        observedInstances: 1,
+        staticReferrers: 2,
+        payload: {
+          operation: "replace_text",
+          nextText: "价格 < 100 & {{safe}} 🎉",
+        },
+      },
+      { fs, locator }
+    );
+    expect(textPlan.ok).toBe(true);
+    if (!textPlan.ok) return;
+    expect(textPlan.plan.replacement).toBe(
+      escapeVueTemplateText("价格 < 100 & {{safe}} 🎉")
+    );
+    const textApply = await engine.apply(textPlan.plan);
+    expect(textApply.ok).toBe(true);
+    expect(await fs.readFile("src/ComplexCard.vue")).toContain(
+      ">价格 &lt; 100 &amp; &#123;&#123;safe&#125;&#125; 🎉</header>"
+    );
+    await engine.undo("vue-text-1");
+
+    // 6. Coexisting static `class` + dynamic `:class`: explicit replacement of unique static token succeeds,
+    //    while blind insertion without matching existing static token degrades honestly!
+    const hybridOk = await createEditPlan(
+      {
+        changeId: "vue-hybrid-ok",
+        anchor: hybridAnchor,
+        observedInstances: 1,
+        staticReferrers: 0,
+        payload: {
+          operation: "replace_class_token",
+          previousToken: "px-3",
+          nextToken: "px-5",
+        },
+      },
+      { fs, locator }
+    );
+    expect(hybridOk.ok).toBe(true);
+    if (hybridOk.ok) {
+      const hybridApply = await engine.apply(hybridOk.plan);
+      expect(hybridApply.ok).toBe(true);
+      expect(await fs.readFile("src/ComplexCard.vue")).toContain(
+        'class="px-5 font-medium" :class="{ active: isActive }"'
+      );
+      await engine.undo("vue-hybrid-ok");
+    }
+
+    const hybridInsertDenied = await createEditPlan(
+      {
+        changeId: "vue-hybrid-deny",
+        anchor: hybridAnchor,
+        observedInstances: 1,
+        staticReferrers: 0,
+        payload: {
+          operation: "replace_class_token",
+          nextToken: "bg-blue-500",
+        },
+      },
+      { fs, locator }
+    );
+    expect(hybridInsertDenied.ok).toBe(false);
+    if (!hybridInsertDenied.ok) {
+      expect(hybridInsertDenied.code).toBe("DYNAMIC_EXPRESSION");
+      expect(hybridInsertDenied.handoffToAgentRecommended).toBe(true);
+    }
+
+    // 7. v-for shared source requires confirmSharedSource AND Mustache {{ item }} text edit degrades honestly
+    const unconfirmedVFor = await createEditPlan(
+      {
+        changeId: "vue-vfor-block",
+        anchor: liAnchor,
+        observedInstances: 2,
+        staticReferrers: null,
+        payload: {
+          operation: "replace_class_token",
+          previousToken: "py-1",
+          nextToken: "py-2",
+        },
+      },
+      { fs, locator }
+    );
+    expect(unconfirmedVFor.ok).toBe(false);
+    if (!unconfirmedVFor.ok) {
+      expect(unconfirmedVFor.code).toBe("SHARED_SOURCE_CONFIRMATION_REQUIRED");
+    }
+
+    const mustacheTextDenied = await createEditPlan(
+      {
+        changeId: "vue-mustache-deny",
+        anchor: liAnchor,
+        observedInstances: 2,
+        confirmSharedSource: true,
+        staticReferrers: null,
+        payload: {
+          operation: "replace_text",
+          nextText: "Hardcoded",
+        },
+      },
+      { fs, locator }
+    );
+    expect(mustacheTextDenied.ok).toBe(false);
+    if (!mustacheTextDenied.ok) {
+      expect(mustacheTextDenied.code).toBe("DYNAMIC_EXPRESSION");
+      expect(mustacheTextDenied.handoffToAgentRecommended).toBe(true);
+    }
+  });
+
+  it("analyzes Vue 3 capabilities accurately across static, dynamic (:class/:style/v-bind/v-html/{{ }}), missing sourceCode, and low-confidence anchors", async () => {
+    const sfc = [
+      "<template>",
+      '  <button id="static-btn" class="px-4">Click</button>',
+      '  <div id="dyn-all" :class="cls" :style="sty">{{ msg }}</div>',
+      '  <section id="spread-el" v-bind="extra" class="p-2">Spread</section>',
+      '  <p id="vhtml-el" v-html="rawHtml"></p>',
+      "</template>",
+    ].join("\n");
+
+    const anchors = instrumentVueSfc(sfc, { file: "src/Cases.vue" }).anchors;
+    const byId = (id: string) =>
+      anchors.find((a) => a.fingerprint.includes(`id=${id}`))!;
+
+    // 1. Static node with sourceCode -> all 3 fast-path operations enabled
+    const staticCap = analyzeVueNodeCapability(byId("static-btn"), {
       observedInstances: 1,
       staticReferrers: 4,
+      sourceCode: sfc,
     });
-    expect(singleCap).toEqual({
-      canPlan: false,
-      operations: [],
+    expect(staticCap).toEqual({
+      canPlan: true,
+      operations: [
+        "replace_class_token",
+        "replace_style_property",
+        "replace_text",
+      ],
       scope: "instance",
       observedInstances: 1,
       staticReferrers: 4,
-      reason: VUE_V01_LOCATOR_ONLY_REASON,
+      reason: undefined,
     });
 
-    const sharedCap = analyzeVueNodeCapability(anchor, {
+    // 2. Dynamic :class + :style + {{ msg }} -> canPlan: false with dynamic reason
+    const dynCap = analyzeVueNodeCapability(byId("dyn-all"), {
+      observedInstances: 1,
+      staticReferrers: 0,
+      sourceCode: sfc,
+    });
+    expect(dynCap.canPlan).toBe(false);
+    expect(dynCap.operations).toEqual([]);
+    expect(dynCap.reason).toContain("dynamic");
+
+    // 3. Object v-bind spread -> externalClassNamePassed -> canPlan: false, operations: []
+    const spreadCap = analyzeVueNodeCapability(byId("spread-el"), {
+      observedInstances: 1,
+      staticReferrers: 0,
+      sourceCode: sfc,
+    });
+    expect(spreadCap.canPlan).toBe(false);
+    expect(spreadCap.operations).toEqual([]);
+
+    // 4. v-html -> excludes replace_text
+    const vhtmlCap = analyzeVueNodeCapability(byId("vhtml-el"), {
+      observedInstances: 1,
+      staticReferrers: 0,
+      sourceCode: sfc,
+    });
+    expect(vhtmlCap.operations).not.toContain("replace_text");
+
+    // 5. Missing sourceCode safely degrades to canPlan: false
+    const missingSrcCap = analyzeVueNodeCapability(byId("static-btn"), {
       observedInstances: 3,
       staticReferrers: null,
     });
-    expect(sharedCap).toEqual({
+    expect(missingSrcCap).toEqual({
       canPlan: false,
       operations: [],
       scope: "shared_source",
@@ -162,125 +452,28 @@ describe("VueAstLocator & analyzeVueNodeCapability", () => {
       reason: VUE_V01_LOCATOR_ONLY_REASON,
     });
 
-    const unknownCap = analyzeVueNodeCapability(anchor, {
-      observedInstances: 0,
-      staticReferrers: 0,
-    });
-    expect(unknownCap.scope).toBe("unknown");
-    expect(unknownCap.canPlan).toBe(false);
-
-    const lowConfidenceAnchor: SourceAnchor = {
-      ...anchor,
+    // 6. Low-confidence owner_stack anchor -> canPlan: false
+    const lowConfAnchor: SourceAnchor = {
+      ...byId("static-btn"),
       confidence: "owner_stack",
     };
-    const lowCap = analyzeVueNodeCapability(lowConfidenceAnchor, {
+    const lowCap = analyzeVueNodeCapability(lowConfAnchor, {
       observedInstances: 1,
       staticReferrers: null,
+      sourceCode: sfc,
     });
     expect(lowCap.canPlan).toBe(false);
     expect(lowCap.operations).toEqual([]);
     expect(lowCap.reason).toContain("owner_stack");
-    expect(lowCap.reason).toContain(VUE_V01_LOCATOR_ONLY_REASON);
-  });
 
-  it("integrates with @pev/core createEditPlan and cleanly returns UNSUPPORTED_OPERATION with handoffToAgentRecommended: true", async () => {
-    const originalSfc = [
-      "<template>",
-      '  <div id="hero" class="p-4">Hello Vue</div>',
-      "</template>",
-    ].join("\n");
-
-    const instrumented = instrumentVueSfc(originalSfc, {
-      file: "src/Hero.vue",
-    });
-    const heroAnchor = instrumented.anchors[0]!;
-
-    const fs = new InMemoryFileSystemPort("/workspace/vue-app", {
-      "src/Hero.vue": originalSfc,
-    });
-
-    const planResult = await createEditPlan(
-      {
-        changeId: "chg-vue-1",
-        anchor: heroAnchor,
-        observedInstances: 1,
-        staticReferrers: 2,
-        payload: {
-          operation: "replace_text",
-          nextText: "Updated Vue",
-        },
-      },
-      { fs, locator }
+    // 7. Vue syntax validator catches broken template edits
+    const validCheck = await syntaxValidator.validate("src/Cases.vue", sfc);
+    expect(validCheck.valid).toBe(true);
+    const invalidCheck = await syntaxValidator.validate(
+      "src/Cases.vue",
+      "<template><div><span></template>"
     );
-
-    expect(planResult).toEqual({
-      ok: false,
-      code: "UNSUPPORTED_OPERATION",
-      message: VUE_FAST_PATH_UNSUPPORTED_MESSAGE,
-      handoffToAgentRecommended: true,
-    });
-
-    // Even after a non-conflicting edit above <template>, relocation succeeds first
-    // and createEditPlan still cleanly returns UNSUPPORTED_OPERATION with agent handoff.
-    await fs.writeFileAtomic(
-      "src/Hero.vue",
-      `<script setup>\nconst n = 1;\n</script>\n${originalSfc}`
-    );
-
-    const relocatedPlanResult = await createEditPlan(
-      {
-        changeId: "chg-vue-2",
-        anchor: heroAnchor,
-        observedInstances: 1,
-        staticReferrers: null,
-        payload: {
-          operation: "replace_class_token",
-          previousToken: "p-4",
-          nextToken: "p-8",
-        },
-      },
-      { fs, locator }
-    );
-
-    expect(relocatedPlanResult).toEqual({
-      ok: false,
-      code: "UNSUPPORTED_OPERATION",
-      message: VUE_FAST_PATH_UNSUPPORTED_MESSAGE,
-      handoffToAgentRecommended: true,
-    });
-
-    // Shared source without confirmation is caught by core guard before locator sub-target
-    const unconfirmedShared = await createEditPlan(
-      {
-        changeId: "chg-vue-3",
-        anchor: heroAnchor,
-        observedInstances: 3,
-        staticReferrers: null,
-        payload: { operation: "replace_text", nextText: "X" },
-      },
-      { fs, locator }
-    );
-    expect(unconfirmedShared.ok).toBe(false);
-    if (!unconfirmedShared.ok) {
-      expect(unconfirmedShared.code).toBe("SHARED_SOURCE_CONFIRMATION_REQUIRED");
-      expect(unconfirmedShared.handoffToAgentRecommended).toBe(false);
-    }
-
-    // Low-confidence owner_stack anchor fails with LOW_CONFIDENCE_ANCHOR and recommends handoff
-    const lowConfResult = await createEditPlan(
-      {
-        changeId: "chg-vue-4",
-        anchor: { ...heroAnchor, confidence: "owner_stack" },
-        observedInstances: 1,
-        staticReferrers: null,
-        payload: { operation: "replace_text", nextText: "X" },
-      },
-      { fs, locator }
-    );
-    expect(lowConfResult.ok).toBe(false);
-    if (!lowConfResult.ok) {
-      expect(lowConfResult.code).toBe("LOW_CONFIDENCE_ANCHOR");
-      expect(lowConfResult.handoffToAgentRecommended).toBe(true);
-    }
+    expect(invalidCheck.valid).toBe(false);
+    expect(invalidCheck.error).toBeDefined();
   });
 });

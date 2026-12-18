@@ -1,5 +1,5 @@
 /**
- * Explicit runtime evidence states associated with a single changeId.
+ * Explicit runtime evidence states (8-state v0.1 union) associated with a single changeId.
  * "checks_passed" means no new errors were observed by the configured checks,
  * NOT that the user's product requirement or visual intent is universally complete.
  */
@@ -56,6 +56,12 @@ export interface RuntimeObservation {
   observedAt: string;
   /** Whether the runtime update has been confirmed applied to this page. */
   updateApplied: boolean;
+  /**
+   * Optional file paths reported by the runtime/HMR update (e.g. from Vite `after_update`),
+   * matched against `RuntimeBaseline.expectedFiles` so unrelated HMR updates cannot
+   * falsely mark this change as applied or passing.
+   */
+  appliedFiles?: string[];
   /** True when the page underwent a full reload instead of hot module update. */
   crossedFullReload: boolean;
   /** True when navigation or unrelated concurrent churn made evidence unreliable. */
@@ -63,6 +69,254 @@ export interface RuntimeObservation {
   /** True when the wait window expired without confirmation. */
   timedOut?: boolean;
   events: RuntimeEvent[];
+}
+
+export type DimensionCheckState =
+  | "passed"
+  | "failed"
+  | "pending"
+  | "not_run"
+  | "unavailable"
+  | "inconclusive";
+
+export type VerificationOrigin = "pev_fast_path" | "external_agent";
+
+export type VerificationDimensionKind =
+  | "static_compile"
+  | "frontend_runtime"
+  | "external_tests"
+  | "api_contract"
+  | "invariants"
+  | "write_audit";
+
+/**
+ * Explicit HMR / runtime file attribution classification separating verified
+ * root-relative matches from unprovable or mismatched candidate events.
+ */
+export type FileAttributionStatus =
+  | "matched"
+  | "full_reload"
+  | "unverified_missing_files"
+  | "mismatched"
+  | "no_expected_files"
+  | "unprovable_absolute_path";
+
+/**
+ * Overall multi-dimensional verdict across all evaluated checks.
+ * A passing browser runtime NEVER masks a failed test, contract, invariant, or audit check.
+ */
+export type OverallVerificationVerdict =
+  | "passed"
+  | "failed"
+  | "incomplete"
+  | "inconclusive";
+
+export type ExternalEvidenceSourceKind =
+  | "vitest_json"
+  | "openapi_diff"
+  | "structured_report";
+
+export type EvidenceAttributionStatus =
+  | "verified_match"
+  | "stale_file_hash"
+  | "stale_report_timestamp"
+  | "worktree_mismatch"
+  | "missing_version_binding"
+  | "malformed";
+
+/**
+ * Mandatory provenance binding external test/contract evidence to a specific
+ * worktree, changeId/session, timestamp, and exact file SHA-256 hashes.
+ */
+export interface ExternalEvidenceProvenance {
+  source: ExternalEvidenceSourceKind;
+  /** Absolute or canonical worktree root where the check was produced. */
+  worktreeRoot: string;
+  /** Project-relative POSIX file path -> SHA-256 hex digest verified against live disk. */
+  fileHashes: Record<string, string>;
+  reportedAt: string;
+  /** Optional ISO 8601 timestamp when the external check/test execution started. */
+  startedAt?: string;
+  /** Optional epoch ms start time extracted from the test report (e.g. Vitest JSON startTime). */
+  reportStartTimeMs?: number;
+  /** Optional project-relative POSIX file path -> mtimeMs snapshot captured when packing evidence. */
+  fileMtimesMs?: Record<string, number>;
+  sessionId?: string;
+  reportPath?: string;
+}
+
+/**
+ * Versioned atomic evidence bundle emitted by the deterministic read-only packer
+ * (`pev report pack` / `packEvidenceBundle`) and consumed read-only by
+ * `pev_ingest_check_report(evidenceBundleFile)`.
+ */
+export interface PevEvidenceBundle {
+  format: "pev.evidence.bundle";
+  version: 1;
+  source: ExternalEvidenceSourceKind;
+  worktreeRoot: string;
+  startedAt: string;
+  reportedAt: string;
+  reportStartTimeMs?: number;
+  fileHashes: Record<string, string>;
+  fileMtimesMs: Record<string, number>;
+  vitestJson?: unknown;
+  tests?: ExternalTestCaseResult[];
+  contractFile?: string;
+  contractCheck?: ContractCheckResult;
+  /** Deterministic SHA-256 digest over canonical bundle fields to detect tampering/corruption. */
+  bundleDigest: string;
+}
+
+export interface ExternalTestCaseResult {
+  testId: string;
+  name: string;
+  status: "passed" | "failed" | "skipped";
+  file?: string;
+  errorMessage?: string;
+  /** Optional VerifiableInvariantRef IDs directly covered by this test case. */
+  invariantIds?: string[];
+}
+
+/**
+ * Suite-level or runner-level execution failure captured from an external test report
+ * (e.g., module import crash, setup hook failure, or suite status="failed" with 0 assertions).
+ */
+export interface ExternalTestSuiteError {
+  /** Project-relative suite file path when available, or "<runner>" for top-level runner errors. */
+  suiteFile: string;
+  status?: string;
+  message: string;
+}
+
+/**
+ * Structured report-level integrity & summary metadata extracted from an external test
+ * runner report (e.g. Vitest `--reporter=json`) so suite-level failures, runner errors,
+ * skipped tests, and counter/assertion contradictions can never masquerade as "passed".
+ */
+export interface ExternalTestReportMetadata {
+  success?: boolean;
+  numTotalTestSuites?: number;
+  numPassedTestSuites?: number;
+  numFailedTestSuites?: number;
+  numTotalTests?: number;
+  numPassedTests?: number;
+  numFailedTests?: number;
+  numPendingTests?: number;
+  skippedCount: number;
+  /** Suite-level failures (e.g. status="failed" with empty assertionResults) and runner errors. */
+  suiteErrors: ExternalTestSuiteError[];
+  /** Explicit contradictions detected between top-level counters and parsed assertionResults. */
+  countContradictions: string[];
+  /** True iff no contradictions were detected between reported counters and parsed assertions. */
+  countsConsistent: boolean;
+}
+
+export interface ContractCheckResult {
+  contractFile: string;
+  status: "passed" | "failed" | "unavailable" | "inconclusive";
+  breakingChanges?: string[];
+  /**
+   * Explicit schema areas or constructs touched by the diff that are outside the static
+   * evaluator's guaranteed coverage (e.g., oneOf/anyOf/allOf, deep nesting, unsupported constraints).
+   */
+  uncheckedAreas?: string[];
+  /** Indicates whether all changed schema constructs were fully evaluated or only partially covered. */
+  coverageStatus?: "full" | "partial";
+  summary: string;
+}
+
+export interface ExternalCheckReportInput {
+  changeId: string;
+  provenance: ExternalEvidenceProvenance;
+  tests?: ExternalTestCaseResult[];
+  /** Optional report-level metadata extracted from the test runner (v0.3 M1.1-3). */
+  reportMetadata?: ExternalTestReportMetadata;
+  contractCheck?: ContractCheckResult;
+}
+
+export interface IngestedExternalEvidence {
+  changeId: string;
+  ingestedAt: string;
+  attributionStatus: EvidenceAttributionStatus;
+  attributionReason: string;
+  provenance: ExternalEvidenceProvenance;
+  matchedFiles: string[];
+  mismatchedFiles: string[];
+  tests: ExternalTestCaseResult[];
+  /** Optional report-level metadata preserved from parsed test runner output (v0.3 M1.1-3). */
+  reportMetadata?: ExternalTestReportMetadata;
+  contractCheck?: ContractCheckResult;
+}
+
+/**
+ * Explicit verification plan establishing required dimensions and invariants up front,
+ * decoupling what MUST be verified from whichever reports happen to be uploaded later.
+ */
+export interface VerificationPlan {
+  changeId: string;
+  watchedFiles: string[];
+  /** Dimensions that MUST be `passed` for overallVerdict to become `passed`. */
+  requiredDimensions: VerificationDimensionKind[];
+  /** VerifiableInvariantRef IDs that MUST be satisfied by attributed passing evidence. */
+  requiredInvariants: string[];
+  /** Informative/auxiliary dimensions (e.g., write_audit or browser on backend-only changes). */
+  optionalDimensions: VerificationDimensionKind[];
+  /** Revision/snapshot identifier binding this plan to the active workspace state. */
+  baselineVersion: string;
+  createdAt: string;
+}
+
+/**
+ * Per-dimension verification verdict so environment, lifecycle, compile, runtime,
+ * test, invariant, and audit results are never conflated into a single flat status.
+ */
+export interface VerificationDimensionResult {
+  dimension: VerificationDimensionKind;
+  state: DimensionCheckState;
+  /** File hashes, tabId, or revision proving this result belongs to the active change. */
+  evidenceVersion?: string;
+  summary: string;
+}
+
+/**
+ * Multi-dimensional v0.2 verification summary preserving full backward compatibility
+ * with the v0.1 8-state `VerificationStatus`.
+ */
+export interface MultiDimensionalVerificationSummary {
+  changeId: string;
+  origin: VerificationOrigin;
+  legacyStatus: VerificationStatus;
+  overallVerdict: OverallVerificationVerdict;
+  blockingReasons: string[];
+  dimensions: VerificationDimensionResult[];
+  /** Optional VerificationPlan governing required dimensions, invariants, and baselineVersion (v0.3 M1.1). */
+  plan?: VerificationPlan;
+  /** Required dimensions that have not reached "passed" when verdict is not passed. */
+  missingRequiredDimensions?: VerificationDimensionKind[];
+  /** Required invariant IDs that have not been satisfied by attributed passing evidence. */
+  missingRequiredInvariants?: string[];
+  /** Always true when visual checks or unautomated invariants still require human sign-off. */
+  manualReviewRequired: boolean;
+  evaluatedAt: string;
+}
+
+/**
+ * Lightweight in-memory observation session opened before an external Coding Agent edits files.
+ * Performs ZERO disk writes and ZERO shell execution.
+ */
+export interface ExternalVerificationSession {
+  verificationId: string;
+  origin: "external_agent";
+  watchedFiles: string[];
+  tabId?: string;
+  baselineCapturedAt: string;
+  expiresAt: string;
+  status: VerificationStatus;
+  /** Count of workspace text files captured in the session-scoped file baseline snapshot. */
+  sessionBaselineFileCount?: number;
+  /** Optional VerificationPlan registered when this external verification session began (v0.3 M1.1). */
+  plan?: VerificationPlan;
 }
 
 export interface VerificationEvidence {
@@ -78,4 +332,8 @@ export interface VerificationEvidence {
   availableTabs?: string[];
   summary: string;
   observedAt: string;
+  /** Explicit proof status of HMR appliedFiles <-> baseline expectedFiles attribution. */
+  fileAttribution?: FileAttributionStatus;
+  /** Optional v0.2 multi-dimensional summary (non-breaking addition). */
+  summaryDimensions?: MultiDimensionalVerificationSummary;
 }

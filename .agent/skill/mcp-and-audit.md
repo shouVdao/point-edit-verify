@@ -1,0 +1,56 @@
+# Feature Skill: 只读 MCP Pull 桥、事后写入审查与 `.agent/skill` 扩展规范
+
+- **覆盖路径**: `packages/integrations/mcp/`, `packages/daemon/src/mcp-handler.ts`, `packages/daemon/src/context-router.ts`（公共外观）及 `feature-map-validator.ts` / `feature-matcher.ts` / `skill-content-loader.ts`, `packages/daemon/src/evidence-ingestion.ts`, `packages/daemon/src/audit-coordinator.ts`, `packages/daemon/src/report-packer.ts`, `packages/protocol/src/context.ts`, `packages/core/src/journal/write-audit.ts`, `.agent/skill/`, `scripts/check-memory-sync.mjs`
+- **关联 Skill**: `security-loopback-auth.md`, `rollback-and-permissions.md`, `layer-boundaries.md`
+
+## 1. 核心设计决策与约束（Why & Invariants）
+
+- **零写盘、零命令执行的只读/事后/观测 MCP 契约（现已同步 8 工具 + Schema 深度一致性单测）**：
+  - 当前同步注册于 `packages/integrations/mcp/src/tools.ts` 与 `packages/daemon/src/mcp-handler.ts` 的 8 个工具：`pev_get_selection`, `pev_get_impact`, `pev_get_verification`, `pev_get_journal`, `pev_audit_changes`, `pev_get_feature_context`, `pev_begin_external_verify`, `pev_ingest_check_report`，全部声明 `readOnlyHint: true, destructiveHint: false, openWorldHint: false`，并由 `expect(PEV_DAEMON_MCP_TOOLS).toEqual(PEV_MCP_TOOLS)` 持续防漂移。
+  - **严禁**通过 MCP 暴露通用文件写入、Shell 执行或跳过人工审批的自动合并接口；`VerifiableInvariantRef.verification.executableByPev` 严禁为 `true`，`command` 仅作人工参考文本。
+- **可选模式真实门禁（`PevModesConfig` + `--enable-mode` + `GET /health`）**：
+  - 默认 Core Mode 下 `headlessContext` / `contractAndTestEvidence` / `backendRuntimeObservability` 均为 `false`；
+  - `headlessContext: false` 且无浏览器标签/选区时，`pev_get_feature_context` 返回 `MODE_DISABLED (headlessContext)`；
+  - `contractAndTestEvidence: false` 时，`pev_ingest_check_report` 返回 `MODE_DISABLED (contractAndTestEvidence)`；
+  - `backendRuntimeObservability: true` 直接抛出 `MODE_NOT_IMPLEMENTED`（尚未实现，绝不假装生效）。
+- **严格 `feature-map.json` 校验与 MCP 参数可用性红线**：
+  - `validateFeatureMapConfig` 与 `scripts/check-memory-sync.mjs` 保持严格规则一致：强制拦截未知顶层/规则/不变量/验证字段、重复 `rule.id` / `invariant.id`、非法 `source`/`severity`/`verification.type`、越界路径与 `executableByPev: true`，不再静默吞掉配置拼写错误。
+  - `pev_ingest_check_report` 支持推荐的 2 参数原子证据包模式 `{ changeId, evidenceBundleFile }`（由 `pev report pack` 生成，可选叠加 `contractFile`）及 `reportFile` 原始 Vitest JSON 路径摄取，同时 100% 向后兼容旧内联字段（`source`、`worktreeRoot`、`fileHashes`、`reportedAt`、`vitestJson`、`tests`、`contractCheck`、`contractFile`）。`source` 字段在 JSON Schema 声明 `enum: ["vitest_json", "openapi_diff", "structured_report"]`，参数校验报错逐字段指明缺失/冲突字段与合法枚举；`evidenceBundleFile` 与 `reportFile` 强制词法 + `lstat` 禁符号链接 + `realpath` 限制在项目根内且只读（永不读取 `.git/**`、`.pev/daemon.json` 或 `.pev/journal/**`，`.pev/` 内仅允许 `.pev/reports/*.json`），仍保持零写盘、零 Shell 执行。
+- **解耦与发现机制**：
+  - `@pev/mcp` 仅依赖 `@pev/protocol`，作为无状态 `stdio` JSON-RPC 2.0 转发桥与 Streamable HTTP 客户端（`MCP_PROTOCOL_VERSION = "2025-03-26"`）。
+  - `discoverRunningDaemon` 从 `cwd` 向上查找 `.pev/daemon.json`，核对 PID 存活后请求 `http://127.0.0.1:<port>/health`（`redirect: "error"`）校验 `pid` 与 `nonce`；未运行时返回明确 `DAEMON_NOT_RUNNING_GUIDANCE`。
+  - `packages/integrations/mcp/src/tools.ts` 与 `packages/daemon/src/mcp-handler.ts` 的工具清单定义必须保持严格同步。
+- **事后写入审查诚实边界（v0.2 扩展分级 Memory-Sync）**：
+  - `auditWorkspaceChanges` 固定标记 `permissionLayer: "write_audit"` 并附 `POST_HOC_AUDIT_DISCLAIMER`；检测 4 类硬审阅项（`out_of_scope_write`, `manifest_or_lockfile_modified`, `test_deleted`, `unsafe_type_escape`）及可选分级 advisory 项 `skill_sync_suggested`（`syncTier: "invariant" | "advisory"`，不导致硬失败）。
+- **`.agent/skill` 确定性上下文路由与安全边界（v0.2 已实现；v0.3 M1.2-2 分层缓存已落地）**：
+  - `packages/daemon/src/context-router.ts` 按当前 `projectRoot`（天然兼容 Git Worktree）解析 `.agent/skill/feature-map.json`，支持 `file` / `owner_chain` / `route` / 1-hop `StaticImportGraph`（`source: "static_analysis"`）。
+  - 强制词法 `normalizeAndContainPath` + `realpath` 双重 containment（防御符号链接/Windows Junction 逃逸）、仅允许 `skillDir` 内 `.md`、配额上限（默认最多 5 份、单文件 16 KiB、总量 48 KiB、UTF-8 安全截断）、固定标注 `trustLevel: "repo_advisory"` 与双层真相提示。
+  - 浏览器通道（`/api/selection` 与 Overlay）仅透传 `SelectionFeatureContextSummary` 元信息，**严禁**暴露原始 Skill 正文。
+  - `pev_begin_external_verify` 仅创建内存观测基线并同步捕获**会话级文件基线快照**（TTL 10 分钟、上限 64 条、单会话 32 MiB 上限、跳过符号链接并拦截 `.pev`/`.git` 路径），零磁盘写入、零命令执行；后续同一 Daemon 进程上多轮变更的 `pev_ingest_check_report(contractFile)` OpenAPI diff 与 `pev_audit_changes(changeId)` 严格基于本次会话基线比对（互不串扰），未传 `changeId` 时仍回退 Daemon 启动基线保持兼容。
+  - **v0.3 M1.1-5 已落地**：`pev_begin_external_verify` 创建会话时提前从 `feature-map.json` 解析关联不变量并建立 `VerificationPlan`；只上传 `pev_audit_changes` 的 `write_audit = passed` 不能使整体 `passed`。`pev_ingest_check_report` 也通过一次批量 `resolveFeatureInvariants({ files })` 解析所有 watched/hashed 文件，再按需注册不变量。
+  - **v0.3 M1.2-2 已落地（ContextRouter 分层接口与安全缓存）**：
+    - `loadValidatedFeatureMap(projectRoot, skillDir?)` 单次加载校验并在进程内缓存；每次调用都重新 `realpath` 校验 feature-map/skillDir 并核对 map 的 `realpath + dev/ino/size/mtimeMs/ctimeMs`。缓存 key 含 `projectRoot`（主工作区与 Git Worktree 严格隔离），返回的 `config` 是防御性 clone；
+    - `resolveFeatureMetadata({ projectRoot, file?, files?, route?, components?, importGraph? })` 只做纯内存规则/不变量匹配，**零 Skill 正文 I/O、零哈希**；`resolveFeatureInvariants({ projectRoot, files, ... })` 是报告摄取使用的批量不变量解析入口，旧 `resolveFeatureInvariantsForFilesSync` 仅作兼容别名；
+    - `resolveFeatureContent({ projectRoot, skills, includeContent?, ... })` 仅在需要正文时读取并计算 SHA-256；`includeContent: false` 仍会 `realpath` 重检 containment 并 `stat` 取 `byteLength`，但**不读正文、不算哈希、不解析标题**。因此此时 `MatchedFeatureSkill.fileHash` 为可选字段且省略，`title` 也省略，`content/truncated` 不出现；`byteLength` 保留（来自 stat）；
+    - Skill 正文缓存逐次以 `realpath + dev/ino/size/mtimeMs/ctimeMs` 验证；文件改写、mtime 变化、Worktree 切换或目录被替换为指向外部的 symlink/Junction 都会使旧缓存失效或直接抛 `PathEscapeError`，绝不沿用旧哈希/旧正文。`clearContextRouterCaches()` / `clearValidatedFeatureMapCache()` / `clearFeatureSkillContentCache()` 供测试与长驻会话清理。
+  - **尚未落地的后续演进（勿误报）**：`WorkspaceBaselineStore` 共享异步增量基线 + 全局内存预算（M1.2-4）、集中式 `VerificationSessionStore` 与 `superseded` 漂移失效（M1.2-3）、真实浏览器外部验证闭环（M1.2-6）仍未实现；当前会话级基线同步捕获、分散 Map 的现状保持到对应任务。
+  - Reference Skill（设计蒸馏）与 Feature Skill 严格隔离目录（前期位于 `docs/reference-skills/`，未来 `.agent/reference/`），固定标注 `reference_advisory`，默认不自动注入普通 Bug 修复，严禁自动升格为项目规范或绕过 `feature-map.json` Schema v1。
+
+## 2. 常见踩坑记录（Gotchas）
+
+- [2026-12] T2–T5 真实 Agent 对照基准曾因 `pev_ingest_check_report` 缺少 `source` enum 且返回泛化 `-32602` 报错，导致 4 组实验累计产生 42 次参数盲探失败；新增或调整 MCP 参数校验时务必在 JSON Schema 声明 `enum` 并返回指明具体字段和合法枚举的报错信息。
+- 新增或修改 MCP 工具 schema 时，容易只改 `packages/daemon/src/mcp-handler.ts` 而漏改 `packages/integrations/mcp/src/tools.ts`（或反之）；两处必须同步更新并保证 `expect(PEV_DAEMON_MCP_TOOLS).toEqual(PEV_MCP_TOOLS)` 通过。
+- `discoverRunningDaemon` 请求 `/health` 必须保持 `redirect: "error"`，防止异常本地代理重定向窃取上下文；且 `mcpToken` 只能发往 `127.0.0.1` 的 `/mcp` 端点，绝不可发给 `/health`。
+- `ACTIVE_TEST_CASE_PATTERN` 特意排除了 `regex.test(...)` 这类成员调用，修改正则时勿破坏此排除逻辑以免误报。
+- `MatchedFeatureSkill.fileHash` 在 M1.2-2 后为可选：`includeContent: false`（包括 `resolveSelectionFeatureSummary` 的浏览器元信息通道）必须省略正文/哈希/标题，这是防无效 I/O 的设计约束；不要为“让类型总有值”而重新在元信息路径读取 Skill。若需要哈希必须走 `resolveFeatureContent` / `includeContent: true`。
+- 给 ContextRouter 加长期缓存前先过三关：缓存 key 不得只含相对路径（会串 Worktree）；每次命中前必须重新校验 `realpath` 与文件身份（防 Junction 替换）；验证失败必须 fail-closed，不能把旧缓存或空结果当通过。
+
+## 3. 验收与回归验证命令
+
+- MCP 发现与 stdio 桥单测：`pnpm --filter @pev/mcp test`
+- 事后写入审查单测：`pnpm --filter @pev/core test -- test/workspace-snapshot-and-audit.test.ts`
+- Daemon MCP 通道安全与隔离：`pnpm --filter @pev/daemon test -- test/security-negative.test.ts`
+- M1 原子证据打包、防伪与会话级基线回归：`pnpm --filter @pev/daemon test -- test/evidence/`
+- ContextRouter 分层接口、缓存失效/Worktree/符号链接替换与 v0.2 安全回归：`pnpm --filter @pev/daemon test -- test/context/`
+- M1.1 四项 P0 组合负向回归：`pnpm --filter @pev/example-fullstack-checkout-probe test -- test/pev-evidence-vertical-slice.test.ts`
+- 本仓库记忆映射与同步检查：`pnpm memory:check && pnpm memory:sync`
