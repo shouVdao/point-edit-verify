@@ -14,6 +14,7 @@ import type {
   RuntimeObservation,
   SelectionSnapshot,
   StaticImpactReport,
+  TabHeartbeatResponse,
   TransactionJournalEntry,
   UndoResult,
   VerificationEvidence,
@@ -363,11 +364,13 @@ export class PevDaemon implements DaemonServerController {
     return this.bootScriptLoader();
   }
 
-  heartbeatTab(input: TabHeartbeatInput): {
-    ok: true;
-    connectedTabIds: string[];
-  } {
-    return this.tabRegistry.heartbeatTab(input);
+  heartbeatTab(input: TabHeartbeatInput): TabHeartbeatResponse {
+    const base = this.tabRegistry.heartbeatTab(input);
+    const pendingExternalSessions =
+      this.sessionStore.getPendingExternalSessionsForTab(input.tabId);
+    return pendingExternalSessions.length > 0
+      ? { ...base, pendingExternalSessions }
+      : base;
   }
 
   removeTab(tabId: string): {

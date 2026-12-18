@@ -1,11 +1,16 @@
-import type { HmrBridgeEvent, TransactionJournalEntry } from "@pev/protocol";
+import type {
+  HmrBridgeEvent,
+  RuntimeEvent,
+  TransactionJournalEntry,
+} from "@pev/protocol";
 import type { PevApiClient } from "./api-client.js";
 import type { ConnectionState, CrashRescueBar } from "./crash-rescue.js";
+import { ExternalSessionObserver } from "./external-session-observer.js";
 import {
   resolveUndoableChangeId,
   type OverlayState,
 } from "./overlay-state.js";
-import type { RuntimeObserver } from "./runtime-observer.js";
+import type { PendingReloadMarker, RuntimeObserver } from "./runtime-observer.js";
 
 /** Everything the session-sync loop needs from the overlay shell. */
 export interface OverlaySessionSyncDeps {
@@ -31,18 +36,26 @@ export class OverlaySessionSync {
   readonly #apiClient: PevApiClient;
   readonly #runtimeObserver: RuntimeObserver;
   readonly #crashRescue: CrashRescueBar;
+  readonly #externalObserver: ExternalSessionObserver;
   readonly #state: OverlayState;
   readonly #heartbeatIntervalMs: number;
   readonly #hmrTimeoutMs: number;
   readonly #setConnectionState: (state: ConnectionState) => void;
   readonly #setDrawerOpen: (open: boolean) => void;
   readonly #renderDrawer: () => void;
+  #heartbeatInFlight: Promise<void> | null = null;
+  #resyncHeartbeatRequested = false;
+  #pendingReload: PendingReloadMarker | null = null;
 
   constructor(deps: OverlaySessionSyncDeps) {
     this.#win = deps.win;
     this.#apiClient = deps.apiClient;
     this.#runtimeObserver = deps.runtimeObserver;
     this.#crashRescue = deps.crashRescue;
+    this.#externalObserver = new ExternalSessionObserver({
+      apiClient: deps.apiClient,
+      runtimeObserver: deps.runtimeObserver,
+    });
     this.#state = deps.state;
     this.#heartbeatIntervalMs = deps.heartbeatIntervalMs;
     this.#hmrTimeoutMs = deps.hmrTimeoutMs;
@@ -53,11 +66,21 @@ export class OverlaySessionSync {
 
   /**
    * Bootstraps the same-origin session (HttpOnly cookie + private in-memory CSRF token),
-   * sends initial tab heartbeat, starts periodic heartbeats, checks for any pending
-   * cross-reload verification, and loads recent transaction history.
+   * sends initial tab heartbeat (syncing any pending external verification sessions),
+   * starts periodic heartbeats, checks for any pending cross-reload verification,
+   * and loads recent transaction history.
    */
   async connect(): Promise<void> {
     try {
+      // Consume one-shot cross-reload marker before initial heartbeat so both
+      // fast-path and external verification sessions recover seamlessly across reload.
+      if (this.#pendingReload === null) {
+        this.#pendingReload = this.#runtimeObserver.consumePendingCrossReload();
+      }
+      if (this.#pendingReload !== null) {
+        this.#externalObserver.setPostReloadContext(this.#pendingReload);
+      }
+
       await this.#apiClient.bootstrap();
       await this.#sendHeartbeat();
 
@@ -69,9 +92,10 @@ export class OverlaySessionSync {
         }, this.#heartbeatIntervalMs);
       }
 
-      // Handle cross-full-reload pending verification honestly
-      const pendingReload = this.#runtimeObserver.consumePendingCrossReload();
-      if (pendingReload) {
+      // Handle fast-path cross-full-reload pending verification honestly
+      const pendingReload = this.#pendingReload;
+      this.#pendingReload = null;
+      if (pendingReload && pendingReload.changeId.length > 0) {
         this.#state.activeChangeId = pendingReload.changeId;
         this.#crashRescue.setActiveChangeId(pendingReload.changeId);
         const obs = this.#runtimeObserver.buildObservation({
@@ -99,14 +123,50 @@ export class OverlaySessionSync {
     }
   }
 
-  async #sendHeartbeat(): Promise<void> {
-    await this.#apiClient.heartbeatTab({
-      tabId: this.#runtimeObserver.tabId,
-      documentId: this.#runtimeObserver.documentId,
-      pageGeneration: this.#runtimeObserver.pageGeneration,
-      url: this.#win.location?.href ?? "",
+  async #sendHeartbeat(options: { followUpIfInFlight?: boolean } = {}): Promise<void> {
+    if (this.#heartbeatInFlight !== null) {
+      if (options.followUpIfInFlight) {
+        this.#resyncHeartbeatRequested = true;
+      }
+      return this.#heartbeatInFlight;
+    }
+
+    const run = async (): Promise<void> => {
+      const response = await this.#apiClient.heartbeatTab({
+        tabId: this.#runtimeObserver.tabId,
+        documentId: this.#runtimeObserver.documentId,
+        pageGeneration: this.#runtimeObserver.pageGeneration,
+        url: this.#win.location?.href ?? "",
+      });
+      this.#setConnectionState("connected");
+      await this.#externalObserver.syncFromHeartbeat(
+        response.pendingExternalSessions
+      );
+    };
+
+    const promise = run().finally(() => {
+      if (this.#heartbeatInFlight === promise) {
+        this.#heartbeatInFlight = null;
+      }
+      if (this.#resyncHeartbeatRequested) {
+        this.#resyncHeartbeatRequested = false;
+        void this.#sendHeartbeat().catch(() => {
+          // Transient follow-up heartbeat error will retry next cycle
+        });
+      }
     });
-    this.#setConnectionState("connected");
+
+    this.#heartbeatInFlight = promise;
+    await promise;
+  }
+
+  /** Manually triggers a single-flight heartbeat sync (used on HMR race or tests). */
+  async syncHeartbeatNow(): Promise<void> {
+    await this.#sendHeartbeat();
+  }
+
+  handleRuntimeError(event: RuntimeEvent): void {
+    this.#externalObserver.handleRuntimeError(event);
   }
 
   async refreshJournal(): Promise<TransactionJournalEntry[]> {
@@ -164,6 +224,19 @@ export class OverlaySessionSync {
   handleHmrEvent(event: HmrBridgeEvent): void {
     const activeChangeId =
       this.#state.activeChangeId ?? this.#runtimeObserver.activeChangeId;
+    const preUpdateSnapshot =
+      event.kind === "after_update" || event.kind === "compile_error"
+        ? this.#runtimeObserver.consumeLatestPreUpdateSnapshot()
+        : null;
+
+    let externalSyncNeeded = false;
+    if (event.kind === "after_update" || event.kind === "compile_error") {
+      const extResult = this.#externalObserver.handleHmrEvent(
+        event,
+        preUpdateSnapshot
+      );
+      externalSyncNeeded = extResult.shouldTriggerHeartbeatSync;
+    }
 
     switch (event.kind) {
       case "compile_error": {
@@ -190,8 +263,8 @@ export class OverlaySessionSync {
           event.files !== undefined &&
           !this.#runtimeObserver.matchesActiveExpectedFiles(event.files)
         ) {
-          // Ignore unrelated HMR updates so they neither clear the timeout nor
-          // falsely confirm the pending edit as applied.
+          // Ignore unrelated HMR updates for the fast-path edit so they neither
+          // clear its timeout nor falsely confirm it as applied.
           break;
         }
         this.clearHmrTimeout();
@@ -223,11 +296,21 @@ export class OverlaySessionSync {
       default:
         break;
     }
+
+    // On HMR race (external verification session opened between scheduled heartbeats),
+    // immediately pull pending external sessions so the buffered HMR event replays cleanly.
+    if (externalSyncNeeded && this.#apiClient.isBootstrapped) {
+      void this.#sendHeartbeat({ followUpIfInFlight: true }).catch(() => {
+        // Transient heartbeat error will retry next cycle
+      });
+    }
   }
 
   /** Cancels every timer owned by the sync loop (used by PevOverlayApp.destroy). */
   dispose(): void {
     this.clearHmrTimeout();
+    this.#resyncHeartbeatRequested = false;
+    this.#externalObserver.dispose();
     if (this.#state.heartbeatTimer !== null) {
       clearInterval(this.#state.heartbeatTimer);
       this.#state.heartbeatTimer = null;

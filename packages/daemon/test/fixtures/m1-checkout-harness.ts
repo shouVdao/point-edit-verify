@@ -7,6 +7,11 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { expect } from "vitest";
+import type {
+  ExternalVerificationSession,
+  RuntimeBaseline,
+  VerificationEvidence,
+} from "@pev/protocol";
 import {
   PevDaemon,
 } from "../../src/index.js";
@@ -52,6 +57,32 @@ export function parseToolPayload<T>(rpcResponse: { result?: unknown; error?: unk
   };
   expect(res.isError).not.toBe(true);
   return JSON.parse(res.content[0]!.text) as T;
+}
+
+/**
+ * Completes the v0.3 M1.2-6 browser-handshake precondition for daemon tests that
+ * focus on later observation/evaluation behavior. Real-browser acceptance uses
+ * the authenticated HTTP route and never calls this helper.
+ */
+export function captureTestBrowserBaseline(
+  daemon: PevDaemon,
+  session: Pick<
+    ExternalVerificationSession,
+    "verificationId" | "watchedFiles" | "tabId"
+  >,
+  overrides: Partial<RuntimeBaseline> = {}
+): VerificationEvidence {
+  return daemon.captureVerificationBaseline({
+    changeId: session.verificationId,
+    tabId: session.tabId ?? "tab-fe",
+    documentId: "doc-fe",
+    pageGeneration: 1,
+    capturedAt: new Date().toISOString(),
+    expectedFiles: [...session.watchedFiles],
+    viewport: { width: 1280, height: 800 },
+    existingFingerprints: [],
+    ...overrides,
+  });
 }
 
 export async function seedCheckoutRepo(root: string): Promise<void> {

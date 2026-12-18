@@ -14,6 +14,7 @@ import {
   resolveFeatureContext,
   validateFeatureMapConfig,
 } from "../../src/index.js";
+import { captureTestBrowserBaseline } from "../fixtures/m1-checkout-harness.js";
 import {
   createContextRouterTestHarness,
 } from "../fixtures/context-router-harness.js";
@@ -279,6 +280,10 @@ describe("v0.2 Gate 2 & Gate 3: ContextRouter (.agent/skill), Symlink/Worktree S
     });
     const ttlSession = await optInDaemon.beginExternalVerification({
       watchedFiles: ["src/a.ts"],
+    });
+    captureTestBrowserBaseline(optInDaemon, ttlSession, {
+      tabId: "tab-ttl",
+      documentId: "doc-ttl",
     });
     optInDaemon.observeVerification(ttlSession.verificationId, {
       tabId: "tab-ttl",

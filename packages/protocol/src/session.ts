@@ -7,6 +7,7 @@ import type {
   PevModesConfig,
   SelectionFeatureContextSummary,
 } from "./context.js";
+import type { PendingExternalVerificationSession } from "./verification.js";
 
 /**
  * Compact wire payload encoded into the `data-pev-loc="v1:<base64url-json>"` attribute
@@ -89,6 +90,17 @@ export interface TabRegistration {
   pageGeneration: number;
   url: string;
   lastSeenAt: string;
+}
+
+/**
+ * Response returned by `POST /__pev/api/tabs/heartbeat`.
+ * Carries active connected tabs and any non-sensitive pending external
+ * verification sessions bound to the heartbeating tab (v0.3 M1.2-6).
+ */
+export interface TabHeartbeatResponse {
+  ok: true;
+  connectedTabIds: string[];
+  pendingExternalSessions?: PendingExternalVerificationSession[];
 }
 
 /**

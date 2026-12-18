@@ -8,8 +8,11 @@ import {
   type SessionInvalidationState,
 } from "@pev/core";
 import type {
+  BrowserBaselineHandshakeInfo,
+  ExternalBrowserBaselineStatus,
   ExternalVerificationSession,
   IngestedExternalEvidence,
+  PendingExternalVerificationSession,
   RuntimeBaseline,
   RuntimeObservation,
   VerifiableInvariantRef,
@@ -29,6 +32,28 @@ export const DEFAULT_MAX_EXPIRED_SESSION_TOMBSTONES = 512;
 
 const MAX_DRIFT_HISTORY_PER_SESSION = 64;
 const DISK_DRIFT_REASON_PREFIX = "[disk_drift]";
+const MAX_BASELINE_FINGERPRINTS = 512;
+const MAX_BASELINE_FINGERPRINT_LENGTH = 512;
+
+export type VerificationSessionConflictCode =
+  | "SESSION_EXPIRED"
+  | "TAB_MISMATCH"
+  | "TAB_UNBOUND"
+  | "BASELINE_NOT_READY";
+
+/**
+ * Thrown when a browser client attempts to write a baseline or observation to an
+ * expired, unbound multi-tab, or wrong-tab external verification session.
+ */
+export class VerificationSessionConflictError extends Error {
+  readonly code: VerificationSessionConflictCode;
+
+  constructor(code: VerificationSessionConflictCode, message: string) {
+    super(message);
+    this.name = "VerificationSessionConflictError";
+    this.code = code;
+  }
+}
 
 export interface SessionDriftRecord {
   detectedAt: string;
@@ -53,6 +78,8 @@ export interface VerificationSessionRecord {
   readonly origin: VerificationOrigin;
   session?: ExternalVerificationSession;
   plan?: VerificationPlan;
+  /** Handshake state of real browser RuntimeBaseline capture for external sessions (v0.3 M1.2-6). */
+  browserBaselineStatus?: ExternalBrowserBaselineStatus;
   /** Shared immutable workspace baseline snapshot reference (released atomically on dispose/prune). */
   baselineRef?: WorkspaceBaselineSnapshotRef;
   observation?: RuntimeObservation;
@@ -78,6 +105,7 @@ export interface CreateVerificationSessionInput {
   plan?: VerificationPlan;
   baselineRef?: WorkspaceBaselineSnapshotRef;
   runtimeBaseline?: RuntimeBaseline;
+  browserBaselineStatus?: ExternalBrowserBaselineStatus;
   invariants?: readonly VerifiableInvariantRef[];
   baselineVersion?: string;
   expiresAtMs?: number;
@@ -282,6 +310,9 @@ export class VerificationSessionStore {
         ? { session: structuredClone(input.session) }
         : {}),
       ...(input.plan !== undefined ? { plan: structuredClone(input.plan) } : {}),
+      ...(input.browserBaselineStatus !== undefined
+        ? { browserBaselineStatus: input.browserBaselineStatus }
+        : {}),
       ...(input.baselineRef !== undefined
         ? { baselineRef: input.baselineRef }
         : {}),
@@ -358,16 +389,200 @@ export class VerificationSessionStore {
   }
 
   setRuntimeBaseline(baseline: RuntimeBaseline): VerificationSessionRecord {
+    const tombstone = this.expiredTombstones.get(baseline.changeId);
+    if (tombstone) {
+      throw new VerificationSessionConflictError(
+        "SESSION_EXPIRED",
+        `External verification session "${baseline.changeId}" has expired and cannot accept a new browser baseline.`
+      );
+    }
+
+    const existing = this.records.get(baseline.changeId);
+    if (existing && existing.origin === "external_agent") {
+      if (
+        existing.expiresAtMs !== undefined &&
+        this.nowMs() >= existing.expiresAtMs
+      ) {
+        throw new VerificationSessionConflictError(
+          "SESSION_EXPIRED",
+          `External verification session "${baseline.changeId}" has expired and cannot accept a new browser baseline.`
+        );
+      }
+
+      const boundTabId = existing.session?.tabId;
+      if (!boundTabId || existing.browserBaselineStatus === "not_applicable") {
+        throw new VerificationSessionConflictError(
+          "TAB_UNBOUND",
+          `External verification session "${baseline.changeId}" has no bound target tabId; cannot claim baseline from tab "${baseline.tabId}".`
+        );
+      }
+      if (baseline.tabId !== boundTabId) {
+        throw new VerificationSessionConflictError(
+          "TAB_MISMATCH",
+          `Baseline tabId "${baseline.tabId}" does not match bound target tab "${boundTabId}" for external verification session "${baseline.changeId}".`
+        );
+      }
+
+      // Write-once guard for external sessions: once authentic pre-edit browser baseline is
+      // captured, duplicate/late baseline uploads MUST NOT overwrite existingFingerprints
+      // (which could otherwise launder post-edit runtime errors into pre-existing noise).
+      if (existing.browserBaselineStatus === "ready") {
+        return existing;
+      }
+      const sanitizedFingerprints: string[] = [];
+      const seenFingerprints = new Set<string>();
+      for (const rawFp of baseline.existingFingerprints) {
+        if (sanitizedFingerprints.length >= MAX_BASELINE_FINGERPRINTS) {
+          break;
+        }
+        const trimmed = rawFp.trim().slice(0, MAX_BASELINE_FINGERPRINT_LENGTH);
+        if (trimmed.length > 0 && !seenFingerprints.has(trimmed)) {
+          seenFingerprints.add(trimmed);
+          sanitizedFingerprints.push(trimmed);
+        }
+      }
+
+      const safeWidth =
+        Number.isFinite(baseline.viewport.width) && baseline.viewport.width >= 0
+          ? baseline.viewport.width
+          : 0;
+      const safeHeight =
+        Number.isFinite(baseline.viewport.height) && baseline.viewport.height >= 0
+          ? baseline.viewport.height
+          : 0;
+
+      // Authoritative expectedFiles ALWAYS come from the daemon's external session watchedFiles,
+      // never from an untrusted browser payload.
+      const authoritativeExpectedFiles = existing.session
+        ? [...existing.session.watchedFiles]
+        : [...baseline.expectedFiles];
+
+      const sanitizedBaseline: RuntimeBaseline = {
+        changeId: baseline.changeId,
+        tabId: boundTabId,
+        documentId: baseline.documentId,
+        pageGeneration: baseline.pageGeneration,
+        capturedAt: baseline.capturedAt,
+        expectedFiles: authoritativeExpectedFiles,
+        viewport: { width: safeWidth, height: safeHeight },
+        existingFingerprints: sanitizedFingerprints,
+      };
+
+      this.verifier.captureBaseline(sanitizedBaseline);
+      existing.browserBaselineStatus = "ready";
+      if (existing.session) {
+        existing.session.browserBaselineStatus = "ready";
+        existing.session.browserBaselineReady = true;
+      }
+      existing.updatedAtMs = this.nowMs();
+      return existing;
+    }
+
     const record = this.getOrCreateFastPath(baseline.changeId);
     this.verifier.captureBaseline(baseline);
     record.updatedAtMs = this.nowMs();
     return record;
   }
 
+  /**
+   * Lists non-expired external verification sessions strictly bound to `tabId` so the
+   * browser Overlay can capture authentic viewport + pre-edit fingerprints and report
+   * HMR observations over the existing same-origin Cookie+CSRF heartbeat channel.
+   * Never leaks sessions belonging to other tabs, unbound multi-tab sessions, or secrets.
+   */
+  getPendingExternalSessionsForTab(
+    tabId: string
+  ): PendingExternalVerificationSession[] {
+    this.pruneExpired();
+    const nowMs = this.nowMs();
+    const matched: Array<{
+      createdAtMs: number;
+      item: PendingExternalVerificationSession;
+    }> = [];
+
+    for (const record of this.records.values()) {
+      if (record.origin !== "external_agent" || !record.session) {
+        continue;
+      }
+      if (record.expiresAtMs !== undefined && nowMs >= record.expiresAtMs) {
+        continue;
+      }
+      if (record.browserBaselineStatus === "not_applicable") {
+        continue;
+      }
+      if (record.session.tabId !== tabId) {
+        continue;
+      }
+
+      matched.push({
+        createdAtMs: record.createdAtMs,
+        item: {
+          verificationId: record.session.verificationId,
+          watchedFiles: [...record.session.watchedFiles],
+          tabId: record.session.tabId,
+          baselineStatus: record.browserBaselineStatus ?? "pending_browser",
+          createdAt: record.plan?.createdAt ?? record.session.baselineCapturedAt,
+          expiresAt: record.session.expiresAt,
+        },
+      });
+    }
+
+    matched.sort((a, b) => a.createdAtMs - b.createdAtMs);
+    // The store's maxExternalSessions bound already caps this list; never silently
+    // truncate newer active sessions with a smaller heartbeat-only limit.
+    return matched.map((entry) => entry.item);
+  }
+
   setObservation(
     changeId: string,
     observation: RuntimeObservation
   ): VerificationSessionRecord {
+    const tombstone = this.expiredTombstones.get(changeId);
+    if (tombstone) {
+      throw new VerificationSessionConflictError(
+        "SESSION_EXPIRED",
+        `External verification session "${changeId}" has expired and cannot accept new observations.`
+      );
+    }
+
+    const existing = this.records.get(changeId);
+    if (existing && existing.origin === "external_agent") {
+      if (
+        existing.expiresAtMs !== undefined &&
+        this.nowMs() >= existing.expiresAtMs
+      ) {
+        throw new VerificationSessionConflictError(
+          "SESSION_EXPIRED",
+          `External verification session "${changeId}" has expired and cannot accept new observations.`
+        );
+      }
+
+      const boundTabId = existing.session?.tabId;
+      if (!boundTabId) {
+        throw new VerificationSessionConflictError(
+          "TAB_UNBOUND",
+          `External verification session "${changeId}" has no bound target tabId; observation from tab "${observation.tabId}" rejected.`
+        );
+      }
+      if (observation.tabId !== boundTabId) {
+        throw new VerificationSessionConflictError(
+          "TAB_MISMATCH",
+          `Observation tabId "${observation.tabId}" does not match bound target tab "${boundTabId}" for external verification session "${changeId}".`
+        );
+      }
+      // No placeholder or post-edit baseline may back an observation. The browser
+      // must complete the real viewport + pre-edit fingerprint handshake first.
+      if (
+        existing.browserBaselineStatus !== undefined &&
+        existing.browserBaselineStatus !== "ready"
+      ) {
+        throw new VerificationSessionConflictError(
+          "BASELINE_NOT_READY",
+          `External verification session "${changeId}" has not completed its real browser baseline handshake.`
+        );
+      }
+    }
+
     const record = this.getOrCreateFastPath(changeId);
     record.observation = structuredClone(observation);
     if (record.origin === "external_agent" && observation.updateApplied) {
@@ -686,7 +901,7 @@ export class VerificationSessionStore {
       };
     }
 
-    return this.verifier.evaluate({
+    const evidence = this.verifier.evaluate({
       changeId,
       connectedTabIds,
       projectRoot: this.projectRoot,
@@ -700,6 +915,32 @@ export class VerificationSessionStore {
       ...(driftedFiles !== undefined ? { driftedFiles } : {}),
       now: this.now,
     });
+
+    if (
+      record &&
+      record.origin === "external_agent" &&
+      record.browserBaselineStatus !== undefined
+    ) {
+      const rtBaseline = this.verifier.getBaseline(changeId);
+      const isReady = record.browserBaselineStatus === "ready";
+      const browserBaseline: BrowserBaselineHandshakeInfo = {
+        status: record.browserBaselineStatus,
+        ready: isReady,
+        ...(isReady && rtBaseline
+          ? {
+              capturedAt: rtBaseline.capturedAt,
+              viewport: { ...rtBaseline.viewport },
+              existingFingerprintCount: rtBaseline.existingFingerprints.length,
+            }
+          : {}),
+      };
+      return {
+        ...evidence,
+        browserBaseline,
+      };
+    }
+
+    return evidence;
   }
 
   /**

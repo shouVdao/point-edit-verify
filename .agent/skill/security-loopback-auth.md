@@ -1,6 +1,6 @@
 # Feature Skill: 回环纵深安全、双通道鉴权与防伪造守卫
 
-- **覆盖路径**: `packages/daemon/src/security.ts`, `packages/daemon/src/server.ts`, `packages/daemon/src/daemon.ts`, `packages/daemon/src/daemon-options.ts`, `packages/daemon/src/daemon-runtime.ts`, `packages/daemon/src/external-verification-coordinator.ts`, `packages/daemon/src/workspace-scan.ts`, `packages/daemon/src/tab-registry.ts`, `packages/daemon/src/edit-coordinator.ts`, `packages/daemon/src/verification-session-store.ts`, `packages/daemon/src/workspace-baseline-store.ts`, `packages/daemon/src/lockfile.ts`, `packages/daemon/src/report-packer.ts`, `packages/daemon/src/feature-map-validator.ts`, `packages/daemon/src/skill-content-loader.ts`, `packages/vite/src/security.ts`, `packages/vite/src/middleware.ts`, `packages/core/src/utils/path-guard.ts`, `packages/overlay/src/api-client.ts`
+- **覆盖路径**: `packages/daemon/src/security.ts`, `packages/daemon/src/server.ts`, `packages/daemon/src/daemon.ts`, `packages/daemon/src/daemon-options.ts`, `packages/daemon/src/daemon-runtime.ts`, `packages/daemon/src/external-verification-coordinator.ts`, `packages/daemon/src/workspace-scan.ts`, `packages/daemon/src/tab-registry.ts`, `packages/daemon/src/edit-coordinator.ts`, `packages/daemon/src/verification-session-store.ts`, `packages/daemon/src/workspace-baseline-store.ts`, `packages/daemon/src/lockfile.ts`, `packages/daemon/src/report-packer.ts`, `packages/daemon/src/feature-map-validator.ts`, `packages/daemon/src/skill-content-loader.ts`, `packages/vite/src/security.ts`, `packages/vite/src/middleware.ts`, `packages/core/src/utils/path-guard.ts`, `packages/overlay/src/api-client.ts`, `packages/overlay/src/external-session-observer.ts`
 - **关联 Skill**: `layer-boundaries.md`, `mcp-and-audit.md`, `rollback-and-permissions.md`
 
 ## 1. 核心设计决策与约束（Why & Invariants）
@@ -16,6 +16,7 @@
   - `ContextRouter` 的长期缓存同样受 containment 约束：`loadValidatedFeatureMap` 每次命中前重新 `realpath` 校验 feature-map / skillDir 并核对文件身份，`skill-content-loader.ts` 每次读取/命中前都对真实路径重跑 projectRoot 与 skillDir 双 containment；缓存 key 含 `projectRoot`。缓存预热后若目录被替换为指向外部的 Junction/symlink，必须 fail-closed（`PathEscapeError`），绝不能返回旧 `content` / `fileHash`。`includeContent: false` 也不得绕过 `realpath` 检查，但只做 `stat`、不读取正文或计算哈希。
   - `WorkspaceBaselineStore`（v0.3 M1.2-4）的共享增量内容寻址缓存同样严守 containment 与资源上限：每次异步捕获都先解析实时 `projectRealpath`，对每个候选文件与目录执行 `lstat` 禁符号链接 + `realpath` 严格包含复核（即便路径缓存已预热，若目录被替换为指向外部的 symlink/Windows Junction 仍 fail-closed 跳过并记录 `symlink_skipped`，绝不返回旧缓存或外部字节）；拒绝 `.git`/`.pev` 等受保护路径（`protected_path`）、跳过二进制与超单文件上限文件；全局总内存预算（默认 64 MiB）严格满足 `retainedBytes <= maxTotalBytes`，单文件超全局预算时不驱逐既有活跃快照，所有未采集/被 LRU 淘汰文件均在 `baselineCoverage.uncoveredFiles` 与 `WriteAuditReport.uncoveredBaselineFiles` 中透明声明。
   - **M1.2-5 拆分后的边界位置**：`daemon-options.ts::resolveDaemonOptions` 负责默认 `mcpToken` / `proxySecret` 生成与 `requireProxySecret=true`，并保持 `backendRuntimeObservability` 的 `MODE_NOT_IMPLEMENTED` 拒启；`external-verification-coordinator.ts::beginExternalVerificationForDaemon` 逐项 `fs.normalizeProjectPath` 并拒绝 `.pev`/`.git` 受保护路径后才捕获基线；`workspace-scan.ts` 只把共享基线快照索引进 `StaticImportGraph`（不自行读盘）；`daemon-runtime.ts` 仅做依赖组装。改动这些边界时不得绕过原路径校验或把 token 写进 payload。
+  - **外部验证真实浏览器握手（v0.3 M1.2-6）**：心跳响应 `pendingExternalSessions` 只向**严格绑定的当前 tabId** 下发紧凑非敏感描述（verificationId / watchedFiles / baselineStatus / 时间），绝不包含 MCP token、Cookie/CSRF 或 Skill 正文；多标签未绑定时不发。基线/观测仍走既有同源 Cookie+CSRF `/api/verify/baseline`、`/api/verify/observe`，拒绝 Bearer。Daemon 对绑定会话执行 `TAB_UNBOUND` / `TAB_MISMATCH` / `SESSION_EXPIRED` / `BASELINE_NOT_READY` → 409；不再预置占位 `viewport {0,0}` 基线，HTTP 入口要求正数真实 viewport，观测必须等真实浏览器握手 `ready` 后；`expectedFiles` 始终以 Daemon `watchedFiles` 为准，浏览器上传的 `existingFingerprints` 清洗去重限 512 条且基线 write-once（重复上传幂等返回原基线，不能洗白新错误）。心跳不得静默截断活跃会话（上限由 session store 容量约束）。
   - `propsShape` 仅上报 key -> 类型名，且 Daemon 侧用 `ALLOWED_PROP_TYPE_NAMES` 白名单二次归一化，未识别值一律降级为 `"unknown"`，防止 PII/Token 泄露。
   - `.pev/daemon.json` 权限为 `0600` 并自动写入 `.git/info/exclude`；所有子进程调用一律 `execFile(..., { shell: false })`，严禁经 CLI 参数传凭据。
 
@@ -24,6 +25,7 @@
 - 在 Windows 上 `path.relative` 返回反斜杠，`normalizeAndContainPath` 已统一转为 POSIX `/`；新增路径判断逻辑前必须先走 `normalizeAndContainPath`，不要手写 `startsWith(projectRoot)`（易被前缀目录如 `projectRoot-evil` 绕过）。
 - `POST /api/selection` 等端点传入的 `propsShape` 即使来自浏览器适配器也不可直接信任，必须经过 Daemon 的 `ALLOWED_PROP_TYPE_NAMES` 过滤。
 - 新增 Daemon HTTP 路由时，必须明确归属公共回环 / 浏览器会话 / MCP 三者之一，绝不可破坏双通道互斥校验。
+- 修改 `/api/verify/baseline` 或 `/api/verify/observe` 时不要把验证委托回 MCP/Bearer 或新开端口；不得为了兼容旧测试重新放入 `viewport: {0,0}` 占位基线。外部会话没有真实基线时，观测必须保持拒绝/不可信，而不是用空 `existingFingerprints` 判 `checks_passed`。
 - 为 `.agent/skill` 加缓存时，不要只按字符串路径缓存正文或校验结果；至少同时验证 `realpath`、`dev/ino/size/mtimeMs/ctimeMs`，并以规范化 `projectRoot` 作 key，否则会在 Git Worktree 或符号链接替换场景下串味/泄露。
 
 ## 3. 验收与回归验证命令
@@ -33,3 +35,4 @@
 - Vite 回环与中间件安全测试：`pnpm --filter @pev/vite test -- test/security.test.ts`
 - 路径逃逸单测：`pnpm --filter @pev/core test -- test/utf16-and-path-guard.test.ts`
 - CLI 凭据与权限边界：`pnpm --filter @pev/agent-runner test`
+- 外部浏览器握手、多标签隔离与过期/未就绪 409 负向回归：`pnpm --filter @pev/daemon test -- test/evidence/external-browser-handshake.test.ts`

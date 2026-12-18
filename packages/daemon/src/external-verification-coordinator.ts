@@ -6,8 +6,8 @@ import {
   type StaticImportGraph,
 } from "@pev/core";
 import type {
+  ExternalBrowserBaselineStatus,
   ExternalVerificationSession,
-  RuntimeBaseline,
   VerificationEvidence,
 } from "@pev/protocol";
 import { resolveFeatureInvariants } from "./context-router.js";
@@ -115,18 +115,13 @@ export async function beginExternalVerificationForDaemon(
     createdAt: nowIso,
   });
 
-  const runtimeBaseline: RuntimeBaseline | undefined = trackedTab
-    ? {
-        changeId: verificationId,
-        tabId: trackedTab.registration.tabId,
-        documentId: trackedTab.registration.documentId,
-        pageGeneration: trackedTab.registration.pageGeneration,
-        capturedAt: nowIso,
-        expectedFiles: normalizedWatched,
-        viewport: { width: 0, height: 0 },
-        existingFingerprints: [],
-      }
-    : undefined;
+  // Never seed the verifier with a placeholder RuntimeBaseline. A real browser
+  // Overlay must upload viewport + existingFingerprints via the Cookie+CSRF
+  // `/api/verify/baseline` handshake before any observation can be accepted.
+  // Headless backend sessions (no registered target tab) skip this handshake.
+  const browserBaselineStatus: ExternalBrowserBaselineStatus = trackedTab
+    ? "pending_browser"
+    : "not_applicable";
 
   const baselineCoverage = baselineRef.coverage;
   const draftSession: ExternalVerificationSession = {
@@ -140,6 +135,8 @@ export async function beginExternalVerificationForDaemon(
     sessionBaselineFileCount: baselineRef.size,
     baselineCoverage,
     plan,
+    browserBaselineStatus,
+    browserBaselineReady: false,
   };
 
   deps.sessionStore.create({
@@ -148,7 +145,7 @@ export async function beginExternalVerificationForDaemon(
     session: draftSession,
     plan,
     baselineRef,
-    ...(runtimeBaseline ? { runtimeBaseline } : {}),
+    browserBaselineStatus,
     ...(requiredInvariantRefs.length > 0
       ? { invariants: requiredInvariantRefs }
       : {}),

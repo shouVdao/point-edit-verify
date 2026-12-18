@@ -33,7 +33,8 @@
     - 集中式 `VerificationSessionStore` 与漂移失效（M1.2-3）：统一持有每个会话的 `plan`、`baselineRef`、`observation`、`externalEvidence`、`invariants`、`writeAudit`、`hmrTimer` 与漂移记录，支持 `create / get / update / invalidateOnDrift / pruneExpired / disposeAll`，淘汰零泄漏并保留有界过期 tombstone；二次改码自动将旧证据标为 `superseded`（不复用旧绿灯）；
     - 共享增量异步 `WorkspaceBaselineStore`（M1.2-4）：按 SHA-256 共享只读内容池、核对 `realpath + dev/ino/size/mtimeMs/ctimeMs` 增量复用、`refCount` 与全局内存预算 LRU 防并发重入竞态、全异步 I/O 不阻塞事件循环，`ExternalVerificationSession.baselineCoverage` 透明披露未覆盖文件。
   - **v0.3 M1.2-5 已落地（daemon 拆分）**：`daemon.ts` 现仅保留生命周期与 facade 委托；`daemon-options.ts` 负责默认值 / 随机 token / 模式校验（含 `MODE_NOT_IMPLEMENTED` 拒启），`daemon-runtime.ts` 组装 fs / verifier / sessionStore / baselineStore / EditCoordinator，`external-verification-coordinator.ts` 承载 `beginExternalVerification` 的路径归一化 + 共享基线捕获 + VerificationPlan 注册，`feature-context-query.ts` 承载只读 Feature Context 查询（`modes.headlessContext` 门禁），`hmr-observation-timeout.ts` 承载 HMR 超时观测，`workspace-scan.ts` 承载导入图与启动基线扫描。公共导出与行为不变，改动请落到对应模块，勿回灌 `daemon.ts`。
-  - **尚未落地的后续演进（勿误报）**：`M1.2-6` 外部会话真实浏览器自动观测闭环（当前外部会话 `viewport` 仍为占位）、`M1.2-7` 100/1000/10000 文件微基准、`M1.2-2.5C` 按需二次拆分尚未实现。
+  - **v0.3 M1.2-6 已落地（真实浏览器自动观测）**：`pev_begin_external_verify` 不再向 verifier 预置占位 `viewport {0,0}` / 空 `existingFingerprints` 基线；单连通标签（或显式且已在线的 tabId）自动绑定为 `browserBaselineStatus: "pending_browser"`，无在线目标标签的头部/后端会话保持 `not_applicable` 且不等待 Overlay。浏览器经既有心跳通道拿到非敏感 `pendingExternalSessions` 后，自动经 Cookie+CSRF `/api/verify/baseline` 回传真实 viewport 与基线指纹；未完成该握手前 `/api/verify/observe` 返回 409 `BASELINE_NOT_READY`，不再可能用占位基线误判通过。MCP 工具数量与只读/事后边界未变，新逻辑不新开写盘或命令执行入口。
+  - **尚未落地的后续演进（勿误报）**：`M1.2-7` 100/1000/10000 文件微基准与 `M1.2-2.5C` 按需二次拆分尚未实现。
   - Reference Skill（设计蒸馏）与 Feature Skill 严格隔离目录（前期位于 `docs/reference-skills/`，未来 `.agent/reference/`），固定标注 `reference_advisory`，默认不自动注入普通 Bug 修复，严禁自动升格为项目规范或绕过 `feature-map.json` Schema v1。
 
 ## 2. 常见踩坑记录（Gotchas）
@@ -53,4 +54,5 @@
 - M1 原子证据打包、防伪与会话级基线回归：`pnpm --filter @pev/daemon test -- test/evidence/`
 - ContextRouter 分层接口、缓存失效/Worktree/符号链接替换与 v0.2 安全回归：`pnpm --filter @pev/daemon test -- test/context/`
 - M1.1 四项 P0 组合负向回归：`pnpm --filter @pev/example-fullstack-checkout-probe test -- test/pev-evidence-vertical-slice.test.ts`
+- M1.2-6 真实浏览器外部验证闭环（真实 Chromium + Vite HMR，零伪造 `reportObservation`）：`pnpm --filter @pev/example-fullstack-checkout-probe test -- test/real-browser-external-verification.test.ts test/real-browser-external-verification-race.test.ts`
 - 本仓库记忆映射与同步检查：`pnpm memory:check && pnpm memory:sync`

@@ -10,10 +10,13 @@ import type {
   SessionBootstrapResponse,
   SourceAnchor,
   StaticImpactReport,
+  TabHeartbeatResponse,
   TransactionJournalEntry,
   UndoResult,
   VerificationEvidence,
 } from "@pev/protocol";
+
+export type { TabHeartbeatResponse };
 
 export const PEV_API_BASE_PATH = "/__pev/api";
 export const PEV_CSRF_HEADER = "X-PEV-CSRF";
@@ -37,9 +40,9 @@ export interface TabHeartbeatRequest {
   url: string;
 }
 
-export interface TabHeartbeatResponse {
+export interface VerifyBaselineResponse {
   ok: true;
-  connectedTabIds: string[];
+  evidence: VerificationEvidence;
 }
 
 export interface ReportSelectionRequest {
@@ -415,6 +418,21 @@ export class PevApiClient {
       response,
       data,
       "Fetch journal"
+    );
+  }
+
+  async reportBaseline(
+    baseline: RuntimeBaseline
+  ): Promise<VerifyBaselineResponse> {
+    const { response, data } = await this.#authenticatedFetch(
+      "POST",
+      "/verify/baseline",
+      baseline
+    );
+    return this.#assertOkResponse<VerifyBaselineResponse>(
+      response,
+      data,
+      "Report runtime baseline"
     );
   }
 

@@ -146,6 +146,7 @@
         "packages/overlay/src/overlay-drawer-sections.ts",
         "packages/overlay/src/overlay-editors-section.ts",
         "packages/overlay/src/overlay-edit-transactions.ts",
+        "packages/overlay/src/external-session-observer.ts",
         "packages/overlay/src/boot-entry.ts"
       ],
       "invariants": [

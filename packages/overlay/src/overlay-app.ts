@@ -42,7 +42,7 @@ export interface PevOverlayAppOptions {
   apiBasePath?: string;
   fetchImpl?: FetchLike;
   apiClient?: PevApiClient;
-  /** Interval in ms between tab heartbeat calls. Set 0 to disable periodic timer. Defaults to 10000. */
+  /** Interval in ms between tab heartbeat calls. Set 0 to disable periodic timer. Defaults to 1500. */
   heartbeatIntervalMs?: number;
   /** Deadline in ms before reporting `hmr_timeout` if no HMR update arrives. Defaults to 5000. */
   hmrTimeoutMs?: number;
@@ -127,6 +127,11 @@ export class PevOverlayApp {
   };
 
   readonly #onPageHide = (): void => {
+    // During a Vite HMR full reload, skip DELETE /api/tabs/:tabId so a late keepalive
+    // DELETE cannot race with and evict the freshly reloaded document's heartbeat.
+    if (this.#runtimeObserver.isReloadingForHmr) {
+      return;
+    }
     void this.#apiClient
       .unregisterTab(this.#runtimeObserver.tabId, { keepalive: true })
       .catch(() => {
@@ -137,7 +142,7 @@ export class PevOverlayApp {
   constructor(options: PevOverlayAppOptions = {}) {
     this.#win = options.win ?? window;
     this.#doc = options.doc ?? this.#win.document;
-    const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 10_000;
+    const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 1_500;
     const hmrTimeoutMs = options.hmrTimeoutMs ?? 5_000;
     this.#autoConnect = options.autoConnect ?? true;
 
@@ -160,6 +165,9 @@ export class PevOverlayApp {
       callbacks: {
         onHmrEvent: (hmrEvent) => {
           this.#sessionSync.handleHmrEvent(hmrEvent);
+        },
+        onRuntimeError: (runtimeEvent) => {
+          this.#sessionSync.handleRuntimeError(runtimeEvent);
         },
       },
     });
@@ -304,6 +312,10 @@ export class PevOverlayApp {
 
   async refreshJournal(): Promise<TransactionJournalEntry[]> {
     return this.#sessionSync.refreshJournal();
+  }
+
+  async syncHeartbeatNow(): Promise<void> {
+    return this.#sessionSync.syncHeartbeatNow();
   }
 
   #setConnectionState(state: ConnectionState): void {

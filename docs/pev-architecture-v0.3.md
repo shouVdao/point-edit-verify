@@ -148,7 +148,7 @@ export interface VerificationPlan {
 
 ### 4.1 外部验证会话接入真实浏览器闭环
 
-**当前缺口**：`beginExternalVerification` 构造的 `RuntimeBaseline` 使用占位值 `viewport: { width: 0, height: 0 }`、`existingFingerprints: []`，且 Overlay 未自动感知外部 `verificationId`。
+**M1.2-6 之前的缺口**：`beginExternalVerification` 构造的 `RuntimeBaseline` 使用占位值 `viewport: { width: 0, height: 0 }`、`existingFingerprints: []`，且 Overlay 未自动感知外部 `verificationId`。
 
 **v0.3 M1.2 目标闭环**：
 
@@ -176,7 +176,15 @@ sequenceDiagram
 **关键设计边界**：
 - 复用既有同源 Cookie + CSRF 通道，**不开放新端口，不把 MCP 通道暴露给浏览器**；
 - 保持纯后端/无浏览器兼容：无连接标签时会话直接进入无浏览器路径，不等待不存在的 Overlay；
-- 验收必须通过真实浏览器自动化（如 Playwright）跑通，测试代码不得替浏览器伪造 `POST /__pev/api/observation`。
+- 验收必须通过真实浏览器自动化（如 Playwright）跑通，测试代码不得替浏览器伪造 `POST /__pev/api/verify/observe`。
+
+**M1.2-6 落地状态（2026-12-18）**：
+
+- **协议与安全握手**：`TabHeartbeatResponse` 增量携带可选的 `pendingExternalSessions`（仅 `verificationId` / `watchedFiles` / `tabId` / `baselineStatus` / `createdAt` / `expiresAt`，无 token、Cookie/CSRF 或 Skill 正文），只下发给严格绑定的当前 tab；多标签未绑定仍为 `multiple_tabs` 且不投递。`RuntimeBaseline` 经既有 Cookie+CSRF `POST /__pev/api/verify/baseline` 回传；Daemon 不再预置 `viewport {0,0}` 占位基线，HTTP 入口要求正数 viewport，观测入口在真实基线就绪前返回 409 `BASELINE_NOT_READY`。绑定/过期错误分别以 409 `TAB_UNBOUND` / `TAB_MISMATCH` / `SESSION_EXPIRED` 明确拒绝；`expectedFiles` 权威锁定为 Daemon `watchedFiles`，基线指纹清洗去重封顶 512 条且 write-once（重复上传幂等返回原值，不能把新错误洗成 pre-existing）。
+- **Overlay 自动观测**：新增 `packages/overlay/src/external-session-observer.ts`，按心跳下发的绑定会话采集真实 `innerWidth/innerHeight` 与当前诊断指纹，先成功上传基线再上报 observation；不劫持 fast-path `activeChangeId`，也不启动 fast-path 5s `hmr_timeout`。`before_update` / `compile_error` 在记录新错误前保存 pre-update 快照，配合有界短期缓冲（16 条 / 30s）重放“会话创建后、下一次心跳前”到达的 HMR；后续轮次过滤已解决 compile_error 与上一轮非基线错误。HMR 后异步运行时错误经 30ms 防抖补报。
+- **整页刷新与 HMR 重载**：`before_full_reload` 在非敏感 `sessionStorage` 标记中保存 tabId、旧 document/pageGeneration、pre-reload viewport/fingerprints、reload files 与已跟踪外部会话；HMR 重载期间 `pagehide` 不 DELETE 标签，新文档恢复同 tabId、`pageGeneration + 1`，按 pre-reload 快照先上传基线再上报 `crossedFullReload: true`（归因 `full_reload`）。未发现会话即发生 reload 时按 `createdAt` 与 `reloadFiles` 竞态匹配，30s 后丢弃过期上下文。
+- **真实浏览器验收**：`examples/fullstack-checkout-probe/test/real-browser-external-verification.test.ts` 用 `playwright-core` 驱动真实 Chromium（系统 Chrome/Edge/Chromium，`PEV_BROWSER_EXECUTABLE` 可指定）与真实 Vite 8 HMR 验证：真实 viewport/pre-existing fingerprints、首次编辑转 `checks_passed`、渲染错误转 `regression_detected`、同会话恢复、跨 `before_full_reload` 整页重载；请求由浏览器 Overlay 自己发出，测试不直接调用 `reportObservation`。`real-browser-external-verification-race.test.ts` 用 Playwright 暂扣心跳响应，确定性地复现真实 HMR 早于会话发现到达的竞态，并断言先上传 pre-update 基线后上报新错误（不洗白）。
+- **诚实边界**：真实浏览器验收仅覆盖 Chromium 兼容内核（不宣称 Firefox/WebKit）；头部/无在线目标标签的会话保持 `not_applicable` 而不等待不存在 Overlay；HMR 抢跑事件缓冲是内存态且有界（16 条 / 30s），整页刷新恢复依赖 Vite `before_full_reload` 发出的非敏感 marker，不承诺任意进程崩溃后恢复。`M1.2-7` 规模微基准仍未执行。
 
 ### 4.2 共享/增量异步工作区基线与全局内存预算
 
@@ -299,7 +307,7 @@ flowchart LR
 | 阶段 | 核心目标 | 关键交付 | 退出硬闸门 |
 |---|---|---|---|
 | **v0.3 M1.1** | 验证结论 100% 可信（最高优先级） | 修复 4 个已复现 P0 假绿 Bug；引入 `VerificationPlan` 与四级顶层判定；统一 `matchTestToInvariant`；补齐 Vitest 套件/runner 错误与方向敏感 OpenAPI 检查及负向回归测试 | 4 个复现场景全部由独立负向测试拦截；全仓 `build`/`typecheck`/`test`/`memory:check`/`memory:sync` 全绿 |
-| **v0.3 M1.2** | 扩展规模前降低固定成本、上下文成本与耦合 | `M1.2-1`/`M1.2-2` 第一批拆分与分层 `ContextRouter`；**`M1.2-2.5` Agent 上下文成本治理**（大型测试拆分 + Daemon 独立职责预提取 + 软性规模预算）；`M1.2-3`/`M1.2-4` `VerificationSessionStore` 与共享异步 `WorkspaceBaselineStore`；`M1.2-5` 剩余拆分；`M1.2-6` 真实浏览器闭环（Playwright E2E）；`M1.2-7` 100/1000/10000 文件微基准 | 真实浏览器自动观测 E2E 通过（零人工伪造观测）；公共导出 100% 兼容；1000 文件级创建外部会话不阻塞且内存受全局预算约束 |
+| **v0.3 M1.2** | 扩展规模前降低固定成本、上下文成本与耦合 | `M1.2-1`/`M1.2-2` 第一批拆分与分层 `ContextRouter`；**`M1.2-2.5` Agent 上下文成本治理**（大型测试拆分 + Daemon 独立职责预提取 + 软性规模预算）；`M1.2-3`/`M1.2-4` `VerificationSessionStore` 与共享异步 `WorkspaceBaselineStore`；`M1.2-5` 剩余拆分；`M1.2-6` 真实浏览器闭环（已落地，真实 Chromium + Vite HMR E2E，含心跳/HMR/整页重载竞态）；`M1.2-7` 100/1000/10000 文件微基准（待执行） | 真实浏览器自动观测 E2E 通过（零人工伪造观测）；公共导出 100% 兼容；1000 文件级创建外部会话不阻塞且内存受全局预算约束（M1.2-7 待验证） |
 | **v0.3 M2** | 用规模化数据决定后续投入 | 构建 60–120+ 文件、4–5 业务域（含跨目录同名文件）全栈基准工程；强模型 × 轻量快模型 × Arm A / Arm B 交叉实测（原生 MCP）；**附小规模对照实验：Symbol-level Context Routing（基于 Oxc + StaticImportGraph + Feature Map 返回相关符号/契约/测试名，将数千行文件级上下文压缩到百行符号级）** | 在中等规模仓或快模型上：Arm B 首次定位准确率 > Arm A、误报通过率 <= Arm A、T2–T5 工具调用与总耗时不显著劣于 Arm A、扣除 Skill 维护成本后净收益为正；Symbol-level 路由按实测 Token/定位率决定是否立项 |
 | **v0.3 M2-R** | 小规模实证设计蒸馏价值（可与 M2 并行） | 蒸馏 10 份全栈/前端/后端 Reference Skill 草稿（R1–R10）+ 独立审阅 + 反例测试；扩展 Arm A / B / C 三臂对照（增加反例拒用与跨层遗漏指标） | 证明 Reference Skill 能降低跨层遗漏率与边界遗漏，且不会显著拉高误迁移率或 Token 净成本 |
 | **v0.3 M3** | 条件触发：受限本地后端运行时观测（Opt-in C） | **仅当 M2 数据证明**“终端日志与堆栈回溯是主要瓶颈”时启动：只读消费本地脱敏 OTel / JSONL 流，强绑定 `serviceBuildHash` / `worktreeRoot` | 默认关闭零开销；旧进程版本事件不串扰；敏感头/PII 脱敏负向测试 100% 通过 |

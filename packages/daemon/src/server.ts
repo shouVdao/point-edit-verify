@@ -17,10 +17,12 @@ import type {
   SessionBootstrapResponse,
   SourceAnchor,
   StaticImpactReport,
+  TabHeartbeatResponse,
   TransactionJournalEntry,
   UndoResult,
   VerificationEvidence,
 } from "@pev/protocol";
+import { VerificationSessionConflictError } from "./verification-session-store.js";
 import {
   handleMcpJsonRpcPayload,
   type McpDaemonContext,
@@ -92,10 +94,7 @@ export interface DaemonServerController extends McpDaemonContext {
   resolveViteOrigin(requestOrigin: string): string;
   getHealth(): DaemonHealthResponse;
   loadBootScript(): Promise<string>;
-  heartbeatTab(input: TabHeartbeatInput): {
-    ok: true;
-    connectedTabIds: string[];
-  };
+  heartbeatTab(input: TabHeartbeatInput): TabHeartbeatResponse;
   removeTab(tabId: string): {
     ok: true;
     removed: boolean;
@@ -252,8 +251,13 @@ function isValidRuntimeBaseline(value: unknown): value is RuntimeBaseline {
     value.expectedFiles.every((f) => typeof f === "string") &&
     isRecord(value.viewport) &&
     typeof value.viewport.width === "number" &&
+    Number.isFinite(value.viewport.width) &&
+    value.viewport.width > 0 &&
     typeof value.viewport.height === "number" &&
+    Number.isFinite(value.viewport.height) &&
+    value.viewport.height > 0 &&
     Array.isArray(value.existingFingerprints) &&
+    value.existingFingerprints.length <= 512 &&
     value.existingFingerprints.every((fp) => typeof fp === "string")
   );
 }
@@ -575,6 +579,14 @@ export function createDaemonHttpServer(
           ok: false,
           code: "PATH_OUT_OF_ROOT",
           message: error.message,
+        });
+        return;
+      }
+      if (error instanceof VerificationSessionConflictError) {
+        sendJson(res, 409, {
+          ok: false,
+          code: error.code,
+          error: error.message,
         });
         return;
       }

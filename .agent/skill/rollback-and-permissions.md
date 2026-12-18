@@ -15,12 +15,14 @@
   - `write_audit`（事后检测）：**严禁**宣称 `enforcesBeforeExecution: true`；在 v0.3 M1.2-4 下，若共享会话基线因全局预算/单文件上限/LRU 淘汰未能覆盖部分审计文件，`WriteAuditReport.uncoveredBaselineFiles` 必须显式披露未覆盖路径，且 `write_audit` 维度降级为 `inconclusive`（绝不把“未采集”报成“未修改”）；
   - `backend_constraint`（后端约束）：仅在 `verifiedByNegativeTest: true`（目标 CLI 版本经负向测试验证）时方可标称事前拦截；
   - `workspace_isolation`（工作区/OS 隔离）：校验通过时必须附带 `WORKSPACE_ISOLATION_REVIEW_NOTE`，提示最终产出仍须人工审阅后合并。
+- **浏览器心跳协议扩展不改变回滚/权限语义（v0.3 M1.2-6）**：`packages/protocol/src/session.ts` 的 `TabHeartbeatResponse` 仅增量增加可选 `pendingExternalSessions` 元数据，供同源 Overlay 自动完成外部会话基线握手；它不携带凭据、不授予写权限，也不改变 L1/L2/L3 分级回滚或 `write_audit` 事后边界。浏览器观测 `checks_passed` 绝不等于回滚承诺或最终人工签核。
 
 ## 2. 常见踩坑记录（Gotchas）
 
 - `WorktreeIsolatedAgentBackend` 与 `GitWorktreeIsolator` 调用 `git` 或外部 CLI 时一律强制 `execFile(..., { shell: false })`，并在运行前经 `detectCredentialInArgv` 扫描参数，拒绝通过命令行参数传递 API Key / Bearer Token。
 - 在非隔离工作区测试中修改 L2/L3 行为时，务必用 `dual-author-isolation-probe.test.ts` 验证 `A→B→C→D` 反例，绝不可为了“让自动回滚跑通”而放宽哈希或隔离检查。
 - Git Worktree 中的路径解析必须以当前 Worktree 根为基准，禁止拼接主仓库绝对路径。
+- 如需扩展心跳响应，维持“只增可选字段”的兼容策略，不把 MCP token、Cookie、CSRF 或 Skill 正文塞入响应；回滚/权限判断仍必须来自各自证据维度，不得借用 `pendingExternalSessions` 或浏览器上报替代权限校验。
 - [2026-12] 在 Windows 下全量并行运行 `pnpm -r test` 时，`packages/integrations/agent-runner/test/agent-runner.test.ts` 的 Git Worktree 子进程用例耗时约 4.6–5.5s，偶发触发 Vitest 默认 5000ms 超时；可单独执行 `pnpm --filter @pev/agent-runner test` 或为 Worktree 用例显式放宽 `testTimeout`。
 
 ## 3. 验收与回归验证命令

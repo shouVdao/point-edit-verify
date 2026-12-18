@@ -5,18 +5,56 @@ import type {
   RuntimeDiagnosticKind,
   RuntimeEvent,
   RuntimeObservation,
+  ViewportSnapshot,
 } from "@pev/protocol";
 import { PEV_LOC_ATTR, decodePevLoc } from "@pev/core/loc";
 
 export const PEV_HMR_EVENT_NAME = "pev:hmr-event";
 export const PEV_PENDING_RELOAD_STORAGE_KEY = "pev:pending-reload";
 
+export interface PendingReloadExternalSessionEntry {
+  changeId: string;
+  expectedFiles: string[];
+  baselineReady: boolean;
+}
+
 export interface PendingReloadMarker {
   changeId: string;
   tabId: string;
+  documentId?: string;
   pageGeneration: number;
   expectedFiles: string[];
   markedAt: string;
+  /** Non-sensitive pre-reload viewport captured right before full reload. */
+  preReloadViewport?: ViewportSnapshot;
+  /** Non-sensitive pre-reload diagnostic fingerprints captured right before full reload. */
+  preReloadFingerprints?: string[];
+  /** Optional files reported by Vite `before_full_reload`. */
+  reloadFiles?: string[];
+  /** Active external verification sessions tracked on this tab before full reload. */
+  externalSessions?: PendingReloadExternalSessionEntry[];
+}
+
+export interface PreUpdateBaselineSnapshot {
+  capturedAt: string;
+  tabId: string;
+  documentId: string;
+  pageGeneration: number;
+  viewport: ViewportSnapshot;
+  existingFingerprints: string[];
+  eventSeq: number;
+  files?: string[];
+}
+
+export interface BuildExternalObservationOptions extends BuildObservationOptions {
+  /** Exclude compile_error events recorded at or before this event sequence (resolved by a clean after_update). */
+  excludeCompileErrorsAtOrBeforeSeq?: number;
+  /**
+   * For subsequent edit rounds in the same external session, exclude earlier-round
+   * post-baseline errors recorded at or before this sequence while still forwarding
+   * pre-existing baseline events (so Daemon baseline diffing remains authoritative).
+   */
+  excludeNonBaselineErrorsAtOrBeforeSeq?: number;
 }
 
 export interface RuntimeObserverCallbacks {
@@ -303,6 +341,42 @@ function normalizeBrowserHmrPath(rawPath: string): {
   };
 }
 
+/**
+ * Returns true ONLY when `updatedFiles` matches `expectedFiles` by exact web-root
+ * relative path (never unsafe suffix matching across different directories), or when
+ * an `/@fs/` or drive-letter absolute path must be forwarded to Daemon for authoritative
+ * projectRoot-relative verification. Empty `expectedFiles` returns false.
+ */
+export function matchesExpectedHmrFiles(
+  expectedFiles: readonly string[],
+  updatedFiles?: readonly string[]
+): boolean {
+  const expectedSet = new Set(
+    expectedFiles
+      .map((file) =>
+        file.replaceAll("\\", "/").trim().replace(/^\.\//, "").replace(/^\/+/, "")
+      )
+      .filter((file) => file.length > 0)
+  );
+  if (expectedSet.size === 0) {
+    return false;
+  }
+  if (updatedFiles === undefined || updatedFiles.length === 0) {
+    return false;
+  }
+  for (const rawFile of updatedFiles) {
+    const parsed = normalizeBrowserHmrPath(rawFile);
+    if (parsed.isAbsoluteFs) {
+      // Forward /@fs/ absolute paths to Daemon so ChangeVerifier validates strictly against projectRoot.
+      return true;
+    }
+    if (expectedSet.has(parsed.normalized)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function isHmrBridgeEvent(value: unknown): value is HmrBridgeEvent {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -339,15 +413,66 @@ function readPendingReloadMarker(win: Window): PendingReloadMarker | null {
     ) {
       return null;
     }
+    const parsedViewport =
+      typeof rec.preReloadViewport === "object" &&
+      rec.preReloadViewport !== null &&
+      typeof (rec.preReloadViewport as Record<string, unknown>).width === "number" &&
+      typeof (rec.preReloadViewport as Record<string, unknown>).height === "number"
+        ? {
+            width: (rec.preReloadViewport as Record<string, unknown>).width as number,
+            height: (rec.preReloadViewport as Record<string, unknown>).height as number,
+          }
+        : undefined;
+
+    const parsedExternalSessions: PendingReloadExternalSessionEntry[] | undefined =
+      Array.isArray(rec.externalSessions)
+        ? rec.externalSessions
+            .filter(
+              (item): item is Record<string, unknown> =>
+                typeof item === "object" &&
+                item !== null &&
+                typeof (item as Record<string, unknown>).changeId === "string" &&
+                ((item as Record<string, unknown>).changeId as string).length > 0
+            )
+            .map((item) => ({
+              changeId: item.changeId as string,
+              expectedFiles: Array.isArray(item.expectedFiles)
+                ? item.expectedFiles.filter((f): f is string => typeof f === "string")
+                : [],
+              baselineReady: item.baselineReady === true,
+            }))
+        : undefined;
+
     return {
       changeId: rec.changeId,
       tabId: rec.tabId,
+      ...(typeof rec.documentId === "string" && rec.documentId.length > 0
+        ? { documentId: rec.documentId }
+        : {}),
       pageGeneration: rec.pageGeneration,
       expectedFiles: Array.isArray(rec.expectedFiles)
         ? rec.expectedFiles.filter((f): f is string => typeof f === "string")
         : [],
       markedAt:
         typeof rec.markedAt === "string" ? rec.markedAt : new Date().toISOString(),
+      ...(parsedViewport ? { preReloadViewport: parsedViewport } : {}),
+      ...(Array.isArray(rec.preReloadFingerprints)
+        ? {
+            preReloadFingerprints: rec.preReloadFingerprints.filter(
+              (fp): fp is string => typeof fp === "string"
+            ),
+          }
+        : {}),
+      ...(Array.isArray(rec.reloadFiles)
+        ? {
+            reloadFiles: rec.reloadFiles.filter(
+              (f): f is string => typeof f === "string"
+            ),
+          }
+        : {}),
+      ...(parsedExternalSessions && parsedExternalSessions.length > 0
+        ? { externalSessions: parsedExternalSessions }
+        : {}),
     };
   } catch {
     return null;
@@ -363,9 +488,31 @@ function writePendingReloadMarker(
     const safePayload: PendingReloadMarker = {
       changeId: marker.changeId,
       tabId: marker.tabId,
+      ...(marker.documentId ? { documentId: marker.documentId } : {}),
       pageGeneration: marker.pageGeneration,
       expectedFiles: [...marker.expectedFiles],
       markedAt: marker.markedAt,
+      ...(marker.preReloadViewport
+        ? {
+            preReloadViewport: {
+              width: marker.preReloadViewport.width,
+              height: marker.preReloadViewport.height,
+            },
+          }
+        : {}),
+      ...(marker.preReloadFingerprints
+        ? { preReloadFingerprints: [...marker.preReloadFingerprints] }
+        : {}),
+      ...(marker.reloadFiles ? { reloadFiles: [...marker.reloadFiles] } : {}),
+      ...(marker.externalSessions && marker.externalSessions.length > 0
+        ? {
+            externalSessions: marker.externalSessions.map((entry) => ({
+              changeId: entry.changeId,
+              expectedFiles: [...entry.expectedFiles],
+              baselineReady: entry.baselineReady,
+            })),
+          }
+        : {}),
     };
     win.sessionStorage?.setItem(
       PEV_PENDING_RELOAD_STORAGE_KEY,
@@ -395,10 +542,22 @@ export class RuntimeObserver {
   #activeChangeId: string | null = null;
   #activeExpectedFiles: string[] = [];
   #crossedFullReload = false;
+  #reloadingForHmr = false;
   #pendingReloadOnStartup: PendingReloadMarker | null = null;
 
-  readonly #observedEvents: RuntimeEvent[] = [];
+  #eventSeq = 0;
+  #lastBeforeUpdateSeq = 0;
+  #latestPreUpdateSnapshot: PreUpdateBaselineSnapshot | null = null;
+  readonly #observedEvents: Array<{ seq: number; event: RuntimeEvent }> = [];
   readonly #baselineRects = new Map<string, RectSnapshot>();
+  readonly #externalSessions = new Map<
+    string,
+    {
+      expectedFiles: string[];
+      baselineFingerprints: Set<string>;
+      baselineReady: boolean;
+    }
+  >();
 
   #originalConsoleError: ((...args: unknown[]) => void) | null = null;
   #started = false;
@@ -455,7 +614,15 @@ export class RuntimeObserver {
 
     let runtimeEvent: RuntimeEvent | undefined;
 
-    if (detail.kind === "compile_error") {
+    if (detail.kind === "before_update") {
+      this.#lastBeforeUpdateSeq = this.#eventSeq;
+      this.#latestPreUpdateSnapshot = this.captureSnapshot(detail.files);
+    } else if (detail.kind === "compile_error") {
+      // Capture pre-compile baseline snapshot BEFORE recording the new compile error
+      // so a racing external session never launders the compile error into pre-existing fingerprints.
+      if (this.#latestPreUpdateSnapshot === null) {
+        this.#latestPreUpdateSnapshot = this.captureSnapshot(detail.files);
+      }
       const message = detail.errorMessage || "Vite compile error";
       runtimeEvent = {
         kind: "compile_error",
@@ -471,13 +638,34 @@ export class RuntimeObserver {
       this.#recordEvent(runtimeEvent);
     } else if (detail.kind === "before_full_reload") {
       this.#crossedFullReload = true;
-      if (this.#activeChangeId) {
+      this.#reloadingForHmr = true;
+      const preReloadSnapshot = this.captureSnapshot(detail.files);
+      const trackedExternals: PendingReloadExternalSessionEntry[] = [];
+      for (const [changeId, entry] of this.#externalSessions.entries()) {
+        trackedExternals.push({
+          changeId,
+          expectedFiles: [...entry.expectedFiles],
+          baselineReady: entry.baselineReady,
+        });
+      }
+      if (
+        this.#activeChangeId ||
+        trackedExternals.length > 0 ||
+        this.#started
+      ) {
         writePendingReloadMarker(this.#win, {
-          changeId: this.#activeChangeId,
+          changeId: this.#activeChangeId ?? "",
           tabId: this.#tabId,
+          documentId: this.#documentId,
           pageGeneration: this.#pageGeneration,
-          expectedFiles: this.#activeExpectedFiles,
+          expectedFiles: this.#activeChangeId ? this.#activeExpectedFiles : [],
           markedAt: detail.timestamp || new Date().toISOString(),
+          preReloadViewport: preReloadSnapshot.viewport,
+          preReloadFingerprints: preReloadSnapshot.existingFingerprints,
+          ...(detail.files ? { reloadFiles: detail.files } : {}),
+          ...(trackedExternals.length > 0
+            ? { externalSessions: trackedExternals }
+            : {}),
         });
       }
       this.#pageGeneration += 1;
@@ -498,8 +686,10 @@ export class RuntimeObserver {
       this.#tabId = options.tabId ?? pendingReload.tabId;
       this.#pageGeneration = pendingReload.pageGeneration + 1;
       this.#crossedFullReload = true;
-      this.#activeChangeId = pendingReload.changeId;
-      this.#activeExpectedFiles = [...pendingReload.expectedFiles];
+      if (pendingReload.changeId.length > 0) {
+        this.#activeChangeId = pendingReload.changeId;
+        this.#activeExpectedFiles = [...pendingReload.expectedFiles];
+      }
     } else {
       this.#tabId = options.tabId ?? generateId("tab");
       this.#pageGeneration = 1;
@@ -535,34 +725,121 @@ export class RuntimeObserver {
    * projectRoot-relative verification. Empty `expectedFiles` returns false.
    */
   matchesActiveExpectedFiles(updatedFiles?: readonly string[]): boolean {
-    const expectedSet = new Set(
-      this.#activeExpectedFiles
-        .map((file) =>
-          file.replaceAll("\\", "/").trim().replace(/^\.\//, "").replace(/^\/+/, "")
-        )
-        .filter((file) => file.length > 0)
-    );
-    if (expectedSet.size === 0) {
-      return false;
-    }
-    if (updatedFiles === undefined || updatedFiles.length === 0) {
-      return false;
-    }
-    for (const rawFile of updatedFiles) {
-      const parsed = normalizeBrowserHmrPath(rawFile);
-      if (parsed.isAbsoluteFs) {
-        // Forward /@fs/ absolute paths to Daemon so ChangeVerifier validates strictly against projectRoot.
-        return true;
-      }
-      if (expectedSet.has(parsed.normalized)) {
-        return true;
-      }
-    }
-    return false;
+    return matchesExpectedHmrFiles(this.#activeExpectedFiles, updatedFiles);
   }
 
   get crossedFullReload(): boolean {
     return this.#crossedFullReload;
+  }
+
+  get isReloadingForHmr(): boolean {
+    return this.#reloadingForHmr;
+  }
+
+  get currentEventSeq(): number {
+    return this.#eventSeq;
+  }
+
+  get lastBeforeUpdateSeq(): number {
+    return this.#lastBeforeUpdateSeq;
+  }
+
+  consumeLatestPreUpdateSnapshot(): PreUpdateBaselineSnapshot | null {
+    const snap = this.#latestPreUpdateSnapshot;
+    this.#latestPreUpdateSnapshot = null;
+    return snap;
+  }
+
+  /**
+   * Captures a non-mutating snapshot of authentic browser viewport and current
+   * diagnostic fingerprints (including pre-existing layout anomalies) without
+   * altering fast-path `activeChangeId`.
+   */
+  captureSnapshot(files?: readonly string[]): PreUpdateBaselineSnapshot {
+    const fingerprints = new Set<string>();
+    for (const entry of this.#observedEvents) {
+      fingerprints.add(entry.event.fingerprint);
+    }
+
+    const existingLayoutAnomalies = detectSuspectedLayoutAnomalies(
+      null,
+      this.#doc
+    );
+    for (const anomaly of existingLayoutAnomalies) {
+      fingerprints.add(anomaly.fingerprint);
+    }
+
+    return {
+      capturedAt: new Date().toISOString(),
+      tabId: this.#tabId,
+      documentId: this.#documentId,
+      pageGeneration: this.#pageGeneration,
+      viewport: {
+        width: this.#win.innerWidth ?? 0,
+        height: this.#win.innerHeight ?? 0,
+      },
+      existingFingerprints: Array.from(fingerprints),
+      eventSeq: this.#eventSeq,
+      ...(files ? { files: [...files] } : {}),
+    };
+  }
+
+  buildBaselineFromSnapshot(
+    changeId: string,
+    expectedFiles: readonly string[],
+    snapshot: PreUpdateBaselineSnapshot
+  ): RuntimeBaseline {
+    return {
+      changeId,
+      tabId: snapshot.tabId,
+      documentId: snapshot.documentId,
+      pageGeneration: snapshot.pageGeneration,
+      capturedAt: snapshot.capturedAt,
+      expectedFiles: [...expectedFiles],
+      viewport: {
+        width: snapshot.viewport.width,
+        height: snapshot.viewport.height,
+      },
+      existingFingerprints: [...snapshot.existingFingerprints],
+    };
+  }
+
+  trackExternalSession(
+    changeId: string,
+    expectedFiles: readonly string[],
+    options: {
+      baselineFingerprints?: readonly string[];
+      baselineReady?: boolean;
+    } = {}
+  ): void {
+    const existing = this.#externalSessions.get(changeId);
+    const baselineFingerprints = options.baselineFingerprints
+      ? new Set(options.baselineFingerprints)
+      : existing?.baselineFingerprints ?? new Set<string>();
+    const baselineReady =
+      options.baselineReady !== undefined
+        ? options.baselineReady
+        : existing?.baselineReady ?? false;
+    this.#externalSessions.set(changeId, {
+      expectedFiles: [...expectedFiles],
+      baselineFingerprints,
+      baselineReady,
+    });
+  }
+
+  untrackExternalSession(changeId: string): void {
+    this.#externalSessions.delete(changeId);
+  }
+
+  hasNewRuntimeErrorForExternalSession(
+    changeId: string,
+    event: RuntimeEvent
+  ): boolean {
+    const tracked = this.#externalSessions.get(changeId);
+    if (!tracked) {
+      return false;
+    }
+    return !tracked.baselineFingerprints.has(event.fingerprint);
   }
 
   consumePendingCrossReload(): PendingReloadMarker | null {
@@ -643,7 +920,8 @@ export class RuntimeObserver {
   }
 
   #recordEvent(event: RuntimeEvent): void {
-    this.#observedEvents.push(event);
+    this.#eventSeq += 1;
+    this.#observedEvents.push({ seq: this.#eventSeq, event });
     // Keep memory bounded while preserving recent diagnostics
     if (this.#observedEvents.length > 200) {
       this.#observedEvents.splice(0, this.#observedEvents.length - 200);
@@ -656,8 +934,8 @@ export class RuntimeObserver {
    */
   captureBaseline(input: CaptureBaselineInput): RuntimeBaseline {
     const fingerprints = new Set<string>();
-    for (const ev of this.#observedEvents) {
-      fingerprints.add(ev.fingerprint);
+    for (const entry of this.#observedEvents) {
+      fingerprints.add(entry.event.fingerprint);
     }
 
     // Include any pre-existing layout anomalies so they are NOT falsely flagged post-edit
@@ -710,7 +988,7 @@ export class RuntimeObserver {
     );
 
     const events: RuntimeEvent[] = [
-      ...this.#observedEvents,
+      ...this.#observedEvents.map((entry) => entry.event),
       ...layoutAnomalies,
       ...(options.extraEvents ?? []),
     ];
@@ -725,6 +1003,68 @@ export class RuntimeObserver {
         ? { appliedFiles: [...options.appliedFiles] }
         : {}),
       crossedFullReload: options.crossedFullReload ?? this.#crossedFullReload,
+      ...(options.pageUnstable !== undefined
+        ? { pageUnstable: options.pageUnstable }
+        : {}),
+      ...(options.timedOut !== undefined ? { timedOut: options.timedOut } : {}),
+      events,
+    };
+  }
+
+  /**
+   * Constructs a `RuntimeObservation` for an external verification session,
+   * optionally excluding compile errors or earlier-round post-baseline errors
+   * that were superseded by a clean subsequent HMR update while preserving
+   * pre-existing baseline events for Daemon-side fingerprint diffing.
+   */
+  buildExternalObservation(
+    options: BuildExternalObservationOptions
+  ): RuntimeObservation {
+    const tracked = options.changeId
+      ? this.#externalSessions.get(options.changeId)
+      : undefined;
+    const baselineFingerprints = tracked?.baselineFingerprints;
+    const excludeCompileSeq = options.excludeCompileErrorsAtOrBeforeSeq ?? 0;
+    const excludePostBaselineSeq =
+      options.excludeNonBaselineErrorsAtOrBeforeSeq ?? 0;
+
+    const filteredEvents: RuntimeEvent[] = [];
+    for (const entry of this.#observedEvents) {
+      if (
+        excludeCompileSeq > 0 &&
+        entry.event.kind === "compile_error" &&
+        entry.seq <= excludeCompileSeq
+      ) {
+        continue;
+      }
+      if (
+        excludePostBaselineSeq > 0 &&
+        entry.seq <= excludePostBaselineSeq &&
+        (!baselineFingerprints ||
+          !baselineFingerprints.has(entry.event.fingerprint))
+      ) {
+        continue;
+      }
+      filteredEvents.push(entry.event);
+    }
+
+    const layoutAnomalies = detectSuspectedLayoutAnomalies(null, this.#doc);
+    const events: RuntimeEvent[] = [
+      ...filteredEvents,
+      ...layoutAnomalies,
+      ...(options.extraEvents ?? []),
+    ];
+
+    return {
+      tabId: this.#tabId,
+      documentId: this.#documentId,
+      pageGeneration: this.#pageGeneration,
+      observedAt: new Date().toISOString(),
+      updateApplied: options.updateApplied,
+      ...(options.appliedFiles !== undefined
+        ? { appliedFiles: [...options.appliedFiles] }
+        : {}),
+      crossedFullReload: options.crossedFullReload ?? false,
       ...(options.pageUnstable !== undefined
         ? { pageUnstable: options.pageUnstable }
         : {}),

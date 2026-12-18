@@ -27,6 +27,7 @@ export async function readBootScript(): Promise<string> {
 export * from "./api-client.js";
 export * from "./approx-preview.js";
 export * from "./crash-rescue.js";
+export * from "./external-session-observer.js";
 export * from "./inspector.js";
 export * from "./runtime-observer.js";
 export * from "./overlay-app.js";

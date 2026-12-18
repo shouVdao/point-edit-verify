@@ -22,6 +22,7 @@ import {
   createContextRouterTestHarness,
   makeInstance,
 } from "../fixtures/context-router-harness.js";
+import { captureTestBrowserBaseline } from "../fixtures/m1-checkout-harness.js";
 
 const { activeDaemons, makeTempDir, cleanup } = createContextRouterTestHarness();
 afterEach(cleanup);
@@ -186,6 +187,10 @@ describe("v0.2 Gate 2 & Gate 3: ContextRouter (.agent/skill), Symlink/Worktree S
     ) as ExternalVerificationSession;
     expect(extSession.status).toBe("waiting_for_runtime");
     expect(extSession.tabId).toBe("tab-1");
+    captureTestBrowserBaseline(daemon, extSession, {
+      tabId: "tab-1",
+      documentId: "doc-1",
+    });
 
     // 5a. Unrelated file HMR update MUST NOT falsely mark checks_passed
     await fetch(`${baseUrl}/api/verify/observe`, {

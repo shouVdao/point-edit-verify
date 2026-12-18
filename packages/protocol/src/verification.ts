@@ -371,6 +371,41 @@ export interface MultiDimensionalVerificationSummary {
 }
 
 /**
+ * Explicit handshake state for a real browser Overlay capturing `RuntimeBaseline`
+ * (`viewport` + `existingFingerprints`) for an external verification session (v0.3 M1.2-6).
+ */
+export type ExternalBrowserBaselineStatus =
+  | "pending_browser"
+  | "ready"
+  | "not_applicable";
+
+/**
+ * Compact, non-sensitive descriptor of an active external verification session
+ * delivered to its bound browser Overlay over the existing same-origin Cookie+CSRF
+ * heartbeat channel (never exposes MCP tokens or raw Skill contents).
+ */
+export interface PendingExternalVerificationSession {
+  verificationId: string;
+  watchedFiles: string[];
+  tabId?: string;
+  baselineStatus: ExternalBrowserBaselineStatus;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/**
+ * Read-only browser baseline handshake metadata surfaced on `VerificationEvidence`
+ * so callers can confirm real browser viewport & pre-edit fingerprints were captured.
+ */
+export interface BrowserBaselineHandshakeInfo {
+  status: ExternalBrowserBaselineStatus;
+  ready: boolean;
+  capturedAt?: string;
+  viewport?: ViewportSnapshot;
+  existingFingerprintCount?: number;
+}
+
+/**
  * Lightweight in-memory observation session opened before an external Coding Agent edits files.
  * Performs ZERO disk writes and ZERO shell execution.
  */
@@ -388,6 +423,10 @@ export interface ExternalVerificationSession {
   baselineCoverage?: WorkspaceBaselineCoverage;
   /** Optional VerificationPlan registered when this external verification session began (v0.3 M1.1). */
   plan?: VerificationPlan;
+  /** Browser RuntimeBaseline handshake state (v0.3 M1.2-6). */
+  browserBaselineStatus?: ExternalBrowserBaselineStatus;
+  /** True once the bound browser Overlay reported real viewport & existingFingerprints (v0.3 M1.2-6). */
+  browserBaselineReady?: boolean;
 }
 
 export interface VerificationEvidence {
@@ -407,4 +446,6 @@ export interface VerificationEvidence {
   fileAttribution?: FileAttributionStatus;
   /** Optional v0.2 multi-dimensional summary (non-breaking addition). */
   summaryDimensions?: MultiDimensionalVerificationSummary;
+  /** Optional v0.3 M1.2-6 browser baseline handshake state & real viewport metadata. */
+  browserBaseline?: BrowserBaselineHandshakeInfo;
 }

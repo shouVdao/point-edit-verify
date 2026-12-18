@@ -22,6 +22,7 @@ import {
   type McpIngestCheckReportResult,
 } from "../../src/index.js";
 import {
+  captureTestBrowserBaseline,
   createM1TestHarness,
   makeVitestJson,
   parseToolPayload,
@@ -312,6 +313,7 @@ describe("v0.3 M1.1-5 (P0-4): Upfront FeatureMap Invariant Registration, Verific
     expect(session.plan?.requiredInvariants).toEqual(["inventory-deduct-once"]);
 
     // Browser HMR passes for PayButton.tsx, while invariant test has NOT run -> incomplete!
+    captureTestBrowserBaseline(daemon, session);
     const obsPass = daemon.observeVerification(session.verificationId, {
       tabId: "tab-fe",
       documentId: "doc-fe",

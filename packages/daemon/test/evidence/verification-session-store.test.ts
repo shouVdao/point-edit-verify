@@ -13,6 +13,7 @@ import {
   WorkspaceBaselineStore,
 } from "../../src/index.js";
 import {
+  captureTestBrowserBaseline,
   createM1TestHarness,
   seedCheckoutRepo,
 } from "../fixtures/m1-checkout-harness.js";
@@ -200,6 +201,7 @@ describe("v0.3 M1.2-3: Centralized VerificationSessionStore lifecycle, zero-leak
     });
 
     // Pass both browser HMR and required invariant test
+    captureTestBrowserBaseline(daemon, session);
     daemon.observeVerification(session.verificationId, {
       tabId: "tab-fe",
       documentId: "doc-fe",

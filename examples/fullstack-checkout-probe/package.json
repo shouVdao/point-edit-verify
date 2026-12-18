@@ -9,18 +9,19 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "vite": "^8.0.0",
-    "@vitejs/plugin-react": "^6.0.0",
-    "tailwindcss": "^4.1.0",
-    "@tailwindcss/vite": "^4.1.0",
-    "@pev/vite": "workspace:*",
-    "@pev/protocol": "workspace:*",
+    "@pev/adapter-react": "workspace:*",
     "@pev/core": "workspace:*",
     "@pev/daemon": "workspace:*",
     "@pev/mcp": "workspace:*",
-    "@pev/adapter-react": "workspace:*"
+    "@pev/protocol": "workspace:*",
+    "@pev/vite": "workspace:*",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "playwright-core": "^1.66.1",
+    "tailwindcss": "^4.1.0",
+    "vite": "^8.0.0"
   },
   "scripts": {
     "dev": "vite",

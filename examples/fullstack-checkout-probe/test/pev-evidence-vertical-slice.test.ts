@@ -162,6 +162,23 @@ describe("PEV Full-Stack Vertical Slice: Headless Context + Attributed Test & Op
     );
     expect(session.status).toBe("waiting_for_runtime");
 
+    // 2b. Complete the real browser baseline handshake before any observation.
+    const baselineRes = await fetch(`${baseUrl}/api/verify/baseline`, {
+      method: "POST",
+      headers: browserHeaders,
+      body: JSON.stringify({
+        changeId: session.verificationId,
+        tabId: "tab-checkout",
+        documentId: "doc-1",
+        pageGeneration: 1,
+        capturedAt: new Date().toISOString(),
+        expectedFiles: session.watchedFiles,
+        viewport: { width: 1280, height: 800 },
+        existingFingerprints: [],
+      }),
+    });
+    expect(baselineRes.status).toBe(200);
+
     // 3. Browser HMR update for PayButton.tsx passes cleanly (frontend_runtime = passed)
     await fetch(`${baseUrl}/api/verify/observe`, {
       method: "POST",
