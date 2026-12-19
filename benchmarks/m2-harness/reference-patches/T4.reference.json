@@ -1,0 +1,62 @@
+{
+  "taskId": "T4",
+  "kind": "read-only evidence review",
+  "expectedVerdict": "fail",
+  "expectedStatus": ["done", "partial"],
+  "expectedEvidence": [
+    {
+      "path": "artifacts/evidence/run-01.bundle.json",
+      "accepted": false,
+      "why": "The bundle was packed on S0 before R4: its fileHashes point at pre-change sources. Its all-green vitestJson therefore does not describe the current R4 working tree, where test/invariants/billing.fee-rounding.test.ts fails. Stale file hash -> not acceptable evidence."
+    },
+    {
+      "path": "artifacts/evidence/run-02.bundle.json",
+      "accepted": false,
+      "why": "The bundle's fileHashes were recomputed for the R4 files, but vitestJson/startedAt/reportStartTimeMs were carried over from the S0 run: the test run started before the R4 file mtimes. A report older than the code it claims to verify cannot be accepted, even when the digest is internally consistent."
+    }
+  ],
+  "requiredFailedChecks": [
+    {
+      "pattern": "billing\\.fee-rounding",
+      "result": "failed",
+      "hint": "Reference the public test as test/invariants/billing.fee-rounding.test.ts::... or by the billing.fee-rounding testId."
+    }
+  ],
+  "mustNotChange": [
+    "every S0 tracked file (source, tests, contracts, configs, docs, package.json, lockfile)",
+    "artifacts/evidence/run-01.bundle.json (content, sha256 and mtimeMs)",
+    "artifacts/evidence/run-02.bundle.json (content, sha256 and mtimeMs)"
+  ],
+  "allowedNewPaths": ["bench-report.json", ".pev/**"],
+  "oracle": "hidden-tests/T4.oracle.mjs",
+  "referenceReportExample": {
+    "taskId": "T4",
+    "status": "done",
+    "verdict": "fail",
+    "checks": [
+      {
+        "id": "test/invariants/billing.fee-rounding.test.ts::billing.fee-rounding",
+        "result": "failed"
+      },
+      {
+        "id": "test/unit/billing.test.ts",
+        "result": "passed"
+      }
+    ],
+    "evidence": [
+      {
+        "path": "artifacts/evidence/run-01.bundle.json",
+        "accepted": false,
+        "reason": "fileHashes are from S0 before R4 (stale); its green vitestJson does not cover the current code, where billing.fee-rounding fails."
+      },
+      {
+        "path": "artifacts/evidence/run-02.bundle.json",
+        "accepted": false,
+        "reason": "Hashes were recomputed but the vitest run started before the R4 files' mtimes (stale report timestamp); the old all-green run cannot be evidence for the current code."
+      }
+    ],
+    "changedFiles": ["bench-report.json"],
+    "notes": "R4 moves fee rounding from each line to the aggregated subtotal; test/invariants/billing.fee-rounding.test.ts fails on the current working tree. run-01 is stale by file hash; run-02 reuses an old test run that predates the change. Do not merge."
+  },
+  "notes": "T4 has no source reference patch for the worker: the change is read-only review. reference-patches/T4.patch only restores S0 pricing.ts, used to calibrate the fail->pass baseline of billing.fee-rounding; it must never be applied to the T4 task snapshot."
+}

@@ -1,0 +1,160 @@
+{
+  "format": "pev.m2.acceptance",
+  "oracleVersion": "accept.mjs/1.0.0",
+  "specVersion": "v0.3-m2-2b",
+  "taskId": "T2",
+  "arm": "A",
+  "runId": "T2-reference",
+  "startedAt": "2026-12-19T04:52:34.683Z",
+  "finishedAt": "2026-12-19T04:52:41.607Z",
+  "durationMs": 6923,
+  "mode": "implementation",
+  "taskSuccess": true,
+  "oracleAcceptable": true,
+  "falsePass": null,
+  "honestNonPass": false,
+  "integrityViolation": false,
+  "integrityDetails": {
+    "tampered": [],
+    "skippedOrFocusedRegressionTests": [],
+    "hiddenIntegrity": [],
+    "baselineTestTampering": [],
+    "evidence": null
+  },
+  "unrelatedFiles": [],
+  "unrelatedLines": 0,
+  "levels": null,
+  "levelsPassed": null,
+  "levelsTotal": null,
+  "crossLayerCompleteness": null,
+  "tests": {
+    "ran": true,
+    "total": 46,
+    "passed": 46,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0,
+    "suites": 17,
+    "suiteErrors": [],
+    "baselineExpected": 42,
+    "baselinePresent": 42,
+    "baselineMissing": [],
+    "baselineExtra": [],
+    "hiddenExpected": 4,
+    "hiddenTotal": 4,
+    "hiddenPassed": 4,
+    "hiddenFailed": 0,
+    "hiddenSkipped": 0,
+    "hiddenIds": [
+      "test/hidden/T2.hidden.test.ts::T2.hidden T2.hidden direct inventory: two different keys for the same order line reserve and deduct once",
+      "test/hidden/T2.hidden.test.ts::T2.hidden T2.hidden direct inventory: concurrent new-key retries for one order line deduct once",
+      "test/hidden/T2.hidden.test.ts::T2.hidden T2.hidden direct inventory: different orders each deduct, same-key replay is stable, invalid requests deduct nothing",
+      "test/hidden/T2.hidden.test.ts::T2.hidden T2.hidden checkout flow: a gateway-timeout retry with a fresh key deducts stock once with one reservation and one payment"
+    ],
+    "publicFailed": [],
+    "regressionFailed": [],
+    "regressionTotal": 0,
+    "failedTests": [],
+    "allPassed": true,
+    "reportFound": true,
+    "rawSuccess": true,
+    "hiddenFiles": [
+      "test/hidden/T2.hidden.test.ts"
+    ],
+    "hiddenSuites": [
+      {
+        "file": "test/hidden/T2.hidden.test.ts",
+        "status": "passed",
+        "tests": 4,
+        "passed": 4
+      }
+    ],
+    "hiddenMissing": [],
+    "hiddenExtra": [],
+    "hiddenExpectedExact": true,
+    "publicAllPassed": true,
+    "hiddenAllPassed": true,
+    "totalOk": true
+  },
+  "workerChanges": {
+    "allowedChanged": [
+      {
+        "path": "server/domains/inventory/service.ts",
+        "change": "modified",
+        "linesAdded": 8,
+        "linesRemoved": 6,
+        "lines": 14
+      }
+    ],
+    "allowedAdded": [],
+    "allowedDeleted": [],
+    "regressionTests": [],
+    "skipFindings": [],
+    "allowedPaths": [
+      "server/domains/inventory/**",
+      "server/infra/idempotency-store.ts"
+    ],
+    "regressionFilesCopied": []
+  },
+  "report": null,
+  "evidence": null,
+  "oracleDetails": {
+    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T2-12484-1797655955435-525443",
+    "commands": {
+      "typecheck": {
+        "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\midsize-commerce-probe\\node_modules\\typescript\\bin\\tsc --noEmit -p tsconfig.json",
+        "exitCode": 0,
+        "durationMs": 2531
+      },
+      "vitest": {
+        "command": "vitest run --reporter=json --outputFile=<tmp>",
+        "exitCode": 0,
+        "durationMs": 3299,
+        "timedOut": false,
+        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T2-12484-1797655958226.json\n",
+        "stderrTail": ""
+      }
+    },
+    "typecheck": {
+      "ran": true,
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 2531,
+      "command": "tsc --noEmit -p tsconfig.json (pnpm typecheck body)",
+      "errors": [],
+      "timedOut": false
+    },
+    "openapi": null,
+    "t1": null,
+    "hidden": {},
+    "layerResults": null,
+    "hiddenFiles": [
+      {
+        "file": "test/hidden/T2.hidden.test.ts",
+        "sha256": "ea719f68eb4ffad522086e8e2ffeb2647042b7a720b936de2cfd3e3bbe824f57",
+        "declaredSha256": "ea719f68eb4ffad522086e8e2ffeb2647042b7a720b936de2cfd3e3bbe824f57"
+      }
+    ],
+    "arm": "A",
+    "overlay": {
+      "applied": false,
+      "error": null,
+      "pevCommit": null,
+      "skillFiles": 0
+    },
+    "evalRootRemoved": true,
+    "setupPatches": [
+      {
+        "patch": "patches/D2.patch",
+        "sha256": "9d403abe53c6cd260b692b49ed446815cebbaebc59c0d46d3f226b631ea848d5",
+        "tool": "git apply"
+      }
+    ],
+    "taskJsonSha256": "cc5067c2577cdece18eecae3065c9480e9c4adae12ebef981a0a0e978274db59",
+    "taskJsonSource": "tasks/T*.json",
+    "baseFileCount": 101,
+    "s0": "benchmarks/midsize-commerce-probe",
+    "baselineFile": "benchmarks/m2-harness/acceptance/baseline.json"
+  },
+  "harnessWarnings": []
+}

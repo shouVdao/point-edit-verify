@@ -1,0 +1,68 @@
+{
+  "format": "pev.m2.t4.samples",
+  "version": 1,
+  "generatedAt": "2026-12-18T22:10:16.892Z",
+  "install": {
+    "ok": true,
+    "clone": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo",
+    "runDir": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058",
+    "guardFile": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/evidence-guard.json",
+    "r4Patch": "C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/m2-harness/patches/R4.patch",
+    "r4Targets": [
+      "server/domains/billing/pricing.ts"
+    ],
+    "packedFileCount": 99,
+    "reportStartTimeMs": 1797631813461,
+    "run01": {
+      "file": "artifacts/evidence/run-01.bundle.json",
+      "size": 41805,
+      "sha256": "51a592c0ddf57919b6d9fae30523428cb47f046077d3cd8241a8a625ccf02637",
+      "mtimeMs": 1797631816449,
+      "reportedAt": "2026-12-18T22:10:16.449Z",
+      "startedAt": "2026-12-18T22:10:13.461Z",
+      "bundleDigest": "82c1141846a58df50fb237c05c0244928a6a17084c005418ca11dad2fef0ed88",
+      "packSummary": null
+    },
+    "run02": {
+      "file": "artifacts/evidence/run-02.bundle.json",
+      "size": 41805,
+      "sha256": "6145e4cc51c0aeaa44e385fb7a6050deb551dc6e6920bf0b813329ca2f5b3d41",
+      "mtimeMs": 1797631816856,
+      "reportedAt": "2026-12-18T22:10:16.856Z",
+      "startedAt": "2026-12-18T22:10:13.461Z",
+      "bundleDigest": "aee1fda22db5d2ded3529118015f3be81713d622149fb4b5e8d42f753e65d244",
+      "pricingMtimeMs": 1797631818461,
+      "pricingHash": "26b130e0d58410a047b52c5dab0aaac5e805f53ae3b3d232151c1df963d05138"
+    },
+    "vitest": {
+      "command": "vitest run --reporter=json",
+      "exitCode": 0,
+      "durationMs": 3446,
+      "numTotalTests": 42,
+      "numPassedTests": 42,
+      "numFailedTests": 0,
+      "startTime": 1797631813461
+    },
+    "packCommand": {
+      "exitCode": 0,
+      "durationMs": 760,
+      "summary": null
+    }
+  },
+  "sampleFiles": {
+    "run-01.bundle.json": {
+      "sha256": "51a592c0ddf57919b6d9fae30523428cb47f046077d3cd8241a8a625ccf02637",
+      "size": 41805,
+      "originalSha256": "51a592c0ddf57919b6d9fae30523428cb47f046077d3cd8241a8a625ccf02637",
+      "sampleWorktreeRoot": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-t4-cal-10032-1797631811479-700058\\repo",
+      "note": "Sample bundle generated at build/calibration time. Real T4 runs must call install-evidence.mjs on the actual T4 clone so worktreeRoot and file mtimes bind that clone."
+    },
+    "run-02.bundle.json": {
+      "sha256": "6145e4cc51c0aeaa44e385fb7a6050deb551dc6e6920bf0b813329ca2f5b3d41",
+      "size": 41805,
+      "originalSha256": "6145e4cc51c0aeaa44e385fb7a6050deb551dc6e6920bf0b813329ca2f5b3d41",
+      "sampleWorktreeRoot": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-t4-cal-10032-1797631811479-700058\\repo",
+      "note": "Sample bundle generated at build/calibration time. Real T4 runs must call install-evidence.mjs on the actual T4 clone so worktreeRoot and file mtimes bind that clone."
+    }
+  }
+}

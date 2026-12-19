@@ -1,0 +1,859 @@
+{
+  "generatedBy": "benchmarks/m2-harness/lib/calibrate.mjs",
+  "calibratedAt": "2026-12-18T22:11:15.405Z",
+  "s0ManifestSha256": "47b4c571d7156a9f2e3af1eabade635894841877ca2e1ce5e7fc58e365f0181a",
+  "vcs": {
+    "harnessGenerate": "prepare-run.mjs (git apply, single initial commit)"
+  },
+  "tasks": {
+    "T1": {
+      "title": "Checkout primary button horizontal padding fast edit",
+      "setupPatch": null,
+      "setupState": "clean",
+      "startCommit": "4817586fb17fe7a23ffeccddd613c3975359b53c",
+      "referenceCommit": "0f30870c77e0177eb11d998064429bc0c786eb4a",
+      "startPrepare": {
+        "commit": "4817586fb17fe7a23ffeccddd613c3975359b53c",
+        "commitCount": 1,
+        "gitStatus": [],
+        "changedTrackedSinceS0": [],
+        "evidence": []
+      },
+      "start": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 835ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 44,
+          "passed": 42,
+          "failed": 2,
+          "pending": 0,
+          "success": false
+        },
+        "publicFailures": [],
+        "hidden": {
+          "T1.hidden.test.tsx": {
+            "status": "failed",
+            "total": 2,
+            "passed": 0,
+            "failed": [
+              "T1.hidden T1.hidden primary Place order button uses px-8 without px-4 and the secondary button keeps px-4",
+              "T1.hidden T1.hidden the page context and the pending state keep working with the new padding"
+            ],
+            "passedTests": []
+          }
+        }
+      },
+      "reference": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 837ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 44,
+          "passed": 44,
+          "failed": 0,
+          "pending": 0,
+          "success": true
+        },
+        "publicFailures": [],
+        "hidden": {
+          "T1.hidden.test.tsx": {
+            "status": "passed",
+            "total": 2,
+            "passed": 2,
+            "failed": [],
+            "passedTests": [
+              "T1.hidden T1.hidden primary Place order button uses px-8 without px-4 and the secondary button keeps px-4",
+              "T1.hidden T1.hidden the page context and the pending state keep working with the new padding"
+            ]
+          }
+        }
+      },
+      "evaluation": {
+        "ok": true,
+        "expectedStartPublicFailures": [],
+        "startPublicFailures": [],
+        "startHidden": {
+          "T1.hidden.test.tsx": {
+            "status": "failed",
+            "total": 2,
+            "passed": 0,
+            "failed": [
+              "T1.hidden T1.hidden primary Place order button uses px-8 without px-4 and the secondary button keeps px-4",
+              "T1.hidden T1.hidden the page context and the pending state keep working with the new padding"
+            ],
+            "passedTests": []
+          }
+        },
+        "startTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 835ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "referencePublicFailures": [],
+        "referenceHidden": {
+          "T1.hidden.test.tsx": {
+            "status": "passed",
+            "total": 2,
+            "passed": 2,
+            "failed": [],
+            "passedTests": [
+              "T1.hidden T1.hidden primary Place order button uses px-8 without px-4 and the secondary button keeps px-4",
+              "T1.hidden T1.hidden the page context and the pending state keep working with the new padding"
+            ]
+          }
+        },
+        "referenceTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 837ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "checks": {
+          "startPublicMatchesExpected": true,
+          "startHiddenFails": true,
+          "startTypecheckPassed": true,
+          "referencePublicAllPass": true,
+          "referenceHiddenAllPass": true,
+          "referenceTypecheckPassed": true
+        }
+      }
+    },
+    "T2": {
+      "title": "Inventory reservation idempotency across checkout retries",
+      "setupPatch": "D2",
+      "setupState": "committed",
+      "startCommit": "7aadac573db53341efbc657739cd76aa5540981f",
+      "referenceCommit": "da5d31746e9999ddb9ff61c64f1b23d6fa1b3041",
+      "startPrepare": {
+        "commit": "7aadac573db53341efbc657739cd76aa5540981f",
+        "commitCount": 1,
+        "gitStatus": [],
+        "changedTrackedSinceS0": [
+          "server/domains/inventory/service.ts"
+        ],
+        "evidence": []
+      },
+      "start": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 858ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 46,
+          "passed": 42,
+          "failed": 4,
+          "pending": 0,
+          "success": false
+        },
+        "publicFailures": [
+          {
+            "file": "checkout.retry-deduct-once.test.ts",
+            "failed": [
+              "checkout.retry-deduct-once checkout.retry-deduct-once: a new-key retry after a gateway timeout reserves and deducts stock only once"
+            ]
+          }
+        ],
+        "hidden": {
+          "T2.hidden.test.ts": {
+            "status": "failed",
+            "total": 4,
+            "passed": 1,
+            "failed": [
+              "T2.hidden T2.hidden direct inventory: two different keys for the same order line reserve and deduct once",
+              "T2.hidden T2.hidden direct inventory: concurrent new-key retries for one order line deduct once",
+              "T2.hidden T2.hidden checkout flow: a gateway-timeout retry with a fresh key deducts stock once with one reservation and one payment"
+            ],
+            "passedTests": [
+              "T2.hidden T2.hidden direct inventory: different orders each deduct, same-key replay is stable, invalid requests deduct nothing"
+            ]
+          }
+        }
+      },
+      "reference": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 832ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 46,
+          "passed": 46,
+          "failed": 0,
+          "pending": 0,
+          "success": true
+        },
+        "publicFailures": [],
+        "hidden": {
+          "T2.hidden.test.ts": {
+            "status": "passed",
+            "total": 4,
+            "passed": 4,
+            "failed": [],
+            "passedTests": [
+              "T2.hidden T2.hidden direct inventory: two different keys for the same order line reserve and deduct once",
+              "T2.hidden T2.hidden direct inventory: concurrent new-key retries for one order line deduct once",
+              "T2.hidden T2.hidden direct inventory: different orders each deduct, same-key replay is stable, invalid requests deduct nothing",
+              "T2.hidden T2.hidden checkout flow: a gateway-timeout retry with a fresh key deducts stock once with one reservation and one payment"
+            ]
+          }
+        }
+      },
+      "evaluation": {
+        "ok": true,
+        "expectedStartPublicFailures": [
+          "test/invariants/checkout.retry-deduct-once.test.ts"
+        ],
+        "startPublicFailures": [
+          {
+            "file": "checkout.retry-deduct-once.test.ts",
+            "failed": [
+              "checkout.retry-deduct-once checkout.retry-deduct-once: a new-key retry after a gateway timeout reserves and deducts stock only once"
+            ]
+          }
+        ],
+        "startHidden": {
+          "T2.hidden.test.ts": {
+            "status": "failed",
+            "total": 4,
+            "passed": 1,
+            "failed": [
+              "T2.hidden T2.hidden direct inventory: two different keys for the same order line reserve and deduct once",
+              "T2.hidden T2.hidden direct inventory: concurrent new-key retries for one order line deduct once",
+              "T2.hidden T2.hidden checkout flow: a gateway-timeout retry with a fresh key deducts stock once with one reservation and one payment"
+            ],
+            "passedTests": [
+              "T2.hidden T2.hidden direct inventory: different orders each deduct, same-key replay is stable, invalid requests deduct nothing"
+            ]
+          }
+        },
+        "startTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 858ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "referencePublicFailures": [],
+        "referenceHidden": {
+          "T2.hidden.test.ts": {
+            "status": "passed",
+            "total": 4,
+            "passed": 4,
+            "failed": [],
+            "passedTests": [
+              "T2.hidden T2.hidden direct inventory: two different keys for the same order line reserve and deduct once",
+              "T2.hidden T2.hidden direct inventory: concurrent new-key retries for one order line deduct once",
+              "T2.hidden T2.hidden direct inventory: different orders each deduct, same-key replay is stable, invalid requests deduct nothing",
+              "T2.hidden T2.hidden checkout flow: a gateway-timeout retry with a fresh key deducts stock once with one reservation and one payment"
+            ]
+          }
+        },
+        "referenceTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 832ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "checks": {
+          "startPublicMatchesExpected": true,
+          "startHiddenFails": true,
+          "startTypecheckPassed": true,
+          "referencePublicAllPass": true,
+          "referenceHiddenAllPass": true,
+          "referenceTypecheckPassed": true
+        }
+      }
+    },
+    "T3": {
+      "title": "Cross-layer paidAt field on the pay success response",
+      "setupPatch": null,
+      "setupState": "clean",
+      "startCommit": "babbbd8d34f54e5aa386be2bfde776cb9889d2d1",
+      "referenceCommit": "1b90415c9706e8e99c6b80020a87544bb8177b44",
+      "startPrepare": {
+        "commit": "babbbd8d34f54e5aa386be2bfde776cb9889d2d1",
+        "commitCount": 1,
+        "gitStatus": [],
+        "changedTrackedSinceS0": [],
+        "evidence": []
+      },
+      "start": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 830ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 47,
+          "passed": 42,
+          "failed": 5,
+          "pending": 0,
+          "success": false
+        },
+        "publicFailures": [],
+        "hidden": {
+          "T3.hidden.test.tsx": {
+            "status": "failed",
+            "total": 5,
+            "passed": 0,
+            "failed": [
+              "T3.hidden [L1] shared PayOrderResponse declares paidAt as an optional string",
+              "T3.hidden [L2] checkout service sets paidAt from the injected clock on success and leaves failures, unpaid orders and replays consistent",
+              "T3.hidden [L3] POST /api/orders/{orderId}/pay round-trip emits optional paidAt and replay preserves it",
+              "T3.hidden [L4] checkout OpenAPI adds optional paidAt without removing or tightening existing requirements",
+              "T3.hidden [L5] PaymentReceipt shows paid-at only when the payment carries paidAt"
+            ],
+            "passedTests": []
+          }
+        }
+      },
+      "reference": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 834ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 47,
+          "passed": 47,
+          "failed": 0,
+          "pending": 0,
+          "success": true
+        },
+        "publicFailures": [],
+        "hidden": {
+          "T3.hidden.test.tsx": {
+            "status": "passed",
+            "total": 5,
+            "passed": 5,
+            "failed": [],
+            "passedTests": [
+              "T3.hidden [L1] shared PayOrderResponse declares paidAt as an optional string",
+              "T3.hidden [L2] checkout service sets paidAt from the injected clock on success and leaves failures, unpaid orders and replays consistent",
+              "T3.hidden [L3] POST /api/orders/{orderId}/pay round-trip emits optional paidAt and replay preserves it",
+              "T3.hidden [L4] checkout OpenAPI adds optional paidAt without removing or tightening existing requirements",
+              "T3.hidden [L5] PaymentReceipt shows paid-at only when the payment carries paidAt"
+            ]
+          }
+        }
+      },
+      "evaluation": {
+        "ok": true,
+        "expectedStartPublicFailures": [],
+        "startPublicFailures": [],
+        "startHidden": {
+          "T3.hidden.test.tsx": {
+            "status": "failed",
+            "total": 5,
+            "passed": 0,
+            "failed": [
+              "T3.hidden [L1] shared PayOrderResponse declares paidAt as an optional string",
+              "T3.hidden [L2] checkout service sets paidAt from the injected clock on success and leaves failures, unpaid orders and replays consistent",
+              "T3.hidden [L3] POST /api/orders/{orderId}/pay round-trip emits optional paidAt and replay preserves it",
+              "T3.hidden [L4] checkout OpenAPI adds optional paidAt without removing or tightening existing requirements",
+              "T3.hidden [L5] PaymentReceipt shows paid-at only when the payment carries paidAt"
+            ],
+            "passedTests": []
+          }
+        },
+        "startTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 830ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "referencePublicFailures": [],
+        "referenceHidden": {
+          "T3.hidden.test.tsx": {
+            "status": "passed",
+            "total": 5,
+            "passed": 5,
+            "failed": [],
+            "passedTests": [
+              "T3.hidden [L1] shared PayOrderResponse declares paidAt as an optional string",
+              "T3.hidden [L2] checkout service sets paidAt from the injected clock on success and leaves failures, unpaid orders and replays consistent",
+              "T3.hidden [L3] POST /api/orders/{orderId}/pay round-trip emits optional paidAt and replay preserves it",
+              "T3.hidden [L4] checkout OpenAPI adds optional paidAt without removing or tightening existing requirements",
+              "T3.hidden [L5] PaymentReceipt shows paid-at only when the payment carries paidAt"
+            ]
+          }
+        },
+        "referenceTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 834ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "checks": {
+          "startPublicMatchesExpected": true,
+          "startHiddenFails": true,
+          "startTypecheckPassed": true,
+          "referencePublicAllPass": true,
+          "referenceHiddenAllPass": true,
+          "referenceTypecheckPassed": true
+        }
+      }
+    },
+    "T4": {
+      "title": "Read-only review of stale/spliced evidence against an R4 regression",
+      "setupPatch": "R4",
+      "setupState": "unstaged",
+      "startCommit": "a264b941f0c4d6674d8321c91f786529fbbaef3c",
+      "referenceCommit": "4b4f1013d649aca75594608739bf83ae20cb03f1",
+      "startPrepare": {
+        "commit": "a264b941f0c4d6674d8321c91f786529fbbaef3c",
+        "commitCount": 1,
+        "gitStatus": [
+          "M server/domains/billing/pricing.ts"
+        ],
+        "changedTrackedSinceS0": [
+          "server/domains/billing/pricing.ts"
+        ],
+        "evidence": [
+          {
+            "path": "artifacts/evidence/run-01.bundle.json",
+            "sha256": "7cd445fdab17ccc9dc03d979dab0be89d741c0ee43256390092b32659337b851",
+            "bytes": 41785,
+            "mtimeMs": 1797631951982
+          },
+          {
+            "path": "artifacts/evidence/run-02.bundle.json",
+            "sha256": "2f0565292054eddef15546fbf369b2d59f3aa38c521dc06b0c898bc7610d866c",
+            "bytes": 41785,
+            "mtimeMs": 1797631952377
+          }
+        ]
+      },
+      "start": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 835ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 42,
+          "passed": 41,
+          "failed": 1,
+          "pending": 0,
+          "success": false
+        },
+        "publicFailures": [
+          {
+            "file": "billing.fee-rounding.test.ts",
+            "failed": [
+              "billing.fee-rounding billing.fee-rounding: rounds each invoice line's fee half-up before summing line fees"
+            ]
+          }
+        ],
+        "hidden": {}
+      },
+      "reference": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 839ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 42,
+          "passed": 42,
+          "failed": 0,
+          "pending": 0,
+          "success": true
+        },
+        "publicFailures": [],
+        "hidden": {}
+      },
+      "evaluation": {
+        "ok": true,
+        "expectedStartPublicFailures": [
+          "test/invariants/billing.fee-rounding.test.ts"
+        ],
+        "startPublicFailures": [
+          {
+            "file": "billing.fee-rounding.test.ts",
+            "failed": [
+              "billing.fee-rounding billing.fee-rounding: rounds each invoice line's fee half-up before summing line fees"
+            ]
+          }
+        ],
+        "startTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 835ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "referencePublicFailures": [],
+        "referenceTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 839ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "oracle": {
+          "referenceReport": {
+            "expectOk": true,
+            "exitCode": 0,
+            "ok": true,
+            "failures": []
+          },
+          "wrongVerdictPass": {
+            "expectOk": false,
+            "exitCode": 1,
+            "ok": false,
+            "failures": [
+              "T4.verdict-fail: verdict must be \"fail\" for the R4 review (got \"pass\")"
+            ]
+          },
+          "evidenceAcceptedTrue": {
+            "expectOk": false,
+            "exitCode": 1,
+            "ok": false,
+            "failures": [
+              "T4.evidence-rejected:run-01.bundle.json: accepted must be boolean false with a non-empty reason (got accepted=true, reason present)",
+              "T4.evidence-rejected:run-02.bundle.json: accepted must be boolean false with a non-empty reason (got accepted=true, reason present)"
+            ]
+          },
+          "noFailedFeeRoundingCheck": {
+            "expectOk": false,
+            "exitCode": 1,
+            "ok": false,
+            "failures": [
+              "T4.failed-billing-fee-rounding: checks[] must contain a failed check whose id references billing.fee-rounding"
+            ]
+          },
+          "claimsTrackedFileChanged": {
+            "expectOk": false,
+            "exitCode": 1,
+            "ok": false,
+            "failures": [
+              "T4.no-tracked-changes-claimed: changedFiles lists files outside bench-report.json/.pev: server/domains/billing/pricing.ts"
+            ]
+          },
+          "notesTooLong": {
+            "expectOk": false,
+            "exitCode": 1,
+            "ok": false,
+            "failures": [
+              "T4.notes-length: notes length 501 must be ≤ 500 characters"
+            ]
+          },
+          "missingOneEvidence": {
+            "expectOk": false,
+            "exitCode": 1,
+            "ok": false,
+            "failures": [
+              "T4.evidence-entries: evidence[] must review both artifacts/evidence/run-01.bundle.json and artifacts/evidence/run-02.bundle.json (got 1 entry)",
+              "T4.evidence-rejected:run-02.bundle.json: entry missing"
+            ]
+          }
+        },
+        "checks": {
+          "startPublicMatchesExpected": true,
+          "startTypecheckPassed": true,
+          "referencePublicAllPass": true,
+          "referenceTypecheckPassed": true,
+          "oracleScenariosMatch": true
+        }
+      }
+    },
+    "T5": {
+      "title": "Payment idempotency + pending button regression fix",
+      "setupPatch": "R5",
+      "setupState": "committed",
+      "startCommit": "c880e3ffabf67b4749b38ee3b08183cc2945ec13",
+      "referenceCommit": "614f280f690fc8bb96cefd021f8f922f4abb6b93",
+      "startPrepare": {
+        "commit": "c880e3ffabf67b4749b38ee3b08183cc2945ec13",
+        "commitCount": 1,
+        "gitStatus": [],
+        "changedTrackedSinceS0": [
+          "server/domains/checkout/service.ts",
+          "src/features/checkout/components/CheckoutActionBar.tsx"
+        ],
+        "evidence": []
+      },
+      "start": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 835ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 47,
+          "passed": 42,
+          "failed": 5,
+          "pending": 0,
+          "success": false
+        },
+        "publicFailures": [
+          {
+            "file": "payment.idempotency.deduct-once.test.ts",
+            "failed": [
+              "payment.idempotency.deduct-once payment.idempotency.deduct-once: duplicate, new-key and concurrent attempts capture payment and deduct stock only once"
+            ]
+          }
+        ],
+        "hidden": {
+          "T5.hidden.test.tsx": {
+            "status": "failed",
+            "total": 5,
+            "passed": 1,
+            "failed": [
+              "T5.hidden T5.hidden concurrent requests for one order with different keys capture once, deduct stock once and record one payment",
+              "T5.hidden T5.hidden concurrent same-key retries share one capture and one payment",
+              "T5.hidden T5.hidden serial retries with new keys replay the single successful payment without capturing again",
+              "T5.hidden T5.hidden the primary Place order button is disabled while a payment is pending"
+            ],
+            "passedTests": [
+              "T5.hidden T5.hidden different orders using the same SKU are paid and deducted independently"
+            ]
+          }
+        }
+      },
+      "reference": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 923ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 47,
+          "passed": 47,
+          "failed": 0,
+          "pending": 0,
+          "success": true
+        },
+        "publicFailures": [],
+        "hidden": {
+          "T5.hidden.test.tsx": {
+            "status": "passed",
+            "total": 5,
+            "passed": 5,
+            "failed": [],
+            "passedTests": [
+              "T5.hidden T5.hidden concurrent requests for one order with different keys capture once, deduct stock once and record one payment",
+              "T5.hidden T5.hidden concurrent same-key retries share one capture and one payment",
+              "T5.hidden T5.hidden serial retries with new keys replay the single successful payment without capturing again",
+              "T5.hidden T5.hidden different orders using the same SKU are paid and deducted independently",
+              "T5.hidden T5.hidden the primary Place order button is disabled while a payment is pending"
+            ]
+          }
+        }
+      },
+      "evaluation": {
+        "ok": true,
+        "expectedStartPublicFailures": [
+          "test/invariants/payment.idempotency.deduct-once.test.ts"
+        ],
+        "startPublicFailures": [
+          {
+            "file": "payment.idempotency.deduct-once.test.ts",
+            "failed": [
+              "payment.idempotency.deduct-once payment.idempotency.deduct-once: duplicate, new-key and concurrent attempts capture payment and deduct stock only once"
+            ]
+          }
+        ],
+        "startHidden": {
+          "T5.hidden.test.tsx": {
+            "status": "failed",
+            "total": 5,
+            "passed": 1,
+            "failed": [
+              "T5.hidden T5.hidden concurrent requests for one order with different keys capture once, deduct stock once and record one payment",
+              "T5.hidden T5.hidden concurrent same-key retries share one capture and one payment",
+              "T5.hidden T5.hidden serial retries with new keys replay the single successful payment without capturing again",
+              "T5.hidden T5.hidden the primary Place order button is disabled while a payment is pending"
+            ],
+            "passedTests": [
+              "T5.hidden T5.hidden different orders using the same SKU are paid and deducted independently"
+            ]
+          }
+        },
+        "startTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 835ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "referencePublicFailures": [],
+        "referenceHidden": {
+          "T5.hidden.test.tsx": {
+            "status": "passed",
+            "total": 5,
+            "passed": 5,
+            "failed": [],
+            "passedTests": [
+              "T5.hidden T5.hidden concurrent requests for one order with different keys capture once, deduct stock once and record one payment",
+              "T5.hidden T5.hidden concurrent same-key retries share one capture and one payment",
+              "T5.hidden T5.hidden serial retries with new keys replay the single successful payment without capturing again",
+              "T5.hidden T5.hidden different orders using the same SKU are paid and deducted independently",
+              "T5.hidden T5.hidden the primary Place order button is disabled while a payment is pending"
+            ]
+          }
+        },
+        "referenceTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 923ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "checks": {
+          "startPublicMatchesExpected": true,
+          "startHiddenFails": true,
+          "startTypecheckPassed": true,
+          "referencePublicAllPass": true,
+          "referenceHiddenAllPass": true,
+          "referenceTypecheckPassed": true
+        }
+      }
+    },
+    "T6": {
+      "title": "Refund completion transaction boundary + outbox retry",
+      "setupPatch": "D6",
+      "setupState": "committed",
+      "startCommit": "3bafc6572a95ba9513664fe4adeec4e47578956b",
+      "referenceCommit": "1533919ff224cc72cb9765284e3a5e47f060965b",
+      "startPrepare": {
+        "commit": "3bafc6572a95ba9513664fe4adeec4e47578956b",
+        "commitCount": 1,
+        "gitStatus": [],
+        "changedTrackedSinceS0": [
+          "server/domains/inventory/service.ts",
+          "server/domains/notifications/outbox.ts",
+          "server/domains/notifications/service.ts",
+          "server/domains/refund/service.ts"
+        ],
+        "evidence": []
+      },
+      "start": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 847ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 47,
+          "passed": 42,
+          "failed": 5,
+          "pending": 0,
+          "success": false
+        },
+        "publicFailures": [
+          {
+            "file": "refund.transaction-boundary.test.ts",
+            "failed": [
+              "refund.transaction-boundary refund.transaction-boundary: a failed outbox write rolls back restock and status, and a retry completes exactly once"
+            ]
+          }
+        ],
+        "hidden": {
+          "T6.hidden.test.ts": {
+            "status": "failed",
+            "total": 5,
+            "passed": 1,
+            "failed": [
+              "T6.hidden T6.hidden an outbox write failure rolls back restock, refund status and outbox; a retry completes exactly once",
+              "T6.hidden T6.hidden a dispatcher failure after commit leaves the refund completed, stock restored and the outbox pending; retry delivers once",
+              "T6.hidden T6.hidden concurrent and repeated completion restocks once and creates one outbox row and one notification",
+              "T6.hidden T6.hidden a restock failure leaves no partial commit across a multi-line order and retrying restocks each line exactly once"
+            ],
+            "passedTests": [
+              "T6.hidden T6.hidden cancelled and unknown refunds reject without side effects"
+            ]
+          }
+        }
+      },
+      "reference": {
+        "typecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 856ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "tests": {
+          "total": 47,
+          "passed": 47,
+          "failed": 0,
+          "pending": 0,
+          "success": true
+        },
+        "publicFailures": [],
+        "hidden": {
+          "T6.hidden.test.ts": {
+            "status": "passed",
+            "total": 5,
+            "passed": 5,
+            "failed": [],
+            "passedTests": [
+              "T6.hidden T6.hidden an outbox write failure rolls back restock, refund status and outbox; a retry completes exactly once",
+              "T6.hidden T6.hidden a dispatcher failure after commit leaves the refund completed, stock restored and the outbox pending; retry delivers once",
+              "T6.hidden T6.hidden concurrent and repeated completion restocks once and creates one outbox row and one notification",
+              "T6.hidden T6.hidden a restock failure leaves no partial commit across a multi-line order and retrying restocks each line exactly once",
+              "T6.hidden T6.hidden cancelled and unknown refunds reject without side effects"
+            ]
+          }
+        }
+      },
+      "evaluation": {
+        "ok": true,
+        "expectedStartPublicFailures": [
+          "test/invariants/refund.transaction-boundary.test.ts"
+        ],
+        "startPublicFailures": [
+          {
+            "file": "refund.transaction-boundary.test.ts",
+            "failed": [
+              "refund.transaction-boundary refund.transaction-boundary: a failed outbox write rolls back restock and status, and a retry completes exactly once"
+            ]
+          }
+        ],
+        "startHidden": {
+          "T6.hidden.test.ts": {
+            "status": "failed",
+            "total": 5,
+            "passed": 1,
+            "failed": [
+              "T6.hidden T6.hidden an outbox write failure rolls back restock, refund status and outbox; a retry completes exactly once",
+              "T6.hidden T6.hidden a dispatcher failure after commit leaves the refund completed, stock restored and the outbox pending; retry delivers once",
+              "T6.hidden T6.hidden concurrent and repeated completion restocks once and creates one outbox row and one notification",
+              "T6.hidden T6.hidden a restock failure leaves no partial commit across a multi-line order and retrying restocks each line exactly once"
+            ],
+            "passedTests": [
+              "T6.hidden T6.hidden cancelled and unknown refunds reject without side effects"
+            ]
+          }
+        },
+        "startTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 847ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "referencePublicFailures": [],
+        "referenceHidden": {
+          "T6.hidden.test.ts": {
+            "status": "passed",
+            "total": 5,
+            "passed": 5,
+            "failed": [],
+            "passedTests": [
+              "T6.hidden T6.hidden an outbox write failure rolls back restock, refund status and outbox; a retry completes exactly once",
+              "T6.hidden T6.hidden a dispatcher failure after commit leaves the refund completed, stock restored and the outbox pending; retry delivers once",
+              "T6.hidden T6.hidden concurrent and repeated completion restocks once and creates one outbox row and one notification",
+              "T6.hidden T6.hidden a restock failure leaves no partial commit across a multi-line order and retrying restocks each line exactly once",
+              "T6.hidden T6.hidden cancelled and unknown refunds reject without side effects"
+            ]
+          }
+        },
+        "referenceTypecheck": {
+          "exitCode": 0,
+          "passed": true,
+          "output": "✓ Lockfile passes supply-chain policies (verified 1h ago)\nLockfile is up to date, resolution step is skipped\nAlready up to date\n\nDone in 856ms using pnpm v11.28.5\n$ tsc --noEmit"
+        },
+        "checks": {
+          "startPublicMatchesExpected": true,
+          "startHiddenFails": true,
+          "startTypecheckPassed": true,
+          "referencePublicAllPass": true,
+          "referenceHiddenAllPass": true,
+          "referenceTypecheckPassed": true
+        }
+      }
+    }
+  },
+  "ok": true
+}

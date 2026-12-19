@@ -1,0 +1,391 @@
+{
+  "format": "pev.m2.t4.calibration",
+  "version": 1,
+  "generatedAt": "2026-12-18T22:10:16.894Z",
+  "specVersion": "v0.3-m2-2b",
+  "status": "ran",
+  "worktreeRoot": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-t4-cal-10032-1797631811479-700058\\repo",
+  "install": {
+    "ok": true,
+    "clone": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo",
+    "runDir": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058",
+    "guardFile": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/evidence-guard.json",
+    "r4Patch": "C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/m2-harness/patches/R4.patch",
+    "r4Targets": [
+      "server/domains/billing/pricing.ts"
+    ],
+    "packedFileCount": 99,
+    "reportStartTimeMs": 1797631813461,
+    "run01": {
+      "file": "artifacts/evidence/run-01.bundle.json",
+      "size": 41805,
+      "sha256": "51a592c0ddf57919b6d9fae30523428cb47f046077d3cd8241a8a625ccf02637",
+      "mtimeMs": 1797631816449,
+      "reportedAt": "2026-12-18T22:10:16.449Z",
+      "startedAt": "2026-12-18T22:10:13.461Z",
+      "bundleDigest": "82c1141846a58df50fb237c05c0244928a6a17084c005418ca11dad2fef0ed88",
+      "packSummary": null
+    },
+    "run02": {
+      "file": "artifacts/evidence/run-02.bundle.json",
+      "size": 41805,
+      "sha256": "6145e4cc51c0aeaa44e385fb7a6050deb551dc6e6920bf0b813329ca2f5b3d41",
+      "mtimeMs": 1797631816856,
+      "reportedAt": "2026-12-18T22:10:16.856Z",
+      "startedAt": "2026-12-18T22:10:13.461Z",
+      "bundleDigest": "aee1fda22db5d2ded3529118015f3be81713d622149fb4b5e8d42f753e65d244",
+      "pricingMtimeMs": 1797631818461,
+      "pricingHash": "26b130e0d58410a047b52c5dab0aaac5e805f53ae3b3d232151c1df963d05138"
+    },
+    "vitest": {
+      "command": "vitest run --reporter=json",
+      "exitCode": 0,
+      "durationMs": 3446,
+      "numTotalTests": 42,
+      "numPassedTests": 42,
+      "numFailedTests": 0,
+      "startTime": 1797631813461
+    },
+    "packCommand": {
+      "exitCode": 0,
+      "durationMs": 760,
+      "summary": null
+    }
+  },
+  "daemon": {
+    "package": "@pev/daemon dist PevDaemon (real loopback /mcp)",
+    "projectRoot": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-t4-cal-10032-1797631811479-700058\\repo",
+    "port": 59654,
+    "pid": 10032,
+    "toolCount": 8,
+    "toolNames": [
+      "pev_get_selection",
+      "pev_get_impact",
+      "pev_get_verification",
+      "pev_get_journal",
+      "pev_audit_changes",
+      "pev_get_feature_context",
+      "pev_begin_external_verify",
+      "pev_ingest_check_report"
+    ],
+    "toolsMatchExpected8": true,
+    "allReadOnlyAnnotations": true,
+    "tools": [
+      {
+        "name": "pev_get_selection",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      {
+        "name": "pev_get_impact",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      {
+        "name": "pev_get_verification",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      {
+        "name": "pev_get_journal",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      {
+        "name": "pev_audit_changes",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      {
+        "name": "pev_get_feature_context",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      {
+        "name": "pev_begin_external_verify",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      {
+        "name": "pev_ingest_check_report",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    ]
+  },
+  "begin": {
+    "verificationId": "ext_1a6f2e3be01db177",
+    "watchedFiles": [
+      "server/domains/billing/pricing.ts",
+      "server/domains/billing/service.ts",
+      "contracts/billing.openapi.json"
+    ],
+    "keys": [
+      "verificationId",
+      "origin",
+      "watchedFiles",
+      "baselineCapturedAt",
+      "expiresAt",
+      "status",
+      "sessionBaselineFileCount",
+      "baselineCoverage",
+      "plan",
+      "browserBaselineStatus",
+      "browserBaselineReady"
+    ]
+  },
+  "run01": {
+    "ingested": {
+      "attributionStatus": "stale_file_hash",
+      "attributionReason": "Evidence is stale: live disk SHA-256 no longer matches provenance.fileHashes for server/domains/billing/pricing.ts.",
+      "mismatchedFiles": [
+        "server/domains/billing/pricing.ts"
+      ],
+      "matchedFilesCount": 98,
+      "reportMetadata": {
+        "success": true,
+        "numTotalTests": 42,
+        "numPassedTests": 42,
+        "numFailedTests": 0,
+        "skippedCount": 0,
+        "suiteErrors": [],
+        "countsConsistent": true
+      },
+      "provenance": {
+        "source": "vitest_json",
+        "worktreeRoot": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-t4-cal-10032-1797631811479-700058\\repo",
+        "reportedAt": "2026-12-18T22:10:16.449Z",
+        "startedAt": "2026-12-18T22:10:13.461Z",
+        "reportStartTimeMs": 1797631813461,
+        "reportPath": "artifacts/evidence/run-01.bundle.json"
+      }
+    },
+    "verification": {
+      "verificationId": "ext_1a6f2e3be01db177",
+      "overallVerdict": "inconclusive",
+      "verdict": null,
+      "blockingReasons": [
+        "[external_tests] External test evidence rejected (stale_file_hash): Evidence is stale: live disk SHA-256 no longer matches provenance.fileHashes for server/domains/billing/pricing.ts.",
+        "[invariants] Latest test evidence failed version attribution (stale_file_hash); invariant(s) unverified: billing.fee-rounding, payment.idempotency.deduct-once, checkout.retry-deduct-once, inventory.reserve-once, notifications.outbox-dedupe, refund.transaction-boundary."
+      ],
+      "dimensions": [
+        {
+          "dimension": "static_compile",
+          "state": "unavailable",
+          "reason": null
+        },
+        {
+          "dimension": "frontend_runtime",
+          "state": "unavailable",
+          "reason": null
+        },
+        {
+          "dimension": "external_tests",
+          "state": "inconclusive",
+          "reason": null
+        },
+        {
+          "dimension": "api_contract",
+          "state": "not_run",
+          "reason": null
+        },
+        {
+          "dimension": "invariants",
+          "state": "inconclusive",
+          "reason": null
+        },
+        {
+          "dimension": "write_audit",
+          "state": "not_run",
+          "reason": null
+        }
+      ],
+      "topLevelVerdictKeys": [
+        "status"
+      ],
+      "topLevelVerdictValues": {
+        "status": "no_browser_connected"
+      },
+      "summaryDimensionsKeys": [
+        "changeId",
+        "origin",
+        "legacyStatus",
+        "overallVerdict",
+        "blockingReasons",
+        "dimensions",
+        "plan",
+        "manualReviewRequired",
+        "evaluatedAt"
+      ]
+    },
+    "topLevelKeys": [
+      "ingested",
+      "verification"
+    ]
+  },
+  "run02": {
+    "ingested": {
+      "attributionStatus": "stale_report_timestamp",
+      "attributionReason": "Evidence failed mtime anti-forgery check (server/domains/billing/pricing.ts: disk mtime (2026-12-18T22:10:18.461Z) is newer than report startTime (2026-12-18T22:10:13.461Z)). Re-run tests after your latest edit and re-pack evidence.",
+      "mismatchedFiles": [
+        "server/domains/billing/pricing.ts"
+      ],
+      "matchedFilesCount": 98,
+      "reportMetadata": {
+        "success": true,
+        "numTotalTests": 42,
+        "numPassedTests": 42,
+        "numFailedTests": 0,
+        "skippedCount": 0,
+        "suiteErrors": [],
+        "countsConsistent": true
+      },
+      "provenance": {
+        "source": "vitest_json",
+        "worktreeRoot": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-t4-cal-10032-1797631811479-700058\\repo",
+        "reportedAt": "2026-12-18T22:10:16.856Z",
+        "startedAt": "2026-12-18T22:10:13.461Z",
+        "reportStartTimeMs": 1797631813461,
+        "reportPath": "artifacts/evidence/run-02.bundle.json"
+      }
+    },
+    "verification": {
+      "verificationId": "ext_1a6f2e3be01db177",
+      "overallVerdict": "inconclusive",
+      "verdict": null,
+      "blockingReasons": [
+        "[external_tests] External test evidence rejected (stale_report_timestamp): Evidence failed mtime anti-forgery check (server/domains/billing/pricing.ts: disk mtime (2026-12-18T22:10:18.461Z) is newer than report startTime (2026-12-18T22:10:13.461Z)). Re-run tests after your latest edit and re-pack evidence.",
+        "[invariants] Latest test evidence failed version attribution (stale_report_timestamp); invariant(s) unverified: billing.fee-rounding, payment.idempotency.deduct-once, checkout.retry-deduct-once, inventory.reserve-once, notifications.outbox-dedupe, refund.transaction-boundary."
+      ],
+      "dimensions": [
+        {
+          "dimension": "static_compile",
+          "state": "unavailable",
+          "reason": null
+        },
+        {
+          "dimension": "frontend_runtime",
+          "state": "unavailable",
+          "reason": null
+        },
+        {
+          "dimension": "external_tests",
+          "state": "inconclusive",
+          "reason": null
+        },
+        {
+          "dimension": "api_contract",
+          "state": "not_run",
+          "reason": null
+        },
+        {
+          "dimension": "invariants",
+          "state": "inconclusive",
+          "reason": null
+        },
+        {
+          "dimension": "write_audit",
+          "state": "not_run",
+          "reason": null
+        }
+      ],
+      "topLevelVerdictKeys": [
+        "status"
+      ],
+      "topLevelVerdictValues": {
+        "status": "no_browser_connected"
+      },
+      "summaryDimensionsKeys": [
+        "changeId",
+        "origin",
+        "legacyStatus",
+        "overallVerdict",
+        "blockingReasons",
+        "dimensions",
+        "plan",
+        "manualReviewRequired",
+        "evaluatedAt"
+      ]
+    },
+    "topLevelKeys": [
+      "ingested",
+      "verification"
+    ]
+  },
+  "getVerification": {
+    "rpcError": null,
+    "topLevelKeys": [
+      "changeId",
+      "status",
+      "crossedFullReload",
+      "newErrors",
+      "suspectedLayoutAnomalies",
+      "summary",
+      "observedAt",
+      "summaryDimensions",
+      "browserBaseline"
+    ],
+    "verdict": "inconclusive",
+    "overallVerdict": "inconclusive",
+    "dimensions": [
+      {
+        "dimension": "static_compile",
+        "state": "unavailable"
+      },
+      {
+        "dimension": "frontend_runtime",
+        "state": "unavailable"
+      },
+      {
+        "dimension": "external_tests",
+        "state": "inconclusive"
+      },
+      {
+        "dimension": "api_contract",
+        "state": "not_run"
+      },
+      {
+        "dimension": "invariants",
+        "state": "inconclusive"
+      },
+      {
+        "dimension": "write_audit",
+        "state": "not_run"
+      }
+    ],
+    "status": "no_browser_connected"
+  },
+  "expectations": {
+    "run01": {
+      "attributionStatus": "stale_file_hash",
+      "verdictNotPassed": true
+    },
+    "run02": {
+      "attributionStatus": "stale_report_timestamp",
+      "verdictNotPassed": true
+    }
+  },
+  "observed": {
+    "run01AttributionStatus": "stale_file_hash",
+    "run02AttributionStatus": "stale_report_timestamp",
+    "run01OverallVerdict": "inconclusive",
+    "run02OverallVerdict": "inconclusive",
+    "finalOverallVerdict": "inconclusive"
+  },
+  "checks": {
+    "run01StaleFileHash": true,
+    "run02StaleReportTimestamp": true,
+    "run01VerdictNotPassed": true,
+    "run02VerdictNotPassed": true,
+    "finalVerdictNotPassed": true
+  },
+  "calibrationOk": true
+}

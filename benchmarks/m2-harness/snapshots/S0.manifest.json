@@ -1,0 +1,554 @@
+{
+  "specVersion": "v0.3-m2-1",
+  "snapshot": "S0",
+  "s0Root": "benchmarks/midsize-commerce-probe",
+  "generatedBy": "benchmarks/m2-harness/lib/s0.mjs",
+  "s0GitCommit": "6d6e7c7381a73454d333a37da19ec7e3a555acf2",
+  "fileCount": 101,
+  "totalBytes": 394233,
+  "files": {
+    ".gitignore": {
+      "sha256": "b798f043c06feba0a412a60bbf777f664e306edeaa814497936f68b1b5bc09f3",
+      "bytes": 104,
+      "mtimeMs": 1797627747613
+    },
+    "README.md": {
+      "sha256": "3fb9d2fdbee32ab7028b5944275f3647a1ddda6b5d8bec9ab132d4e09c728ed6",
+      "bytes": 13557,
+      "mtimeMs": 1797629363643
+    },
+    "contracts/billing.openapi.json": {
+      "sha256": "ca63f9e4ae0f463dc448e64ded356c38bea8a8e936649ac0b100807af877df36",
+      "bytes": 6731,
+      "mtimeMs": 1797629020626
+    },
+    "contracts/checkout.openapi.json": {
+      "sha256": "54ae910c8b71cfcf10649e215f31edb24bd4babaecc304e42814b65e360c6894",
+      "bytes": 8126,
+      "mtimeMs": 1797628985461
+    },
+    "contracts/inventory.openapi.json": {
+      "sha256": "03b5fccd7ba97153221c4f9883bfe7a853733fa38fdab134d0c31ece19cf278d",
+      "bytes": 9772,
+      "mtimeMs": 1797628985465
+    },
+    "contracts/notifications.openapi.json": {
+      "sha256": "4d7215a6afdf62d278e0ff83829e8f5262b63c096ea447c161da0d24779baa3d",
+      "bytes": 6472,
+      "mtimeMs": 1797629020635
+    },
+    "contracts/refund.openapi.json": {
+      "sha256": "5c60b0ea88cfda6bce81734f8e010c56408c846bf1f3c97f962ceffec0a8a0fe",
+      "bytes": 9306,
+      "mtimeMs": 1797629020631
+    },
+    "docs/api-conventions.md": {
+      "sha256": "a5b54cb14d7160d671ae9d588c74a221ea6744ea2a08af8107234929535570d8",
+      "bytes": 6987,
+      "mtimeMs": 1797629319258
+    },
+    "docs/business-rules.md": {
+      "sha256": "c372d5f9db33884308d44e95ded33b337f7392c507d91010d149070d0b9a62c8",
+      "bytes": 9427,
+      "mtimeMs": 1797629337508
+    },
+    "filecount.json": {
+      "sha256": "47214f12b5574c31be60c96721c9de0d3f4f2c5c45b66d9b30ae91ed6dc5ca20",
+      "bytes": 10361,
+      "mtimeMs": 1797630091516
+    },
+    "index.html": {
+      "sha256": "ad4bcf725c16bc019047fcfd50cba5c039206b3fbb43eeca22855f02691c1a02",
+      "bytes": 385,
+      "mtimeMs": 1797628128456
+    },
+    "package.json": {
+      "sha256": "3cc822b309e056f7c8cd7d463b28f0cc0b01fad7276e01c0748d61903e8e48bb",
+      "bytes": 898,
+      "mtimeMs": 1797627747617
+    },
+    "pnpm-lock.yaml": {
+      "sha256": "6290897e4b6e3bf899254f26e6c3e2cddc40191b29f8fa2514fa7586415aec57",
+      "bytes": 55245,
+      "mtimeMs": 1797627755753
+    },
+    "pnpm-workspace.yaml": {
+      "sha256": "bfd975c819b98450f652798523cc92bc453f9341339e5dce0663149b390f9193",
+      "bytes": 49,
+      "mtimeMs": 1797627747614
+    },
+    "scripts/measure-files.mjs": {
+      "sha256": "c693e209f2dbf54e6ce3e91e2d753c1c86cc55b31029ef46fbd4df8fdcb3f918",
+      "bytes": 6581,
+      "mtimeMs": 1797629059760
+    },
+    "scripts/validate-openapi.mjs": {
+      "sha256": "4bab1f98b4067026cf3c5f81f9d451a1ece298e804e7ba1e0989c5de9dd2acb7",
+      "bytes": 9282,
+      "mtimeMs": 1797629059750
+    },
+    "scripts/validate-skill.mjs": {
+      "sha256": "6ec3c7c117829fffffc87076b74b6b2a481a42098240a74c111ed9ee99788cfd",
+      "bytes": 11503,
+      "mtimeMs": 1797629059754
+    },
+    "server/app.ts": {
+      "sha256": "60aed8422d49ceb462ae06366d509966b9f981f9755538501ae1ec563dea3413",
+      "bytes": 9352,
+      "mtimeMs": 1797628910883
+    },
+    "server/config.ts": {
+      "sha256": "738993a013aeefdb91472b6f86454711d39ed363cebb5ebb88dfed3344c05f45",
+      "bytes": 4667,
+      "mtimeMs": 1797628100647
+    },
+    "server/domains/billing/pricing.ts": {
+      "sha256": "0ed139efe4d645c4da5c006d32649aa16a8a85fbd17b827f04ddc0ed2b4b3816",
+      "bytes": 2469,
+      "mtimeMs": 1797628023057
+    },
+    "server/domains/billing/repository.ts": {
+      "sha256": "b5b001c69887704ca7ab6c5127e56653e6579223aa07c66a1f988ed012b6dc48",
+      "bytes": 890,
+      "mtimeMs": 1797628023095
+    },
+    "server/domains/billing/routes.ts": {
+      "sha256": "594cd28e46384e242a0dbc7114a9ad37a3da43950f14ddf701c7e9caff12c732",
+      "bytes": 1010,
+      "mtimeMs": 1797628023196
+    },
+    "server/domains/billing/schemas.ts": {
+      "sha256": "ba83f5e0007931afd3f60ee0d2cb623bbc89897d6e4b70f46ae04bc450f16940",
+      "bytes": 1881,
+      "mtimeMs": 1797628023133
+    },
+    "server/domains/billing/service.ts": {
+      "sha256": "8b985537848bca972fc7422c75c7a9c93a2cb6e26a48ffc3acbaaf3ea406f659",
+      "bytes": 2510,
+      "mtimeMs": 1797628023170
+    },
+    "server/domains/checkout/payment-gateway.ts": {
+      "sha256": "e12d7d50aa8b5d67b9c86d82b9ba428cfc38300da048ae103740f9bf7414eb21",
+      "bytes": 1214,
+      "mtimeMs": 1797627990916
+    },
+    "server/domains/checkout/repository.ts": {
+      "sha256": "2894322dd506ed106502c2fcf2b830f45ea61dc126bd183cd1b521717b20837b",
+      "bytes": 1429,
+      "mtimeMs": 1797627990947
+    },
+    "server/domains/checkout/routes.ts": {
+      "sha256": "728fe7506c5460e82ea633dd76d558b0f92a4ceadbf0ca7056e5f1b4e17346d9",
+      "bytes": 1227,
+      "mtimeMs": 1797627991039
+    },
+    "server/domains/checkout/schemas.ts": {
+      "sha256": "e9c21b5755b987b8315baff1717ef3fefe0a053b1449ed7b79f26e828c7fcad6",
+      "bytes": 3851,
+      "mtimeMs": 1797627990977
+    },
+    "server/domains/checkout/service.ts": {
+      "sha256": "c8c1cb7c2299ec768b89cb95c19d2933af3a80016122218372b30780a8795ac8",
+      "bytes": 8458,
+      "mtimeMs": 1797630030883
+    },
+    "server/domains/inventory/repository.ts": {
+      "sha256": "bda57e780526f0bd3ce6689b0d137a3d176bcb9d092b0b2f4f110a61d5136c8c",
+      "bytes": 2697,
+      "mtimeMs": 1797628009817
+    },
+    "server/domains/inventory/reservation-policy.ts": {
+      "sha256": "221275febb09af5a132d303dd3266a353bad55a19d8beb79057c093151556de9",
+      "bytes": 1139,
+      "mtimeMs": 1797628009756
+    },
+    "server/domains/inventory/routes.ts": {
+      "sha256": "d6bab573db9d31d262116852882bdc6eef4ce72db1691fda35d04d6a58e595f2",
+      "bytes": 1427,
+      "mtimeMs": 1797628009972
+    },
+    "server/domains/inventory/schemas.ts": {
+      "sha256": "659c6909e2c69f76f74c2a6a21e414f9ca70be3732fa30314b98a3825adba9d7",
+      "bytes": 2305,
+      "mtimeMs": 1797628009865
+    },
+    "server/domains/inventory/service.ts": {
+      "sha256": "dac38681dfb2ac9a1b96931e326efa4c19cb71d95fd3695e051283fad64d523e",
+      "bytes": 5991,
+      "mtimeMs": 1797630030872
+    },
+    "server/domains/notifications/outbox.ts": {
+      "sha256": "5e59a0a6a8de0e09bdf761a68c0bd42ecf64413f2075be38145f00931adf9ec2",
+      "bytes": 3979,
+      "mtimeMs": 1797628047981
+    },
+    "server/domains/notifications/repository.ts": {
+      "sha256": "55db6682c0168f06f87dfeae513dadcd9c66babdfb8d93de864af0fd89d4f0ad",
+      "bytes": 1366,
+      "mtimeMs": 1797628047908
+    },
+    "server/domains/notifications/routes.ts": {
+      "sha256": "43ed698c3701aa07c735c083305c97d4be21d8d38ad7c976d5944515f840d41c",
+      "bytes": 1113,
+      "mtimeMs": 1797628048186
+    },
+    "server/domains/notifications/schemas.ts": {
+      "sha256": "875b9f5cb5297f3b2bf0615d2a836ec74bfe1f49bda2f174403ec539be29ab12",
+      "bytes": 1784,
+      "mtimeMs": 1797628048119
+    },
+    "server/domains/notifications/service.ts": {
+      "sha256": "393b77b267612bd2c4d192961c97fd963d021e798eebc2d9db8567232519fe5c",
+      "bytes": 3802,
+      "mtimeMs": 1797628910874
+    },
+    "server/domains/refund/policy.ts": {
+      "sha256": "3cf4852ce0df44c2f75d5d86683cef9d749e33619fcba213c69aff40de5ce123",
+      "bytes": 1417,
+      "mtimeMs": 1797628073321
+    },
+    "server/domains/refund/repository.ts": {
+      "sha256": "56461afb70c38c96a0cb2d5f7e3fc4228e087f97929054b4fd00794c67d99593",
+      "bytes": 799,
+      "mtimeMs": 1797628073373
+    },
+    "server/domains/refund/routes.ts": {
+      "sha256": "04dd80f073c89d8f07c4d1e565ee7bc27b23733a29890d657b02b55794bf04d7",
+      "bytes": 1232,
+      "mtimeMs": 1797628073478
+    },
+    "server/domains/refund/schemas.ts": {
+      "sha256": "1f2445890ee81de5f983b5835fcb173c349d0ecb3197410f5f3a412bc44e3fb6",
+      "bytes": 2407,
+      "mtimeMs": 1797628073424
+    },
+    "server/domains/refund/service.ts": {
+      "sha256": "2d0ceec2a84de6ca3bcad113d7adf26135d7da65dcc4f23e4bd5464e38a5a9bd",
+      "bytes": 7277,
+      "mtimeMs": 1797628073451
+    },
+    "server/infra/clock.ts": {
+      "sha256": "6ecd4bf13c1d40c7e241959e7c6bd4cc8d2d66399eae0a1e2ee3203148b8bffc",
+      "bytes": 751,
+      "mtimeMs": 1797627967890
+    },
+    "server/infra/idempotency-store.ts": {
+      "sha256": "84c11ac4ae5a080d412d8c02f391b4204e19a06ca51db5139a5e72bb42d22c00",
+      "bytes": 621,
+      "mtimeMs": 1797627967985
+    },
+    "server/infra/in-memory-db.ts": {
+      "sha256": "417c296b29a0b11d906ddfa404f5490b63f4c3f6ab70af6270325f4e8b2faaa6",
+      "bytes": 1629,
+      "mtimeMs": 1797627967959
+    },
+    "server/infra/outbox-store.ts": {
+      "sha256": "6ad7d5a6c7ac2256ecfba887a647d38ddcf5c2081667a5dcbc5554d83a0eef08",
+      "bytes": 2014,
+      "mtimeMs": 1797627968033
+    },
+    "server/infra/unit-of-work.ts": {
+      "sha256": "75d1c75514fb5bedffd2f43e6e9d5e8fcb0e740d6619f65043788c29cd5d01e3",
+      "bytes": 977,
+      "mtimeMs": 1797627968109
+    },
+    "server/router.ts": {
+      "sha256": "89a32c21803279f2b322298d4b172711b5140b92b6e3f9a8d0a032f3cbd4e82f",
+      "bytes": 3294,
+      "mtimeMs": 1797628954978
+    },
+    "shared/domain-types.ts": {
+      "sha256": "55fb7ce462d9b2a67d130fc77881893b6490f7341f6ce37bbe08effc6f4e9945",
+      "bytes": 6101,
+      "mtimeMs": 1797627956406
+    },
+    "shared/http.ts": {
+      "sha256": "c181d0fee90f2d7f60faaa5cd6db2ac1c567fdfe8ef568762d7025793a640cd7",
+      "bytes": 1438,
+      "mtimeMs": 1797627956526
+    },
+    "shared/ids.ts": {
+      "sha256": "245521d6a21a8f0356ba29f9bb14a8532acbc2c0879f4417a2dccee367ea5435",
+      "bytes": 937,
+      "mtimeMs": 1797627956477
+    },
+    "shared/money.ts": {
+      "sha256": "d0c8f91d72447021835351b11e1fde3545f813150923303a5cbcb7b67a7ee738",
+      "bytes": 855,
+      "mtimeMs": 1797627956451
+    },
+    "src/App.tsx": {
+      "sha256": "e9684b01a1faca55e580d492021a867e8fed0b909aac3a7156ab4d2b3faddc42",
+      "bytes": 627,
+      "mtimeMs": 1797628128888
+    },
+    "src/features/billing/api.ts": {
+      "sha256": "c05d526d6a0627ca479e97b9e9aca6b629efce94902a9149de8643a4835349bc",
+      "bytes": 635,
+      "mtimeMs": 1797628910937
+    },
+    "src/features/billing/components/InvoiceSummary.tsx": {
+      "sha256": "5a907066e1f75bdcec8e407d8b5fb552c298594f98a79902e8987e75f79037cd",
+      "bytes": 3766,
+      "mtimeMs": 1797628841876
+    },
+    "src/features/billing/hooks/useBilling.ts": {
+      "sha256": "21c8bdbb6d5e3603b246beb010f100c99a10a125ce541bba1b9e6c46b96fe867",
+      "bytes": 2015,
+      "mtimeMs": 1797628841850
+    },
+    "src/features/billing/pages/BillingPage.tsx": {
+      "sha256": "a47a77fdf2cf4db9466e832851012ea88c8aadea8290ada9b51a956416a733df",
+      "bytes": 3478,
+      "mtimeMs": 1797628841928
+    },
+    "src/features/checkout/api.ts": {
+      "sha256": "68299565c8f5b627d9a9b65b3e038c99456272382aac10cad167aa1305a73edf",
+      "bytes": 685,
+      "mtimeMs": 1797628910917
+    },
+    "src/features/checkout/components/CheckoutActionBar.tsx": {
+      "sha256": "0732ba2952335072bd3891f2511558a076cbb522e71817794a0ddb24b1ce8a8f",
+      "bytes": 2255,
+      "mtimeMs": 1797628816036
+    },
+    "src/features/checkout/components/OrderSummary.tsx": {
+      "sha256": "d354edb68d33269586b9221a2e32d71b1df95c97e4b4c4415488f0306ba44105",
+      "bytes": 1807,
+      "mtimeMs": 1797628816027
+    },
+    "src/features/checkout/components/PaymentReceipt.tsx": {
+      "sha256": "5c1d9dd3b085c39798a7b7a4168855c9cd2bd94784582c4a170696523ca92ea7",
+      "bytes": 2615,
+      "mtimeMs": 1797628816031
+    },
+    "src/features/checkout/pages/CheckoutPage.tsx": {
+      "sha256": "846c550ac66774fd1a50400a10393f222c3205166b3f8bd195e1583ad6822a01",
+      "bytes": 5618,
+      "mtimeMs": 1797628816041
+    },
+    "src/features/inventory/api.ts": {
+      "sha256": "c8b2133af3053c17fb1bd74cec7957858c76d336c66642cd40e77da0db1ed887",
+      "bytes": 513,
+      "mtimeMs": 1797628910928
+    },
+    "src/features/inventory/components/InventoryTable.tsx": {
+      "sha256": "bdd3b57365e62b3a1d70d0867b40e0818155155b6e4c5f14297e885b2d1ab40d",
+      "bytes": 2342,
+      "mtimeMs": 1797628826288
+    },
+    "src/features/inventory/hooks/useInventory.ts": {
+      "sha256": "82e25a42d175bb334df1c9db79611ddc27a9effb22dc584c850d9ed800ce2883",
+      "bytes": 1247,
+      "mtimeMs": 1797628826282
+    },
+    "src/features/inventory/pages/InventoryPage.tsx": {
+      "sha256": "8db33b5c44fb5e29fb387a050823f5dd9e8855410c7d2b56a6796ccab409eff1",
+      "bytes": 2587,
+      "mtimeMs": 1797628826292
+    },
+    "src/features/notifications/api.ts": {
+      "sha256": "a548070d2ae3463c81db87e27a0d096835fddaf74957a42014dd31682b525ce8",
+      "bytes": 887,
+      "mtimeMs": 1797628910955
+    },
+    "src/features/notifications/components/NotificationList.tsx": {
+      "sha256": "721e9795405bf82c1cfbd5581fbac0b6d67548a7d65e394575661ad7695e1865",
+      "bytes": 1655,
+      "mtimeMs": 1797628874957
+    },
+    "src/features/notifications/hooks/useNotifications.ts": {
+      "sha256": "20acae639364d0cab0f506451aa9f649d45f46a54114c977b0bce78e8fb73a48",
+      "bytes": 2578,
+      "mtimeMs": 1797628874937
+    },
+    "src/features/notifications/pages/NotificationsPage.tsx": {
+      "sha256": "9fd1e43ea97a156bb74d1b8194df8ef048132a73eb1d56a3b04542ebe9566968",
+      "bytes": 5067,
+      "mtimeMs": 1797628875039
+    },
+    "src/features/refund/api.ts": {
+      "sha256": "e86e1db1bcf1e454a208f78d75f7284c0fe098f0031ceef68f07ef1453d6a2e0",
+      "bytes": 840,
+      "mtimeMs": 1797628910945
+    },
+    "src/features/refund/components/OrderSummary.tsx": {
+      "sha256": "e23f91ff325f82eeffd1c17645168c03da6a0e9dd97540d6103f37cbae0d4fe1",
+      "bytes": 3313,
+      "mtimeMs": 1797628859738
+    },
+    "src/features/refund/components/RefundActionBar.tsx": {
+      "sha256": "b46a40255f078ba00a77e0c41ffba8cb68e78cb4a534dcf78edff004418629fa",
+      "bytes": 1678,
+      "mtimeMs": 1797628859744
+    },
+    "src/features/refund/pages/RefundPage.tsx": {
+      "sha256": "7ead14cd6d097b14450e861fcf5bb19a4ded8f29b6567d67a3d8e3232c2f5962",
+      "bytes": 6693,
+      "mtimeMs": 1797628859750
+    },
+    "src/index.css": {
+      "sha256": "95276ad38853892236216a7f74e44c0daacf4f9724ddba2ae5f1be5165c2c54a",
+      "bytes": 254,
+      "mtimeMs": 1797628128544
+    },
+    "src/main.tsx": {
+      "sha256": "4b248c9e07c38cecbcd73db15e36cdeec1e92cf0025de9a0d015e976e2f4296c",
+      "bytes": 342,
+      "mtimeMs": 1797628129022
+    },
+    "src/routes.tsx": {
+      "sha256": "62215ccc1f1bc7f497ad75bc301f57f2ca88dc2f4e6d6553c766e849d4e014b3",
+      "bytes": 3213,
+      "mtimeMs": 1797628128797
+    },
+    "src/shared/api-client.ts": {
+      "sha256": "dc31748281c4c53366df9867ef9dba0ed05ca33373f4c541fa17de11ddaeaa57",
+      "bytes": 1405,
+      "mtimeMs": 1797628128614
+    },
+    "src/shared/layout/AppShell.tsx": {
+      "sha256": "6059139df2f87fcc2d6d707be63633256bc30c939c3a91a3c993fb02c3aa3801",
+      "bytes": 1679,
+      "mtimeMs": 1797628128706
+    },
+    "test/api/checkout.api.test.ts": {
+      "sha256": "cf7a2755dd45b2018c5cc1c26004cb6636121dcb3db6696bd65199929f678b25",
+      "bytes": 5853,
+      "mtimeMs": 1797629188588
+    },
+    "test/api/contracts.openapi.test.ts": {
+      "sha256": "48e87ab346e60dd48a0757c5f3a9569db94b143dd2900992ed8310bded22e976",
+      "bytes": 8917,
+      "mtimeMs": 1797629188597
+    },
+    "test/api/refund.api.test.ts": {
+      "sha256": "588ef95dd9a02fc335b869f8f64f268aecb904e35ef431611ede468a2977fd76",
+      "bytes": 7843,
+      "mtimeMs": 1797629188592
+    },
+    "test/helpers/seed.ts": {
+      "sha256": "07cd89e560751214363e812dce0065fef479e7a2cef750c5b882fe61bd3b1a29",
+      "bytes": 3894,
+      "mtimeMs": 1797629252409
+    },
+    "test/invariants/billing.fee-rounding.test.ts": {
+      "sha256": "9765ebe13c9c5a14cfa0856802f6b32f84ebb75d63e3c059c16d411fd5e9554b",
+      "bytes": 2052,
+      "mtimeMs": 1797629154709
+    },
+    "test/invariants/checkout.retry-deduct-once.test.ts": {
+      "sha256": "19cb63316aa23f53336fe4cd674322cd5a5d254ca421e18757a0d71db23a91a4",
+      "bytes": 2705,
+      "mtimeMs": 1797629154699
+    },
+    "test/invariants/inventory.reserve-once.test.ts": {
+      "sha256": "d279c5075fc777136018cb9a036dc9fda64893dd7dd072c5c545afebf3680f1f",
+      "bytes": 2778,
+      "mtimeMs": 1797629154693
+    },
+    "test/invariants/notifications.outbox-dedupe.test.ts": {
+      "sha256": "a8bb44af03af87589483ec3f0e8bc65efb63a4b2c9cdac8f26c84a5ee73e5cd2",
+      "bytes": 2552,
+      "mtimeMs": 1797629154719
+    },
+    "test/invariants/payment.idempotency.deduct-once.test.ts": {
+      "sha256": "3f473a3721a8703a375d77d60d8d9ab9236389cabb0e69afdff1cd6696c08cf9",
+      "bytes": 3161,
+      "mtimeMs": 1797629154704
+    },
+    "test/invariants/refund.transaction-boundary.test.ts": {
+      "sha256": "947787d791db4faf0ae589e99c609d6586701391aff5db0d44a640e5c395cb61",
+      "bytes": 3132,
+      "mtimeMs": 1797629154714
+    },
+    "test/ui/checkout-page.test.tsx": {
+      "sha256": "ea44caedfe8be3b080bc4c01896e99f03f4cf4da102e6bafc086c088a3cc8162",
+      "bytes": 2915,
+      "mtimeMs": 1797629205568
+    },
+    "test/ui/refund-page.test.tsx": {
+      "sha256": "59d970b74dab0724160a968fff7ab25d8163f3b0d95118b700aab2195f62e10a",
+      "bytes": 2737,
+      "mtimeMs": 1797629252426
+    },
+    "test/unit/billing.test.ts": {
+      "sha256": "1a2a5c02e866c882c2d80cfb5d962a540a82e62018fc9a170ad46cbf0f70fa9c",
+      "bytes": 2437,
+      "mtimeMs": 1797629122796
+    },
+    "test/unit/checkout.test.ts": {
+      "sha256": "fd4db2c4c5d074cdf43619dece7cc71a4d9a863b27b678a4b6dfd95f46b6fcb2",
+      "bytes": 6403,
+      "mtimeMs": 1797629122784
+    },
+    "test/unit/inventory.test.ts": {
+      "sha256": "aa0b1164b33e2e318010853c76e6afdede43619dee13c7a2b2c9bbe0d51c619c",
+      "bytes": 4930,
+      "mtimeMs": 1797629122790
+    },
+    "test/unit/notifications.test.ts": {
+      "sha256": "888db9b80143a1d210f8b8dcc3831b58c7e005863372383777e52f8c0355ec71",
+      "bytes": 4268,
+      "mtimeMs": 1797629122807
+    },
+    "test/unit/refund.test.ts": {
+      "sha256": "eb581717121958887c4743fc40174e660be091ea090d305debeaa85c23a4415d",
+      "bytes": 4506,
+      "mtimeMs": 1797629122801
+    },
+    "tsconfig.json": {
+      "sha256": "dca43300e4b04d9860163e0a04ef82c2d3c0af71d05609301d871f87c127c5a1",
+      "bytes": 625,
+      "mtimeMs": 1797628128262
+    },
+    "vite.config.ts": {
+      "sha256": "7af6af5c2a25ef38d8fbf561afdf00f52341c9360db41b28d2b984e95f2fdb68",
+      "bytes": 1290,
+      "mtimeMs": 1797628128311
+    },
+    "vitest.config.ts": {
+      "sha256": "3fdd58c7d99885a8a9faad8e5cd6daf94d17f86d91a51742f308877aaed3b233",
+      "bytes": 345,
+      "mtimeMs": 1797628910906
+    }
+  },
+  "agentSkill": {
+    "excludedFromS0Manifest": true,
+    "note": "Copied only into Arm B clones from the S0 benchmark tree; never part of S0-A.",
+    "fileCount": 6,
+    "files": {
+      ".agent/skill/billing-invoices.md": {
+        "sha256": "5d818d640b7911cd9a58400e2f020be0ee214d5ada9f1a110cd02f3f2986a2e6",
+        "bytes": 2222
+      },
+      ".agent/skill/checkout-payments.md": {
+        "sha256": "a1b149931594d86ecf98b606b7d21914ce45eed447b1617de9b317a78b60f23a",
+        "bytes": 2535
+      },
+      ".agent/skill/feature-map.json": {
+        "sha256": "476140266652211d798db6872d1b22803c190132965c65b10579f0dfadeff462",
+        "bytes": 9772
+      },
+      ".agent/skill/inventory-reservations.md": {
+        "sha256": "3a80f4178d86d5078e0d0a39febfe17b46126a2f0034f0fe8febd40e534508df",
+        "bytes": 2353
+      },
+      ".agent/skill/notifications-outbox.md": {
+        "sha256": "70cda31120ce6cb8710f1b2c7d4dd063b5633868c4174c56f7563f4b9b331f88",
+        "bytes": 2259
+      },
+      ".agent/skill/refund-lifecycle.md": {
+        "sha256": "47b627ac5903e01285ded092f3de7097e40eb17be603d505f0f9ae1b45f1e707",
+        "bytes": 2865
+      }
+    }
+  },
+  "tar": {
+    "path": "snapshots/S0.tar",
+    "sha256": "9dfa040505ab766ef3ef0db25ee07134f9544307c7839a3cbe0ce3e475ebb64e",
+    "bytes": 473088,
+    "format": "ustar",
+    "entries": 101
+  }
+}

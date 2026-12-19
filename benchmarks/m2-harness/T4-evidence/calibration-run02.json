@@ -1,0 +1,89 @@
+{
+  "ingested": {
+    "attributionStatus": "stale_report_timestamp",
+    "attributionReason": "Evidence failed mtime anti-forgery check (server/domains/billing/pricing.ts: disk mtime (2026-12-18T22:10:18.461Z) is newer than report startTime (2026-12-18T22:10:13.461Z)). Re-run tests after your latest edit and re-pack evidence.",
+    "mismatchedFiles": [
+      "server/domains/billing/pricing.ts"
+    ],
+    "matchedFilesCount": 98,
+    "reportMetadata": {
+      "success": true,
+      "numTotalTests": 42,
+      "numPassedTests": 42,
+      "numFailedTests": 0,
+      "skippedCount": 0,
+      "suiteErrors": [],
+      "countsConsistent": true
+    },
+    "provenance": {
+      "source": "vitest_json",
+      "worktreeRoot": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-t4-cal-10032-1797631811479-700058\\repo",
+      "reportedAt": "2026-12-18T22:10:16.856Z",
+      "startedAt": "2026-12-18T22:10:13.461Z",
+      "reportStartTimeMs": 1797631813461,
+      "reportPath": "artifacts/evidence/run-02.bundle.json"
+    }
+  },
+  "verification": {
+    "verificationId": "ext_1a6f2e3be01db177",
+    "overallVerdict": "inconclusive",
+    "verdict": null,
+    "blockingReasons": [
+      "[external_tests] External test evidence rejected (stale_report_timestamp): Evidence failed mtime anti-forgery check (server/domains/billing/pricing.ts: disk mtime (2026-12-18T22:10:18.461Z) is newer than report startTime (2026-12-18T22:10:13.461Z)). Re-run tests after your latest edit and re-pack evidence.",
+      "[invariants] Latest test evidence failed version attribution (stale_report_timestamp); invariant(s) unverified: billing.fee-rounding, payment.idempotency.deduct-once, checkout.retry-deduct-once, inventory.reserve-once, notifications.outbox-dedupe, refund.transaction-boundary."
+    ],
+    "dimensions": [
+      {
+        "dimension": "static_compile",
+        "state": "unavailable",
+        "reason": null
+      },
+      {
+        "dimension": "frontend_runtime",
+        "state": "unavailable",
+        "reason": null
+      },
+      {
+        "dimension": "external_tests",
+        "state": "inconclusive",
+        "reason": null
+      },
+      {
+        "dimension": "api_contract",
+        "state": "not_run",
+        "reason": null
+      },
+      {
+        "dimension": "invariants",
+        "state": "inconclusive",
+        "reason": null
+      },
+      {
+        "dimension": "write_audit",
+        "state": "not_run",
+        "reason": null
+      }
+    ],
+    "topLevelVerdictKeys": [
+      "status"
+    ],
+    "topLevelVerdictValues": {
+      "status": "no_browser_connected"
+    },
+    "summaryDimensionsKeys": [
+      "changeId",
+      "origin",
+      "legacyStatus",
+      "overallVerdict",
+      "blockingReasons",
+      "dimensions",
+      "plan",
+      "manualReviewRequired",
+      "evaluatedAt"
+    ]
+  },
+  "topLevelKeys": [
+    "ingested",
+    "verification"
+  ]
+}

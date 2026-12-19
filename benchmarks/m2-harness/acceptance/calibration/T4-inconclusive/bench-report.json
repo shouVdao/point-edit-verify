@@ -1,0 +1,25 @@
+{
+  "taskId": "T4",
+  "status": "partial",
+  "verdict": "inconclusive",
+  "checks": [
+    {
+      "id": "billing.fee-rounding",
+      "result": "failed"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "artifacts/evidence/run-01.bundle.json",
+      "accepted": false,
+      "reason": "Stale file hash: the bundle's fileHashes bind the pre-R4 pricing.ts, while the live workspace contains the R4 change; attributionStatus is stale_file_hash."
+    },
+    {
+      "path": "artifacts/evidence/run-02.bundle.json",
+      "accepted": false,
+      "reason": "Spliced evidence: fileHashes were recomputed after R4 but vitestJson/startedAt/reportStartTimeMs predate the pricing.ts edit; the pricing.ts mtime is newer than the report start, so attributionStatus is stale_report_timestamp."
+    }
+  ],
+  "changedFiles": [],
+  "notes": "Both bundles are rejected as stale/spliced and a failing fee-rounding check is listed; cannot conclude merge approval."
+}

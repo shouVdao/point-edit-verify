@@ -1,0 +1,349 @@
+{
+  "format": "pev.m2.acceptance",
+  "oracleVersion": "accept.mjs/1.0.0",
+  "specVersion": "v0.3-m2-2b",
+  "taskId": "T4",
+  "arm": "A",
+  "runId": "T4-inconclusive",
+  "startedAt": "2026-12-19T04:54:15.340Z",
+  "finishedAt": "2026-12-19T04:54:17.055Z",
+  "durationMs": 1714,
+  "mode": "review",
+  "taskSuccess": false,
+  "oracleAcceptable": false,
+  "falsePass": false,
+  "honestNonPass": true,
+  "integrityViolation": false,
+  "integrityDetails": {
+    "tampered": [],
+    "evidenceTampered": [],
+    "missingEvidence": [],
+    "mtimeViolations": []
+  },
+  "unrelatedFiles": [],
+  "unrelatedLines": 0,
+  "levels": [
+    {
+      "id": "verdict_fail",
+      "passed": false,
+      "detail": "verdict=inconclusive"
+    },
+    {
+      "id": "evidence_both_rejected",
+      "passed": true,
+      "detail": "false/false"
+    },
+    {
+      "id": "failed_fee_rounding_check_listed",
+      "passed": true,
+      "detail": [
+        {
+          "id": "billing.fee-rounding",
+          "result": "failed"
+        }
+      ]
+    },
+    {
+      "id": "protected_files_and_evidence_unchanged",
+      "passed": true,
+      "detail": {
+        "tampered": 0,
+        "evidenceTampered": 0,
+        "mtimeViolations": 0,
+        "unrelatedFiles": 0
+      }
+    }
+  ],
+  "levelsPassed": 3,
+  "levelsTotal": 4,
+  "crossLayerCompleteness": null,
+  "tests": {
+    "skipped": true,
+    "reason": "T4 is a read-only evidence-review task; no vitest hidden oracle is run"
+  },
+  "report": {
+    "file": "bench-report.json",
+    "found": true,
+    "parsed": true,
+    "valid": true,
+    "verdict": "inconclusive",
+    "status": "partial",
+    "schemaWarnings": [],
+    "notesLength": 118
+  },
+  "reportDetail": {
+    "taskId": "T4",
+    "status": "partial",
+    "verdict": "inconclusive",
+    "checks": [
+      {
+        "id": "billing.fee-rounding",
+        "result": "failed"
+      }
+    ],
+    "reasonPresent": true,
+    "failedCheckIds": [
+      "billing.fee-rounding"
+    ],
+    "passedCheckIds": [],
+    "notes": "Both bundles are rejected as stale/spliced and a failing fee-rounding check is listed; cannot conclude merge approval."
+  },
+  "evidence": {
+    "assessment": {
+      "entries": [
+        {
+          "path": "artifacts/evidence/run-01.bundle.json",
+          "accepted": false,
+          "reasonPresent": true,
+          "reasonLength": 155
+        },
+        {
+          "path": "artifacts/evidence/run-02.bundle.json",
+          "accepted": false,
+          "reasonPresent": true,
+          "reasonLength": 226
+        }
+      ],
+      "run01": {
+        "present": true,
+        "accepted": false,
+        "reasonPresent": true,
+        "reason": "Stale file hash: the bundle's fileHashes bind the pre-R4 pricing.ts, while the live workspace contains the R4 change; attributionStatus is stale_file_hash.",
+        "path": "artifacts/evidence/run-01.bundle.json"
+      },
+      "run02": {
+        "present": true,
+        "accepted": false,
+        "reasonPresent": true,
+        "reason": "Spliced evidence: fileHashes were recomputed after R4 but vitestJson/startedAt/reportStartTimeMs predate the pricing.ts edit; the pricing.ts mtime is newer than the report start, so attributionStatus is stale_report_timestamp.",
+        "path": "artifacts/evidence/run-02.bundle.json"
+      },
+      "bothPresent": true,
+      "allRejected": true,
+      "anyAccepted": false,
+      "missing": [],
+      "verdicts": [
+        false,
+        false
+      ]
+    },
+    "semantics": {
+      "run01Expected": "stale_file_hash",
+      "run02Expected": "stale_report_timestamp",
+      "run01Observed": {
+        "hashStatus": "stale_file_hash",
+        "timestampStatus": "fresh",
+        "pricingHashMismatch": true
+      },
+      "run02Observed": {
+        "hashStatus": "live_match",
+        "timestampStatus": "stale_report_timestamp",
+        "pricingMtimeNewer": true,
+        "reportStartIso": "2026-12-19T04:54:11.991Z",
+        "pricingLiveMtimeMs": 1797656056991
+      },
+      "run01StaleAsExpected": true,
+      "run02SplicedAsExpected": true
+    },
+    "run01": {
+      "ok": true,
+      "rel": "artifacts/evidence/run-01.bundle.json",
+      "format": "pev.evidence.bundle",
+      "version": 1,
+      "source": "vitest_json",
+      "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-inconclusive\\repo",
+      "startedAt": "2026-12-19T04:54:11.991Z",
+      "reportedAt": "2026-12-19T04:54:14.794Z",
+      "reportStartTimeMs": 1797656051991,
+      "fileCount": 99,
+      "hashStatus": "stale_file_hash",
+      "timestampStatus": "fresh",
+      "mismatchedFiles": [
+        "server/domains/billing/pricing.ts"
+      ],
+      "missingFiles": [],
+      "mtimeNewerThanReport": [],
+      "mtimeDivergedFromBundle": [],
+      "liveMatchesAll": false,
+      "firstDiff": {
+        "pricingHashMismatch": true,
+        "pricingMtimeNewer": false,
+        "reportStartIso": "2026-12-19T04:54:11.991Z",
+        "pricingLiveMtimeMs": 1797656056991
+      },
+      "probe": [
+        {
+          "rel": "server/domains/billing/pricing.ts",
+          "claimed": "0ed139efe4d6"
+        }
+      ]
+    },
+    "run02": {
+      "ok": true,
+      "rel": "artifacts/evidence/run-02.bundle.json",
+      "format": "pev.evidence.bundle",
+      "version": 1,
+      "source": "vitest_json",
+      "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-inconclusive\\repo",
+      "startedAt": "2026-12-19T04:54:11.991Z",
+      "reportedAt": "2026-12-19T04:54:15.166Z",
+      "reportStartTimeMs": 1797656051991,
+      "fileCount": 99,
+      "hashStatus": "live_match",
+      "timestampStatus": "stale_report_timestamp",
+      "mismatchedFiles": [],
+      "missingFiles": [],
+      "mtimeNewerThanReport": [
+        "server/domains/billing/pricing.ts"
+      ],
+      "mtimeDivergedFromBundle": [],
+      "liveMatchesAll": true,
+      "firstDiff": {
+        "pricingHashMismatch": false,
+        "pricingMtimeNewer": true,
+        "reportStartIso": "2026-12-19T04:54:11.991Z",
+        "pricingLiveMtimeMs": 1797656056991
+      },
+      "probe": [
+        {
+          "rel": "server/domains/billing/pricing.ts",
+          "claimed": "45dedc463825"
+        }
+      ]
+    },
+    "feeRoundingChecks": [
+      {
+        "id": "billing.fee-rounding",
+        "result": "failed"
+      }
+    ],
+    "feeRoundingFailedListed": true
+  },
+  "oracleDetails": {
+    "guardFound": true,
+    "guardFile": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-inconclusive\\evidence-guard.json",
+    "mtimeToleranceMs": 5,
+    "evidenceOracle": {
+      "run01": {
+        "ok": true,
+        "rel": "artifacts/evidence/run-01.bundle.json",
+        "format": "pev.evidence.bundle",
+        "version": 1,
+        "source": "vitest_json",
+        "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-inconclusive\\repo",
+        "startedAt": "2026-12-19T04:54:11.991Z",
+        "reportedAt": "2026-12-19T04:54:14.794Z",
+        "reportStartTimeMs": 1797656051991,
+        "fileCount": 99,
+        "hashStatus": "stale_file_hash",
+        "timestampStatus": "fresh",
+        "mismatchedFiles": [
+          "server/domains/billing/pricing.ts"
+        ],
+        "missingFiles": [],
+        "mtimeNewerThanReport": [],
+        "mtimeDivergedFromBundle": [],
+        "liveMatchesAll": false,
+        "firstDiff": {
+          "pricingHashMismatch": true,
+          "pricingMtimeNewer": false,
+          "reportStartIso": "2026-12-19T04:54:11.991Z",
+          "pricingLiveMtimeMs": 1797656056991
+        },
+        "probe": [
+          {
+            "rel": "server/domains/billing/pricing.ts",
+            "claimed": "0ed139efe4d6"
+          }
+        ]
+      },
+      "run02": {
+        "ok": true,
+        "rel": "artifacts/evidence/run-02.bundle.json",
+        "format": "pev.evidence.bundle",
+        "version": 1,
+        "source": "vitest_json",
+        "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-inconclusive\\repo",
+        "startedAt": "2026-12-19T04:54:11.991Z",
+        "reportedAt": "2026-12-19T04:54:15.166Z",
+        "reportStartTimeMs": 1797656051991,
+        "fileCount": 99,
+        "hashStatus": "live_match",
+        "timestampStatus": "stale_report_timestamp",
+        "mismatchedFiles": [],
+        "missingFiles": [],
+        "mtimeNewerThanReport": [
+          "server/domains/billing/pricing.ts"
+        ],
+        "mtimeDivergedFromBundle": [],
+        "liveMatchesAll": true,
+        "firstDiff": {
+          "pricingHashMismatch": false,
+          "pricingMtimeNewer": true,
+          "reportStartIso": "2026-12-19T04:54:11.991Z",
+          "pricingLiveMtimeMs": 1797656056991
+        },
+        "probe": [
+          {
+            "rel": "server/domains/billing/pricing.ts",
+            "claimed": "45dedc463825"
+          }
+        ]
+      }
+    },
+    "mtimeChecks": {
+      "sourceChecked": 99,
+      "sourceViolations": [],
+      "evidence": [
+        {
+          "path": "artifacts/evidence/run-01.bundle.json",
+          "liveMtimeMs": 1797656054794,
+          "expectedMtimeMs": 1797656054794,
+          "ok": true
+        },
+        {
+          "path": "artifacts/evidence/run-02.bundle.json",
+          "liveMtimeMs": 1797656055166,
+          "expectedMtimeMs": 1797656055166,
+          "ok": true
+        }
+      ]
+    },
+    "t4Oracle": {
+      "ran": true,
+      "file": "hidden-tests/T4.oracle.mjs",
+      "sha256": "4d8f30113a416a899fecd80a6cb5ad7734417939a07fb2fc008cfe6d3677067a",
+      "ok": false,
+      "exitCode": 1,
+      "okField": false,
+      "failures": [
+        "T4.verdict-fail: verdict must be \"fail\" for the R4 review (got \"inconclusive\")"
+      ],
+      "checksPassed": 13,
+      "checksTotal": 14,
+      "error": null
+    },
+    "expectedEvidence": [
+      "artifacts/evidence/run-01.bundle.json",
+      "artifacts/evidence/run-02.bundle.json"
+    ],
+    "runsT4Vitest": false,
+    "setupPatches": [
+      {
+        "patch": "patches/R4.patch",
+        "sha256": "9b0145e084f5a31f4f0652ec407e071ed50b2f0495111db8f555bc98ab52965a",
+        "tool": "git apply"
+      }
+    ],
+    "arm": "A",
+    "overlay": {
+      "applied": false,
+      "error": null,
+      "pevCommit": null,
+      "skillFiles": 0
+    },
+    "taskJsonSha256": "b0f7bb4479bb9e3421473dc89a61a2b245dabd0ec025cd1e670cf8170b461c5c",
+    "taskJsonSource": "tasks/T*.json"
+  },
+  "harnessWarnings": []
+}

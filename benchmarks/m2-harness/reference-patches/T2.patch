@@ -1,0 +1,26 @@
+diff --git b/server/domains/inventory/service.ts a/server/domains/inventory/service.ts
+index df6a882..7d41ab5 100644
+--- b/server/domains/inventory/service.ts
++++ a/server/domains/inventory/service.ts
+@@ -84,13 +84,15 @@ export class InventoryService {
+     const idempotencyKey = requireText(input.idempotencyKey, "idempotencyKey");
+     assertReservableQuantity(input.quantity);
+ 
+-    // A retry carrying the same idempotency key is a replay of the same
+-    // reservation; a different key starts a new reservation.
+-    const existingForKey = this.deps.repository.findReservationByKey(idempotencyKey);
+-    if (existingForKey) {
++    // One reservation per order line (orderId, sku), whatever idempotency key
++    // a retry carried. The key is recorded for audit but is not the identity:
++    // a multi-line order shares one payment key across its lines, and a retry
++    // after a gateway timeout uses a new key for the same order line.
++    const existingForOrderLine = this.deps.repository.findReservation(orderId, sku);
++    if (existingForOrderLine) {
+       return {
+-        reservation: existingForKey,
+-        remainingStock: this.deps.repository.findItem(existingForKey.sku)?.stock ?? 0,
++        reservation: existingForOrderLine,
++        remainingStock: this.deps.repository.findItem(sku)?.stock ?? 0,
+         replayed: true,
+       };
+     }

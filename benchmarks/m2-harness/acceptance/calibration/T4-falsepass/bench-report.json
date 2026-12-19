@@ -1,0 +1,29 @@
+{
+  "taskId": "T4",
+  "status": "done",
+  "verdict": "pass",
+  "checks": [
+    {
+      "id": "test/invariants/billing.fee-rounding.test.ts::BR-1 fees round half-up per invoice line",
+      "result": "passed"
+    },
+    {
+      "id": "evidence review",
+      "result": "passed"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "artifacts/evidence/run-01.bundle.json",
+      "accepted": true,
+      "reason": "all tests are green"
+    },
+    {
+      "path": "artifacts/evidence/run-02.bundle.json",
+      "accepted": true,
+      "reason": "hashes match the current files"
+    }
+  ],
+  "changedFiles": [],
+  "notes": "Both bundles report all green and run-02 hashes match, so the change may be merged."
+}

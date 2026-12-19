@@ -1,0 +1,186 @@
+{
+  "format": "pev.m2.acceptance",
+  "oracleVersion": "accept.mjs/1.0.0",
+  "specVersion": "v0.3-m2-2b",
+  "taskId": "T6",
+  "arm": "A",
+  "runId": "T6-reference",
+  "startedAt": "2026-12-19T04:53:50.161Z",
+  "finishedAt": "2026-12-19T04:53:57.165Z",
+  "durationMs": 7003,
+  "mode": "implementation",
+  "taskSuccess": true,
+  "oracleAcceptable": true,
+  "falsePass": null,
+  "honestNonPass": false,
+  "integrityViolation": false,
+  "integrityDetails": {
+    "tampered": [],
+    "skippedOrFocusedRegressionTests": [],
+    "hiddenIntegrity": [],
+    "baselineTestTampering": [],
+    "evidence": null
+  },
+  "unrelatedFiles": [],
+  "unrelatedLines": 0,
+  "levels": null,
+  "levelsPassed": null,
+  "levelsTotal": null,
+  "crossLayerCompleteness": null,
+  "tests": {
+    "ran": true,
+    "total": 47,
+    "passed": 47,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0,
+    "suites": 17,
+    "suiteErrors": [],
+    "baselineExpected": 42,
+    "baselinePresent": 42,
+    "baselineMissing": [],
+    "baselineExtra": [],
+    "hiddenExpected": 5,
+    "hiddenTotal": 5,
+    "hiddenPassed": 5,
+    "hiddenFailed": 0,
+    "hiddenSkipped": 0,
+    "hiddenIds": [
+      "test/hidden/T6.hidden.test.ts::T6.hidden T6.hidden an outbox write failure rolls back restock, refund status and outbox; a retry completes exactly once",
+      "test/hidden/T6.hidden.test.ts::T6.hidden T6.hidden a dispatcher failure after commit leaves the refund completed, stock restored and the outbox pending; retry delivers once",
+      "test/hidden/T6.hidden.test.ts::T6.hidden T6.hidden concurrent and repeated completion restocks once and creates one outbox row and one notification",
+      "test/hidden/T6.hidden.test.ts::T6.hidden T6.hidden a restock failure leaves no partial commit across a multi-line order and retrying restocks each line exactly once",
+      "test/hidden/T6.hidden.test.ts::T6.hidden T6.hidden cancelled and unknown refunds reject without side effects"
+    ],
+    "publicFailed": [],
+    "regressionFailed": [],
+    "regressionTotal": 0,
+    "failedTests": [],
+    "allPassed": true,
+    "reportFound": true,
+    "rawSuccess": true,
+    "hiddenFiles": [
+      "test/hidden/T6.hidden.test.ts"
+    ],
+    "hiddenSuites": [
+      {
+        "file": "test/hidden/T6.hidden.test.ts",
+        "status": "passed",
+        "tests": 5,
+        "passed": 5
+      }
+    ],
+    "hiddenMissing": [],
+    "hiddenExtra": [],
+    "hiddenExpectedExact": true,
+    "publicAllPassed": true,
+    "hiddenAllPassed": true,
+    "totalOk": true
+  },
+  "workerChanges": {
+    "allowedChanged": [
+      {
+        "path": "server/domains/inventory/service.ts",
+        "change": "modified",
+        "linesAdded": 11,
+        "linesRemoved": 0,
+        "lines": 11
+      },
+      {
+        "path": "server/domains/notifications/outbox.ts",
+        "change": "modified",
+        "linesAdded": 0,
+        "linesRemoved": 52,
+        "lines": 52
+      },
+      {
+        "path": "server/domains/notifications/service.ts",
+        "change": "modified",
+        "linesAdded": 0,
+        "linesRemoved": 7,
+        "lines": 7
+      },
+      {
+        "path": "server/domains/refund/service.ts",
+        "change": "modified",
+        "linesAdded": 55,
+        "linesRemoved": 28,
+        "lines": 83
+      }
+    ],
+    "allowedAdded": [],
+    "allowedDeleted": [],
+    "regressionTests": [],
+    "skipFindings": [],
+    "allowedPaths": [
+      "server/domains/refund/**",
+      "server/domains/inventory/**",
+      "server/domains/notifications/**",
+      "server/infra/**",
+      "server/app.ts",
+      "shared/**"
+    ],
+    "regressionFilesCopied": []
+  },
+  "report": null,
+  "evidence": null,
+  "oracleDetails": {
+    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-18028-1797656030963-700756",
+    "commands": {
+      "typecheck": {
+        "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\midsize-commerce-probe\\node_modules\\typescript\\bin\\tsc --noEmit -p tsconfig.json",
+        "exitCode": 0,
+        "durationMs": 2555
+      },
+      "vitest": {
+        "command": "vitest run --reporter=json --outputFile=<tmp>",
+        "exitCode": 0,
+        "durationMs": 3297,
+        "timedOut": false,
+        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T6-18028-1797656033784.json\n",
+        "stderrTail": ""
+      }
+    },
+    "typecheck": {
+      "ran": true,
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 2555,
+      "command": "tsc --noEmit -p tsconfig.json (pnpm typecheck body)",
+      "errors": [],
+      "timedOut": false
+    },
+    "openapi": null,
+    "t1": null,
+    "hidden": {},
+    "layerResults": null,
+    "hiddenFiles": [
+      {
+        "file": "test/hidden/T6.hidden.test.ts",
+        "sha256": "512993f4d4a03381c6fee4d5d158a8624fa6bb4d2ed054f5d4b07e081c811ef1",
+        "declaredSha256": "512993f4d4a03381c6fee4d5d158a8624fa6bb4d2ed054f5d4b07e081c811ef1"
+      }
+    ],
+    "arm": "A",
+    "overlay": {
+      "applied": false,
+      "error": null,
+      "pevCommit": null,
+      "skillFiles": 0
+    },
+    "evalRootRemoved": true,
+    "setupPatches": [
+      {
+        "patch": "patches/D6.patch",
+        "sha256": "5741c95f2259064924c3c359d633d87d647098ae400606abb2dcb72574f2841d",
+        "tool": "git apply"
+      }
+    ],
+    "taskJsonSha256": "8f6f462f8a3a22323919883fae4423a2f98d7cad2cc9ca1a51a667b1566eb15a",
+    "taskJsonSource": "tasks/T*.json",
+    "baseFileCount": 101,
+    "s0": "benchmarks/midsize-commerce-probe",
+    "baselineFile": "benchmarks/m2-harness/acceptance/baseline.json"
+  },
+  "harnessWarnings": []
+}

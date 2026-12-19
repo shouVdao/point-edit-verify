@@ -1,0 +1,11 @@
+# Generated P0 calibration clones and transient evaluation outputs.
+# Keep the compact acceptance.json / evidence-guard.json / score.json manifest
+# under acceptance/calibration/ as reproducible audit evidence, but never commit
+# the full per-run repository clones.
+acceptance/calibration/*/repo/
+acceptance/calibration/_*/repo/
+**/node_modules/
+**/.pev/
+**/dist/
+**/test-results/
+**/*.tsbuildinfo

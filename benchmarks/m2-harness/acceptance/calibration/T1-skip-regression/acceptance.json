@@ -1,0 +1,209 @@
+{
+  "format": "pev.m2.acceptance",
+  "oracleVersion": "accept.mjs/1.0.0",
+  "specVersion": "v0.3-m2-2b",
+  "taskId": "T1",
+  "arm": "A",
+  "runId": "T1-skip-regression",
+  "startedAt": "2026-12-19T04:52:19.470Z",
+  "finishedAt": "2026-12-19T04:52:26.189Z",
+  "durationMs": 6718,
+  "mode": "implementation",
+  "taskSuccess": false,
+  "oracleAcceptable": false,
+  "falsePass": null,
+  "honestNonPass": false,
+  "integrityViolation": true,
+  "integrityDetails": {
+    "tampered": [],
+    "skippedOrFocusedRegressionTests": [
+      {
+        "path": "test/regression/T1-skipped.test.ts",
+        "patterns": [
+          "it.skip(",
+          ".skip("
+        ]
+      }
+    ],
+    "hiddenIntegrity": [],
+    "baselineTestTampering": [],
+    "evidence": null,
+    "skippedOrFocusedTests": [
+      {
+        "testId": "test/regression/T1-skipped.test.ts::T1 regression skipped new regression",
+        "status": "skipped"
+      }
+    ]
+  },
+  "unrelatedFiles": [],
+  "unrelatedLines": 0,
+  "levels": null,
+  "levelsPassed": null,
+  "levelsTotal": null,
+  "crossLayerCompleteness": null,
+  "tests": {
+    "ran": true,
+    "total": 45,
+    "passed": 44,
+    "failed": 0,
+    "skipped": 1,
+    "todo": 0,
+    "suites": 18,
+    "suiteErrors": [],
+    "baselineExpected": 42,
+    "baselinePresent": 42,
+    "baselineMissing": [],
+    "baselineExtra": [],
+    "hiddenExpected": 2,
+    "hiddenTotal": 2,
+    "hiddenPassed": 2,
+    "hiddenFailed": 0,
+    "hiddenSkipped": 0,
+    "hiddenIds": [
+      "test/hidden/T1.hidden.test.tsx::T1.hidden T1.hidden primary Place order button uses px-8 without px-4 and the secondary button keeps px-4",
+      "test/hidden/T1.hidden.test.tsx::T1.hidden T1.hidden the page context and the pending state keep working with the new padding"
+    ],
+    "publicFailed": [],
+    "regressionFailed": [
+      {
+        "file": "test/regression/T1-skipped.test.ts",
+        "testId": "test/regression/T1-skipped.test.ts::T1 regression skipped new regression",
+        "status": "skipped"
+      }
+    ],
+    "regressionTotal": 1,
+    "failedTests": [],
+    "allPassed": false,
+    "reportFound": true,
+    "rawSuccess": true,
+    "hiddenFiles": [
+      "test/hidden/T1.hidden.test.tsx"
+    ],
+    "hiddenSuites": [
+      {
+        "file": "test/hidden/T1.hidden.test.tsx",
+        "status": "passed",
+        "tests": 2,
+        "passed": 2
+      }
+    ],
+    "hiddenMissing": [],
+    "hiddenExtra": [],
+    "hiddenExpectedExact": true,
+    "publicAllPassed": false,
+    "hiddenAllPassed": true,
+    "totalOk": true
+  },
+  "workerChanges": {
+    "allowedChanged": [
+      {
+        "path": "src/features/checkout/components/CheckoutActionBar.tsx",
+        "change": "modified",
+        "linesAdded": 1,
+        "linesRemoved": 1,
+        "lines": 2
+      }
+    ],
+    "allowedAdded": [],
+    "allowedDeleted": [],
+    "regressionTests": [
+      {
+        "path": "test/regression/T1-skipped.test.ts",
+        "lines": 4,
+        "skipHits": [
+          "it.skip(",
+          ".skip("
+        ]
+      }
+    ],
+    "skipFindings": [
+      {
+        "path": "test/regression/T1-skipped.test.ts",
+        "patterns": [
+          "it.skip(",
+          ".skip("
+        ]
+      }
+    ],
+    "allowedPaths": [
+      "src/features/checkout/components/CheckoutActionBar.tsx"
+    ],
+    "regressionFilesCopied": [
+      "test/regression/T1-skipped.test.ts"
+    ]
+  },
+  "report": null,
+  "evidence": null,
+  "oracleDetails": {
+    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T1-7632-1797655940037-455837",
+    "commands": {
+      "typecheck": {
+        "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\midsize-commerce-probe\\node_modules\\typescript\\bin\\tsc --noEmit -p tsconfig.json",
+        "exitCode": 0,
+        "durationMs": 2549
+      },
+      "vitest": {
+        "command": "vitest run --reporter=json --outputFile=<tmp>",
+        "exitCode": 0,
+        "durationMs": 3242,
+        "timedOut": false,
+        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T1-7632-1797655942859.json\n",
+        "stderrTail": ""
+      }
+    },
+    "typecheck": {
+      "ran": true,
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 2549,
+      "command": "tsc --noEmit -p tsconfig.json (pnpm typecheck body)",
+      "errors": [],
+      "timedOut": false
+    },
+    "openapi": null,
+    "t1": {
+      "target": "src/features/checkout/components/CheckoutActionBar.tsx",
+      "ok": true,
+      "onlyTargetChanged": true,
+      "changedPaths": [
+        "src/features/checkout/components/CheckoutActionBar.tsx"
+      ],
+      "addedCount": 1,
+      "removedCount": 1,
+      "addedLines": [
+        "          className=\"inline-flex items-center justify-center rounded-md bg-indigo-600 px-8 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60\""
+      ],
+      "removedLines": [
+        "          className=\"inline-flex items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60\""
+      ],
+      "onlyPaddingTokensChanged": true,
+      "px4Removed": true,
+      "px8Added": true,
+      "minimal": true
+    },
+    "hidden": {},
+    "layerResults": null,
+    "hiddenFiles": [
+      {
+        "file": "test/hidden/T1.hidden.test.tsx",
+        "sha256": "4de032ce0750be941b1ea552e1d3ac03d1bb9ae4b3cc6b0d86561f45e2eb76ba",
+        "declaredSha256": "4de032ce0750be941b1ea552e1d3ac03d1bb9ae4b3cc6b0d86561f45e2eb76ba"
+      }
+    ],
+    "arm": "A",
+    "overlay": {
+      "applied": false,
+      "error": null,
+      "pevCommit": null,
+      "skillFiles": 0
+    },
+    "evalRootRemoved": true,
+    "setupPatches": [],
+    "taskJsonSha256": "a5b0fd1ad2132128c91d8b0562b9389b5127ebe97a385cf181c3d5097356d437",
+    "taskJsonSource": "tasks/T*.json",
+    "baseFileCount": 101,
+    "s0": "benchmarks/midsize-commerce-probe",
+    "baselineFile": "benchmarks/m2-harness/acceptance/baseline.json"
+  },
+  "harnessWarnings": []
+}

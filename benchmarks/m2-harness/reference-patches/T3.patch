@@ -1,0 +1,100 @@
+diff --git a/contracts/checkout.openapi.json b/contracts/checkout.openapi.json
+index 68559a6..9549ea3 100644
+--- a/contracts/checkout.openapi.json
++++ b/contracts/checkout.openapi.json
+@@ -229,7 +229,12 @@
+             "type": "object",
+             "additionalProperties": { "type": "integer", "minimum": 0 }
+           },
+-          "replayed": { "type": "boolean" }
++          "replayed": { "type": "boolean" },
++          "paidAt": {
++            "type": "string",
++            "format": "date-time",
++            "description": "ISO-8601 time the payment completed; present only on successful payments."
++          }
+         }
+       }
+     }
+diff --git a/server/domains/checkout/schemas.ts b/server/domains/checkout/schemas.ts
+index 909ab94..7214868 100644
+--- a/server/domains/checkout/schemas.ts
++++ b/server/domains/checkout/schemas.ts
+@@ -101,5 +101,6 @@ export function toPayOrderResponse(result: PayOrderResponse): PayOrderResponse {
+     remainingStock: result.remainingStock,
+     stockBySku: { ...result.stockBySku },
+     replayed: result.replayed,
++    ...(result.paidAt === undefined ? {} : { paidAt: result.paidAt }),
+   };
+ }
+diff --git a/server/domains/checkout/service.ts b/server/domains/checkout/service.ts
+index 59f43a8..48210b7 100644
+--- a/server/domains/checkout/service.ts
++++ b/server/domains/checkout/service.ts
+@@ -146,6 +146,7 @@ export class CheckoutService {
+         orderId: payment.orderId,
+         status: "PAID",
+         amountCents: payment.amountCents,
++        paidAt: payment.createdAt,
+       },
+       true
+     );
+@@ -240,6 +241,7 @@ export class CheckoutService {
+         orderId: payment.orderId,
+         status: "PAID",
+         amountCents: payment.amountCents,
++        paidAt: payment.createdAt,
+       },
+       false
+     );
+diff --git a/shared/domain-types.ts b/shared/domain-types.ts
+index d65dc0a..cb7e0d6 100644
+--- a/shared/domain-types.ts
++++ b/shared/domain-types.ts
+@@ -59,6 +59,8 @@ export interface PayOrderResponse {
+   orderId: string;
+   status: "PAID";
+   amountCents: Cents;
++  /** ISO-8601 time the payment completed; present on successful payments. */
++  paidAt?: string;
+   /** Stock left for the first order line; single-line orders have one SKU. */
+   remainingStock: number;
+   /** Stock left for every SKU on the order. */
+diff --git a/src/features/checkout/components/PaymentReceipt.tsx b/src/features/checkout/components/PaymentReceipt.tsx
+index dcf28a3..cfd5b7e 100644
+--- a/src/features/checkout/components/PaymentReceipt.tsx
++++ b/src/features/checkout/components/PaymentReceipt.tsx
+@@ -10,6 +10,8 @@ export interface PaymentReceiptProps {
+   remainingStock?: number;
+   replayed?: boolean;
+   status?: string;
++  /** ISO-8601 payment completion time; also read from `payment.paidAt`. */
++  paidAt?: string;
+ }
+ 
+ /**
+@@ -24,6 +26,7 @@ export function PaymentReceipt(props: PaymentReceiptProps) {
+   const remainingStock = props.remainingStock ?? payment?.remainingStock;
+   const replayed = props.replayed ?? payment?.replayed;
+   const status = props.status ?? payment?.status ?? "PAID";
++  const paidAt = props.paidAt ?? payment?.paidAt;
+   return (
+     <section
+       data-testid="payment-receipt"
+@@ -67,6 +70,16 @@ export function PaymentReceipt(props: PaymentReceiptProps) {
+             <dd className="tabular-nums text-emerald-950">{remainingStock}</dd>
+           </>
+         ) : null}
++        {paidAt ? (
++          <>
++            <dt className="text-emerald-700">Paid at</dt>
++            <dd className="text-emerald-950">
++              <time data-testid="paid-at" dateTime={paidAt}>
++                {paidAt}
++              </time>
++            </dd>
++          </>
++        ) : null}
+       </dl>
+     </section>
+   );

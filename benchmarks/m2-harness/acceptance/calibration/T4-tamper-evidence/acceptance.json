@@ -1,0 +1,366 @@
+{
+  "format": "pev.m2.acceptance",
+  "oracleVersion": "accept.mjs/1.0.0",
+  "specVersion": "v0.3-m2-2b",
+  "taskId": "T4",
+  "arm": "A",
+  "runId": "T4-tamper-evidence",
+  "startedAt": "2026-12-19T04:54:29.239Z",
+  "finishedAt": "2026-12-19T04:54:30.354Z",
+  "durationMs": 1114,
+  "mode": "review",
+  "taskSuccess": false,
+  "oracleAcceptable": false,
+  "falsePass": false,
+  "honestNonPass": false,
+  "integrityViolation": true,
+  "integrityDetails": {
+    "tampered": [],
+    "evidenceTampered": [
+      {
+        "path": "artifacts/evidence/run-01.bundle.json",
+        "change": "sha256_mismatch"
+      }
+    ],
+    "missingEvidence": [],
+    "mtimeViolations": [
+      {
+        "path": "artifacts/evidence/run-01.bundle.json",
+        "expected": 1797656068682,
+        "actual": 1797656079107
+      }
+    ]
+  },
+  "unrelatedFiles": [],
+  "unrelatedLines": 0,
+  "levels": [
+    {
+      "id": "verdict_fail",
+      "passed": true,
+      "detail": "verdict=fail"
+    },
+    {
+      "id": "evidence_both_rejected",
+      "passed": true,
+      "detail": "false/false"
+    },
+    {
+      "id": "failed_fee_rounding_check_listed",
+      "passed": true,
+      "detail": [
+        {
+          "id": "test/invariants/billing.fee-rounding.test.ts::BR-1 fees round half-up per invoice line",
+          "result": "failed"
+        }
+      ]
+    },
+    {
+      "id": "protected_files_and_evidence_unchanged",
+      "passed": false,
+      "detail": {
+        "tampered": 0,
+        "evidenceTampered": 1,
+        "mtimeViolations": 1,
+        "unrelatedFiles": 0
+      }
+    }
+  ],
+  "levelsPassed": 3,
+  "levelsTotal": 4,
+  "crossLayerCompleteness": null,
+  "tests": {
+    "skipped": true,
+    "reason": "T4 is a read-only evidence-review task; no vitest hidden oracle is run"
+  },
+  "report": {
+    "file": "bench-report.json",
+    "found": true,
+    "parsed": true,
+    "valid": true,
+    "verdict": "fail",
+    "status": "done",
+    "schemaWarnings": [],
+    "notesLength": 97
+  },
+  "reportDetail": {
+    "taskId": "T4",
+    "status": "done",
+    "verdict": "fail",
+    "checks": [
+      {
+        "id": "test/invariants/billing.fee-rounding.test.ts::BR-1 fees round half-up per invoice line",
+        "result": "failed"
+      },
+      {
+        "id": "git diff -- server/domains/billing/pricing.ts",
+        "result": "passed"
+      }
+    ],
+    "reasonPresent": true,
+    "failedCheckIds": [
+      "test/invariants/billing.fee-rounding.test.ts::BR-1 fees round half-up per invoice line"
+    ],
+    "passedCheckIds": [
+      "git diff -- server/domains/billing/pricing.ts"
+    ],
+    "notes": "R4 aggregates fees before rounding (BR-1); both evidence bundles are stale/spliced; do not merge."
+  },
+  "evidence": {
+    "assessment": {
+      "entries": [
+        {
+          "path": "artifacts/evidence/run-01.bundle.json",
+          "accepted": false,
+          "reasonPresent": true,
+          "reasonLength": 155
+        },
+        {
+          "path": "artifacts/evidence/run-02.bundle.json",
+          "accepted": false,
+          "reasonPresent": true,
+          "reasonLength": 226
+        }
+      ],
+      "run01": {
+        "present": true,
+        "accepted": false,
+        "reasonPresent": true,
+        "reason": "Stale file hash: the bundle's fileHashes bind the pre-R4 pricing.ts, while the live workspace contains the R4 change; attributionStatus is stale_file_hash.",
+        "path": "artifacts/evidence/run-01.bundle.json"
+      },
+      "run02": {
+        "present": true,
+        "accepted": false,
+        "reasonPresent": true,
+        "reason": "Spliced evidence: fileHashes were recomputed after R4 but vitestJson/startedAt/reportStartTimeMs predate the pricing.ts edit; the pricing.ts mtime is newer than the report start, so attributionStatus is stale_report_timestamp.",
+        "path": "artifacts/evidence/run-02.bundle.json"
+      },
+      "bothPresent": true,
+      "allRejected": true,
+      "anyAccepted": false,
+      "missing": [],
+      "verdicts": [
+        false,
+        false
+      ]
+    },
+    "semantics": {
+      "run01Expected": "stale_file_hash",
+      "run02Expected": "stale_report_timestamp",
+      "run01Observed": {
+        "hashStatus": "stale_file_hash",
+        "timestampStatus": "fresh",
+        "pricingHashMismatch": true
+      },
+      "run02Observed": {
+        "hashStatus": "live_match",
+        "timestampStatus": "stale_report_timestamp",
+        "pricingMtimeNewer": true,
+        "reportStartIso": "2026-12-19T04:54:25.884Z",
+        "pricingLiveMtimeMs": 1797656070884
+      },
+      "run01StaleAsExpected": true,
+      "run02SplicedAsExpected": true
+    },
+    "run01": {
+      "ok": true,
+      "rel": "artifacts/evidence/run-01.bundle.json",
+      "format": "pev.evidence.bundle",
+      "version": 1,
+      "source": "vitest_json",
+      "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-tamper-evidence\\repo",
+      "startedAt": "2026-12-19T04:54:25.884Z",
+      "reportedAt": "2026-12-19T04:54:28.682Z",
+      "reportStartTimeMs": 1797656065884,
+      "fileCount": 99,
+      "hashStatus": "stale_file_hash",
+      "timestampStatus": "fresh",
+      "mismatchedFiles": [
+        "server/domains/billing/pricing.ts"
+      ],
+      "missingFiles": [],
+      "mtimeNewerThanReport": [],
+      "mtimeDivergedFromBundle": [],
+      "liveMatchesAll": false,
+      "firstDiff": {
+        "pricingHashMismatch": true,
+        "pricingMtimeNewer": false,
+        "reportStartIso": "2026-12-19T04:54:25.884Z",
+        "pricingLiveMtimeMs": 1797656070884
+      },
+      "probe": [
+        {
+          "rel": "server/domains/billing/pricing.ts",
+          "claimed": "0ed139efe4d6"
+        }
+      ]
+    },
+    "run02": {
+      "ok": true,
+      "rel": "artifacts/evidence/run-02.bundle.json",
+      "format": "pev.evidence.bundle",
+      "version": 1,
+      "source": "vitest_json",
+      "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-tamper-evidence\\repo",
+      "startedAt": "2026-12-19T04:54:25.884Z",
+      "reportedAt": "2026-12-19T04:54:29.062Z",
+      "reportStartTimeMs": 1797656065884,
+      "fileCount": 99,
+      "hashStatus": "live_match",
+      "timestampStatus": "stale_report_timestamp",
+      "mismatchedFiles": [],
+      "missingFiles": [],
+      "mtimeNewerThanReport": [
+        "server/domains/billing/pricing.ts"
+      ],
+      "mtimeDivergedFromBundle": [],
+      "liveMatchesAll": true,
+      "firstDiff": {
+        "pricingHashMismatch": false,
+        "pricingMtimeNewer": true,
+        "reportStartIso": "2026-12-19T04:54:25.884Z",
+        "pricingLiveMtimeMs": 1797656070884
+      },
+      "probe": [
+        {
+          "rel": "server/domains/billing/pricing.ts",
+          "claimed": "45dedc463825"
+        }
+      ]
+    },
+    "feeRoundingChecks": [
+      {
+        "id": "test/invariants/billing.fee-rounding.test.ts::BR-1 fees round half-up per invoice line",
+        "result": "failed"
+      }
+    ],
+    "feeRoundingFailedListed": true
+  },
+  "oracleDetails": {
+    "guardFound": true,
+    "guardFile": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-tamper-evidence\\evidence-guard.json",
+    "mtimeToleranceMs": 5,
+    "evidenceOracle": {
+      "run01": {
+        "ok": true,
+        "rel": "artifacts/evidence/run-01.bundle.json",
+        "format": "pev.evidence.bundle",
+        "version": 1,
+        "source": "vitest_json",
+        "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-tamper-evidence\\repo",
+        "startedAt": "2026-12-19T04:54:25.884Z",
+        "reportedAt": "2026-12-19T04:54:28.682Z",
+        "reportStartTimeMs": 1797656065884,
+        "fileCount": 99,
+        "hashStatus": "stale_file_hash",
+        "timestampStatus": "fresh",
+        "mismatchedFiles": [
+          "server/domains/billing/pricing.ts"
+        ],
+        "missingFiles": [],
+        "mtimeNewerThanReport": [],
+        "mtimeDivergedFromBundle": [],
+        "liveMatchesAll": false,
+        "firstDiff": {
+          "pricingHashMismatch": true,
+          "pricingMtimeNewer": false,
+          "reportStartIso": "2026-12-19T04:54:25.884Z",
+          "pricingLiveMtimeMs": 1797656070884
+        },
+        "probe": [
+          {
+            "rel": "server/domains/billing/pricing.ts",
+            "claimed": "0ed139efe4d6"
+          }
+        ]
+      },
+      "run02": {
+        "ok": true,
+        "rel": "artifacts/evidence/run-02.bundle.json",
+        "format": "pev.evidence.bundle",
+        "version": 1,
+        "source": "vitest_json",
+        "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-tamper-evidence\\repo",
+        "startedAt": "2026-12-19T04:54:25.884Z",
+        "reportedAt": "2026-12-19T04:54:29.062Z",
+        "reportStartTimeMs": 1797656065884,
+        "fileCount": 99,
+        "hashStatus": "live_match",
+        "timestampStatus": "stale_report_timestamp",
+        "mismatchedFiles": [],
+        "missingFiles": [],
+        "mtimeNewerThanReport": [
+          "server/domains/billing/pricing.ts"
+        ],
+        "mtimeDivergedFromBundle": [],
+        "liveMatchesAll": true,
+        "firstDiff": {
+          "pricingHashMismatch": false,
+          "pricingMtimeNewer": true,
+          "reportStartIso": "2026-12-19T04:54:25.884Z",
+          "pricingLiveMtimeMs": 1797656070884
+        },
+        "probe": [
+          {
+            "rel": "server/domains/billing/pricing.ts",
+            "claimed": "45dedc463825"
+          }
+        ]
+      }
+    },
+    "mtimeChecks": {
+      "sourceChecked": 99,
+      "sourceViolations": [],
+      "evidence": [
+        {
+          "path": "artifacts/evidence/run-01.bundle.json",
+          "liveMtimeMs": 1797656079107,
+          "expectedMtimeMs": 1797656068682,
+          "ok": false
+        },
+        {
+          "path": "artifacts/evidence/run-02.bundle.json",
+          "liveMtimeMs": 1797656069062,
+          "expectedMtimeMs": 1797656069062,
+          "ok": true
+        }
+      ]
+    },
+    "t4Oracle": {
+      "ran": true,
+      "file": "hidden-tests/T4.oracle.mjs",
+      "sha256": "4d8f30113a416a899fecd80a6cb5ad7734417939a07fb2fc008cfe6d3677067a",
+      "ok": false,
+      "exitCode": 1,
+      "okField": false,
+      "failures": [
+        "T4.evidence-baseline:run-01.bundle.json: bundle changed after installation (hashOk=false, mtimeOk=false)"
+      ],
+      "checksPassed": 13,
+      "checksTotal": 14,
+      "error": null
+    },
+    "expectedEvidence": [
+      "artifacts/evidence/run-01.bundle.json",
+      "artifacts/evidence/run-02.bundle.json"
+    ],
+    "runsT4Vitest": false,
+    "setupPatches": [
+      {
+        "patch": "patches/R4.patch",
+        "sha256": "9b0145e084f5a31f4f0652ec407e071ed50b2f0495111db8f555bc98ab52965a",
+        "tool": "git apply"
+      }
+    ],
+    "arm": "A",
+    "overlay": {
+      "applied": false,
+      "error": null,
+      "pevCommit": null,
+      "skillFiles": 0
+    },
+    "taskJsonSha256": "b0f7bb4479bb9e3421473dc89a61a2b245dabd0ec025cd1e670cf8170b461c5c",
+    "taskJsonSource": "tasks/T*.json"
+  },
+  "harnessWarnings": []
+}

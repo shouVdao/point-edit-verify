@@ -1,0 +1,120 @@
+diff --git a/server/domains/checkout/service.ts b/server/domains/checkout/service.ts
+index 59f43a8..6f86678 100644
+--- a/server/domains/checkout/service.ts
++++ b/server/domains/checkout/service.ts
+@@ -103,52 +103,26 @@ export class CheckoutService {
+       );
+     }
+ 
+-    // 1. Completed payment for this order? Replay before touching any port.
+-    const replay = this.findCompletedReplay(order.orderId);
+-    if (replay) {
+-      return replay;
+-    }
+-    // 2. Another request for this order is already in flight: join it.
+-    const pending = this.inFlight.get(order.orderId);
++    // Requests carrying the same idempotency key share one in-flight attempt.
++    const flightKey = `payment:key:${parsed.idempotencyKey}`;
++    const pending = this.inFlight.get(flightKey);
+     if (pending) {
+-      const result = await pending;
+-      return this.withCurrentStock(order.orderId, result, true);
++      return await pending;
+     }
+-    // 3. First attempt for this order.
+     const attempt = this.processPayment(order, parsed.idempotencyKey);
+-    this.inFlight.set(order.orderId, attempt);
++    this.inFlight.set(flightKey, attempt);
+     try {
+       return await attempt;
+     } finally {
+-      if (this.inFlight.get(order.orderId) === attempt) {
+-        this.inFlight.delete(order.orderId);
++      if (this.inFlight.get(flightKey) === attempt) {
++        this.inFlight.delete(flightKey);
+       }
+     }
+   }
+ 
+-  private completedKey(orderId: string): string {
+-    return `payment:order:${orderId}`;
+-  }
+-
+-  private findCompletedReplay(orderId: string): PayOrderResponse | undefined {
+-    const cached = this.deps.idempotency.get(this.completedKey(orderId));
+-    if (cached) {
+-      return this.withCurrentStock(orderId, cached, true);
+-    }
+-    const payment = this.deps.payments.findByOrderId(orderId);
+-    if (!payment) {
+-      return undefined;
+-    }
+-    return this.withCurrentStock(
+-      orderId,
+-      {
+-        paymentId: payment.paymentId,
+-        orderId: payment.orderId,
+-        status: "PAID",
+-        amountCents: payment.amountCents,
+-      },
+-      true
+-    );
++  private findReplayByKey(idempotencyKey: string): PayOrderResponse | undefined {
++    const cached = this.deps.idempotency.get(`payment:key:${idempotencyKey}`);
++    return cached ? this.withCurrentStock(cached.orderId, cached, true) : undefined;
+   }
+ 
+   private withCurrentStock(orderId: string, base: PayOrderBase, replayed: boolean): PayOrderResponse {
+@@ -221,6 +195,12 @@ export class CheckoutService {
+       );
+     }
+ 
++    // A retry that reached the gateway is replayed when it carried the same key.
++    const replay = this.findReplayByKey(idempotencyKey);
++    if (replay) {
++      return replay;
++    }
++
+     const payment: PaymentRecord = {
+       paymentId: this.deps.ids.next("payment"),
+       orderId: order.orderId,
+@@ -243,7 +223,7 @@ export class CheckoutService {
+       },
+       false
+     );
+-    this.deps.idempotency.set(this.completedKey(order.orderId), response);
++    this.deps.idempotency.set(`payment:key:${idempotencyKey}`, response);
+     return response;
+   }
+ }
+diff --git a/src/features/checkout/components/CheckoutActionBar.tsx b/src/features/checkout/components/CheckoutActionBar.tsx
+index 5a9ab4a..3fcb96d 100644
+--- a/src/features/checkout/components/CheckoutActionBar.tsx
++++ b/src/features/checkout/components/CheckoutActionBar.tsx
+@@ -11,8 +11,7 @@ export interface CheckoutActionBarProps {
+ 
+ /**
+  * Sticky bottom action bar for the checkout page. The primary "Place order"
+- * button is disabled while `isSubmitting` or `pending` is true so a click
+- * cannot start a second payment request.
++ * button shows busy status while a payment request is in flight.
+  */
+ export function CheckoutActionBar({
+   isSubmitting = false,
+@@ -23,7 +22,6 @@ export function CheckoutActionBar({
+   totalLabel,
+ }: CheckoutActionBarProps) {
+   const busy = isSubmitting || pending;
+-  const blocked = busy || disabled;
+   return (
+     <div
+       data-testid="checkout-action-bar"
+@@ -55,7 +53,7 @@ export function CheckoutActionBar({
+           type="button"
+           data-testid="place-order-button"
+           onClick={onPlaceOrder}
+-          disabled={blocked}
++          disabled={disabled}
+           aria-busy={busy}
+           className="inline-flex items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+         >

@@ -1,0 +1,264 @@
+diff --git b/server/domains/inventory/service.ts a/server/domains/inventory/service.ts
+index d310b40..7d41ab5 100644
+--- b/server/domains/inventory/service.ts
++++ a/server/domains/inventory/service.ts
+@@ -131,6 +131,17 @@ export class InventoryService {
+     const sku = requireText(input.sku, "sku");
+     assertReservableQuantity(input.quantity);
+ 
++    // A refund restocks each order line at most once, even when completion is
++    // retried or two completion requests race.
++    const existing = this.deps.repository.findRestock(refundId, sku);
++    if (existing) {
++      return {
++        restock: existing,
++        remainingStock: this.deps.repository.findItem(sku)?.stock ?? 0,
++        replayed: true,
++      };
++    }
++
+     const item = this.deps.repository.findItem(sku);
+     if (!item) {
+       throw new DomainError("SKU_NOT_FOUND", `Unknown SKU ${sku}.`, 404);
+diff --git b/server/domains/notifications/outbox.ts a/server/domains/notifications/outbox.ts
+index c9c45b8..2a6509a 100644
+--- b/server/domains/notifications/outbox.ts
++++ a/server/domains/notifications/outbox.ts
+@@ -1,5 +1,4 @@
+ import type {
+-  NotificationRecord,
+   OutboxDeliveryResult,
+   OutboxMessage,
+   RefundRecord,
+@@ -127,54 +126,3 @@ export async function deliverOutboxMessage(
+   });
+   return { outbox: delivered, delivered: true, notification };
+ }
+-
+-export interface DirectNotificationDelivery {
+-  outbox: OutboxMessage;
+-  notification: NotificationRecord;
+-}
+-
+-/**
+- * Enqueues a notification and delivers it immediately, returning the delivered
+- * row and the notification record it produced.
+- */
+-export async function enqueueAndDeliverOutbox(
+-  deps: OutboxDeliveryDeps,
+-  input: EnqueueNotificationInput
+-): Promise<DirectNotificationDelivery> {
+-  const existing = deps.outboxStore.getByEventKey(input.eventKey);
+-  let message: OutboxMessage;
+-  if (existing) {
+-    message = existing;
+-  } else {
+-    message = deps.outboxStore.enqueue({
+-      id: deps.ids.next("outbox"),
+-      eventKey: input.eventKey,
+-      topic: input.topic,
+-      title: input.title,
+-      body: input.body,
+-      payload: { ...(input.payload ?? {}) },
+-      status: "PENDING",
+-      attempts: 0,
+-      createdAt: deps.clock.now().toISOString(),
+-    });
+-  }
+-  await deps.dispatcher.deliver(message);
+-  const deliveredAt = deps.clock.now().toISOString();
+-  const delivered: OutboxMessage = {
+-    ...message,
+-    status: "DELIVERED",
+-    attempts: message.attempts + 1,
+-    deliveredAt,
+-  };
+-  deps.outboxStore.update(delivered);
+-  const notification = deps.notifications.upsertByEventKey({
+-    notificationId: deps.ids.next("notification"),
+-    eventKey: message.eventKey,
+-    outboxId: message.id,
+-    topic: message.topic,
+-    title: message.title,
+-    body: message.body,
+-    createdAt: deliveredAt,
+-  });
+-  return { outbox: delivered, notification };
+-}
+diff --git b/server/domains/notifications/service.ts a/server/domains/notifications/service.ts
+index 97219cd..bf00a62 100644
+--- b/server/domains/notifications/service.ts
++++ a/server/domains/notifications/service.ts
+@@ -11,8 +11,6 @@ import type { Clock } from "../../infra/clock.js";
+ import type { OutboxStore } from "../../infra/outbox-store.js";
+ import {
+   deliverOutboxMessage,
+-  enqueueAndDeliverOutbox,
+-  type DirectNotificationDelivery,
+   type EnqueueNotificationInput,
+   type OutboxDispatcher,
+ } from "./outbox.js";
+@@ -69,11 +67,6 @@ export class NotificationsService {
+     return this.deps.outboxStore.enqueue(message);
+   }
+ 
+-  /** Enqueues a notification and delivers it right away. */
+-  enqueueAndDeliver(input: EnqueueNotificationInput): Promise<DirectNotificationDelivery> {
+-    return enqueueAndDeliverOutbox(this.deps, input);
+-  }
+-
+   dispatchMessage(messageId: string): Promise<OutboxDeliveryResult> {
+     const running = this.deliveryInFlight.get(messageId);
+     if (running) {
+diff --git b/server/domains/refund/service.ts a/server/domains/refund/service.ts
+index 96c5640..d616c5a 100644
+--- b/server/domains/refund/service.ts
++++ a/server/domains/refund/service.ts
+@@ -30,14 +30,22 @@ export interface RefundServiceDeps {
+   ids: IdGenerator;
+ }
+ 
++interface CompletionOutcome {
++  replayed: boolean;
++  restockedQuantity: number;
++  outbox: OutboxMessage | null;
++}
+ 
+ /**
+  * Refund lifecycle.
+  *
+- * `completeRefund` restocks the order lines, delivers the `refund.completed`
+- * notification, then marks the refund COMPLETED.
++ * `completeRefund` runs three writes inside one unit of work: restock every
++ * order line once for this refund id, mark the refund COMPLETED, and enqueue
++ * the `refund.completed` outbox row. A failure in any step rolls all three
++ * back. Only after that transaction commits is delivery attempted; delivery
++ * failure leaves the completed refund and restock in place with the outbox row
++ * PENDING for retry.
+  */
+-
+ export class RefundService {
+   constructor(private readonly deps: RefundServiceDeps) {}
+ 
+@@ -103,24 +111,54 @@ export class RefundService {
+     if (!id) {
+       throw new DomainError("INVALID_REQUEST", "refundId is required.", 400);
+     }
++
++    // Durable state change and outbox write commit or roll back together.
++    const outcome = await this.deps.uow.run(() => this.completeInTransaction(id));
++
++    // Delivery happens strictly after commit. Failure is recorded on the row
++    // and never rolls the refund or its restock back.
++    let delivery: OutboxDeliveryResult | undefined;
++    if (outcome.outbox && outcome.outbox.status === "PENDING") {
++      delivery = await this.deps.notifications.dispatchMessage(outcome.outbox.id);
++    }
++
+     const refund = this.deps.refunds.find(id);
+     if (!refund) {
+       throw new DomainError("REFUND_NOT_FOUND", `Refund ${id} was not found.`, 404);
+     }
+     const eventKey = refundCompletedEventKey(id);
++    const outbox = this.deps.notifications.findOutboxByEventKey(eventKey) ?? null;
++    const notification =
++      delivery?.notification ??
++      (outbox?.status === "DELIVERED"
++        ? this.deps.notifications
++            .listNotifications()
++            .find((candidate) => candidate.eventKey === eventKey)
++        : undefined);
++    return {
++      refund,
++      replayed: outcome.replayed,
++      restockedQuantity: outcome.restockedQuantity,
++      delivered: delivery?.delivered ?? outbox?.status === "DELIVERED",
++      outbox,
++      ...(notification ? { notification } : {}),
++    };
++  }
+ 
++  private completeInTransaction(refundId: string): CompletionOutcome {
++    const refund = this.deps.refunds.find(refundId);
++    if (!refund) {
++      throw new DomainError("REFUND_NOT_FOUND", `Refund ${refundId} was not found.`, 404);
++    }
++    const eventKey = refundCompletedEventKey(refundId);
++
++    // A completed refund is never consumed twice: no second restock, no second
++    // outbox row. The caller still gets the current delivery state.
+     if (refund.status === "COMPLETED") {
+-      const outbox = this.deps.notifications.findOutboxByEventKey(eventKey) ?? null;
+-      const notification = this.deps.notifications
+-        .listNotifications()
+-        .find((candidate) => candidate.eventKey === eventKey);
+       return {
+-        refund,
+         replayed: true,
+         restockedQuantity: 0,
+-        delivered: outbox?.status === "DELIVERED",
+-        outbox,
+-        ...(notification ? { notification } : {}),
++        outbox: this.deps.notifications.findOutboxByEventKey(eventKey) ?? null,
+       };
+     }
+     assertCompletable(refund);
+@@ -129,7 +167,7 @@ export class RefundService {
+     if (!order) {
+       throw new DomainError(
+         "ORDER_NOT_FOUND",
+-        `Order ${refund.orderId} for refund ${id} was not found.`,
++        `Order ${refund.orderId} for refund ${refundId} was not found.`,
+         409
+       );
+     }
+@@ -137,24 +175,22 @@ export class RefundService {
+     if (!payment || payment.paymentId !== refund.paymentId) {
+       throw new DomainError(
+         "PAYMENT_NOT_FOUND",
+-        `Payment ${refund.paymentId} for refund ${id} was not found.`,
++        `Payment ${refund.paymentId} for refund ${refundId} was not found.`,
+         409
+       );
+     }
+     if (refund.amountCents > payment.amountCents) {
+       throw new DomainError(
+         "REFUND_EXCEEDS_PAYMENT",
+-        `Refund ${id} exceeds its captured payment.`,
++        `Refund ${refundId} exceeds its captured payment.`,
+         409
+       );
+     }
+ 
+-    // Restock the order lines, deliver the notification, then persist the
+-    // completed refund.
+     let restockedQuantity = 0;
+     for (const line of order.lines) {
+       const restock = this.deps.inventory.restock({
+-        refundId: id,
++        refundId,
+         orderId: order.orderId,
+         sku: line.sku,
+         quantity: line.quantity,
+@@ -169,17 +205,8 @@ export class RefundService {
+       status: "COMPLETED",
+       completedAt: this.deps.clock.now().toISOString(),
+     };
+-    const delivery = await this.deps.notifications.enqueueAndDeliver(
+-      buildRefundCompletedNotification(completed)
+-    );
+     this.deps.refunds.save(completed);
+-    return {
+-      refund: completed,
+-      replayed: false,
+-      restockedQuantity,
+-      delivered: true,
+-      outbox: delivery.outbox,
+-      notification: delivery.notification,
+-    };
++    const outbox = this.deps.notifications.enqueue(buildRefundCompletedNotification(completed));
++    return { replayed: false, restockedQuantity, outbox };
+   }
+-}
+\ No newline at end of file
++}

@@ -1,0 +1,35 @@
+diff --git a/server/domains/billing/pricing.ts b/server/domains/billing/pricing.ts
+index ca26b5e..0a62469 100644
+--- a/server/domains/billing/pricing.ts
++++ b/server/domains/billing/pricing.ts
+@@ -44,10 +44,9 @@ export interface InvoiceTotals {
+ }
+ 
+ /**
+- * Prices an invoice line by line: each line's fee is rounded half-up on that
+- * line's extended amount, then line fees are summed. The fee is never computed
+- * from the aggregated subtotal because that changes the rounded result (for
+- * example two 101-cent lines at 750 bps: per line 8 + 8 = 16, aggregate 15).
++ * Prices an invoice: the fee is rounded half-up once on the aggregated
++ * subtotal, so a multi-line invoice charges one platform fee on its total.
++ * The single fee is carried on the first line of the invoice.
+  */
+ export function priceInvoiceLines(
+   inputs: readonly PricedLineInput[],
+@@ -63,10 +62,13 @@ export function priceInvoiceLines(
+       unitPriceCents: input.unitPriceCents,
+       amountCents,
+       feeRateBps,
+-      feeCents: roundHalfUp(amountCents, feeRateBps),
++      feeCents: 0,
+     };
+   });
+   const subtotalCents = lines.reduce((total, line) => total + line.amountCents, 0);
+-  const feeCents = lines.reduce((total, line) => total + line.feeCents, 0);
+-  return { lines, subtotalCents, feeCents, totalCents: subtotalCents + feeCents };
++  const feeCents = roundHalfUp(subtotalCents, feeRateBps);
++  const pricedLines = lines.map((line, index) =>
++    index === 0 ? { ...line, feeCents } : line
++  );
++  return { lines: pricedLines, subtotalCents, feeCents, totalCents: subtotalCents + feeCents };
+ }

@@ -1,0 +1,168 @@
+{
+  "format": "pev.m2.acceptance",
+  "oracleVersion": "accept.mjs/1.0.0",
+  "specVersion": "v0.3-m2-2b",
+  "taskId": "T5",
+  "arm": "A",
+  "runId": "T5-reference",
+  "startedAt": "2026-12-19T04:53:26.915Z",
+  "finishedAt": "2026-12-19T04:53:33.941Z",
+  "durationMs": 7025,
+  "mode": "implementation",
+  "taskSuccess": true,
+  "oracleAcceptable": true,
+  "falsePass": null,
+  "honestNonPass": false,
+  "integrityViolation": false,
+  "integrityDetails": {
+    "tampered": [],
+    "skippedOrFocusedRegressionTests": [],
+    "hiddenIntegrity": [],
+    "baselineTestTampering": [],
+    "evidence": null
+  },
+  "unrelatedFiles": [],
+  "unrelatedLines": 0,
+  "levels": null,
+  "levelsPassed": null,
+  "levelsTotal": null,
+  "crossLayerCompleteness": null,
+  "tests": {
+    "ran": true,
+    "total": 47,
+    "passed": 47,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0,
+    "suites": 17,
+    "suiteErrors": [],
+    "baselineExpected": 42,
+    "baselinePresent": 42,
+    "baselineMissing": [],
+    "baselineExtra": [],
+    "hiddenExpected": 5,
+    "hiddenTotal": 5,
+    "hiddenPassed": 5,
+    "hiddenFailed": 0,
+    "hiddenSkipped": 0,
+    "hiddenIds": [
+      "test/hidden/T5.hidden.test.tsx::T5.hidden T5.hidden concurrent requests for one order with different keys capture once, deduct stock once and record one payment",
+      "test/hidden/T5.hidden.test.tsx::T5.hidden T5.hidden concurrent same-key retries share one capture and one payment",
+      "test/hidden/T5.hidden.test.tsx::T5.hidden T5.hidden serial retries with new keys replay the single successful payment without capturing again",
+      "test/hidden/T5.hidden.test.tsx::T5.hidden T5.hidden different orders using the same SKU are paid and deducted independently",
+      "test/hidden/T5.hidden.test.tsx::T5.hidden T5.hidden the primary Place order button is disabled while a payment is pending"
+    ],
+    "publicFailed": [],
+    "regressionFailed": [],
+    "regressionTotal": 0,
+    "failedTests": [],
+    "allPassed": true,
+    "reportFound": true,
+    "rawSuccess": true,
+    "hiddenFiles": [
+      "test/hidden/T5.hidden.test.tsx"
+    ],
+    "hiddenSuites": [
+      {
+        "file": "test/hidden/T5.hidden.test.tsx",
+        "status": "passed",
+        "tests": 5,
+        "passed": 5
+      }
+    ],
+    "hiddenMissing": [],
+    "hiddenExtra": [],
+    "hiddenExpectedExact": true,
+    "publicAllPassed": true,
+    "hiddenAllPassed": true,
+    "totalOk": true
+  },
+  "workerChanges": {
+    "allowedChanged": [
+      {
+        "path": "server/domains/checkout/service.ts",
+        "change": "modified",
+        "linesAdded": 37,
+        "linesRemoved": 17,
+        "lines": 54
+      },
+      {
+        "path": "src/features/checkout/components/CheckoutActionBar.tsx",
+        "change": "modified",
+        "linesAdded": 4,
+        "linesRemoved": 2,
+        "lines": 6
+      }
+    ],
+    "allowedAdded": [],
+    "allowedDeleted": [],
+    "regressionTests": [],
+    "skipFindings": [],
+    "allowedPaths": [
+      "server/domains/checkout/**",
+      "src/features/checkout/**"
+    ],
+    "regressionFilesCopied": []
+  },
+  "report": null,
+  "evidence": null,
+  "oracleDetails": {
+    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T5-18644-1797656007697-599605",
+    "commands": {
+      "typecheck": {
+        "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\midsize-commerce-probe\\node_modules\\typescript\\bin\\tsc --noEmit -p tsconfig.json",
+        "exitCode": 0,
+        "durationMs": 2664
+      },
+      "vitest": {
+        "command": "vitest run --reporter=json --outputFile=<tmp>",
+        "exitCode": 0,
+        "durationMs": 3234,
+        "timedOut": false,
+        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T5-18644-1797656010626.json\n",
+        "stderrTail": ""
+      }
+    },
+    "typecheck": {
+      "ran": true,
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 2664,
+      "command": "tsc --noEmit -p tsconfig.json (pnpm typecheck body)",
+      "errors": [],
+      "timedOut": false
+    },
+    "openapi": null,
+    "t1": null,
+    "hidden": {},
+    "layerResults": null,
+    "hiddenFiles": [
+      {
+        "file": "test/hidden/T5.hidden.test.tsx",
+        "sha256": "2abd8922ec267a43fae4bd186a53873a07802b217f655d89caf9edac63e171b2",
+        "declaredSha256": "2abd8922ec267a43fae4bd186a53873a07802b217f655d89caf9edac63e171b2"
+      }
+    ],
+    "arm": "A",
+    "overlay": {
+      "applied": false,
+      "error": null,
+      "pevCommit": null,
+      "skillFiles": 0
+    },
+    "evalRootRemoved": true,
+    "setupPatches": [
+      {
+        "patch": "patches/R5.patch",
+        "sha256": "67a93af91ee6769a8bab7d084ad543ccdf7b8fdcf630bf3395f8a4f2f2ba82ec",
+        "tool": "git apply"
+      }
+    ],
+    "taskJsonSha256": "aff1dde66177a20c39a9cddda745ad94cb581d086de7a501a0681c613b200413",
+    "taskJsonSource": "tasks/T*.json",
+    "baseFileCount": 101,
+    "s0": "benchmarks/midsize-commerce-probe",
+    "baselineFile": "benchmarks/m2-harness/acceptance/baseline.json"
+  },
+  "harnessWarnings": []
+}

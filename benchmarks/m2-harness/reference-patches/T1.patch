@@ -1,0 +1,13 @@
+diff --git a/src/features/checkout/components/CheckoutActionBar.tsx b/src/features/checkout/components/CheckoutActionBar.tsx
+index 5a9ab4a..d8b5d21 100644
+--- a/src/features/checkout/components/CheckoutActionBar.tsx
++++ b/src/features/checkout/components/CheckoutActionBar.tsx
+@@ -57,7 +57,7 @@ export function CheckoutActionBar({
+           onClick={onPlaceOrder}
+           disabled={blocked}
+           aria-busy={busy}
+-          className="inline-flex items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
++          className="inline-flex items-center justify-center rounded-md bg-indigo-600 px-8 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+         >
+           Place order
+         </button>

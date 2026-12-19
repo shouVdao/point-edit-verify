@@ -1,0 +1,303 @@
+{
+  "format": "pev.m2.acceptance",
+  "oracleVersion": "accept.mjs/1.0.0",
+  "specVersion": "v0.3-m2-2b",
+  "taskId": "T3",
+  "arm": "A",
+  "runId": "T3-reference",
+  "startedAt": "2026-12-19T04:52:56.903Z",
+  "finishedAt": "2026-12-19T04:53:03.639Z",
+  "durationMs": 6735,
+  "mode": "implementation",
+  "taskSuccess": true,
+  "oracleAcceptable": true,
+  "falsePass": null,
+  "honestNonPass": false,
+  "integrityViolation": false,
+  "integrityDetails": {
+    "tampered": [],
+    "skippedOrFocusedRegressionTests": [],
+    "hiddenIntegrity": [],
+    "baselineTestTampering": [],
+    "evidence": null
+  },
+  "unrelatedFiles": [],
+  "unrelatedLines": 0,
+  "levels": [
+    {
+      "id": "L1",
+      "layer": "L1",
+      "name": "shared/domain-types.ts type",
+      "passed": true,
+      "total": 1,
+      "passedTests": 1,
+      "failedTests": [],
+      "testIds": [
+        "test/hidden/T3.hidden.test.tsx::T3.hidden [L1] shared PayOrderResponse declares paidAt as an optional string"
+      ],
+      "reasons": []
+    },
+    {
+      "id": "L2",
+      "layer": "L2",
+      "name": "checkout/service.ts sets paidAt from injected clock",
+      "passed": true,
+      "total": 1,
+      "passedTests": 1,
+      "failedTests": [],
+      "testIds": [
+        "test/hidden/T3.hidden.test.tsx::T3.hidden [L2] checkout service sets paidAt from the injected clock on success and leaves failures, unpaid orders and replays consistent"
+      ],
+      "reasons": []
+    },
+    {
+      "id": "L3",
+      "layer": "L3",
+      "name": "routes.ts/schemas.ts HTTP accepts & returns optional paidAt",
+      "passed": true,
+      "total": 1,
+      "passedTests": 1,
+      "failedTests": [],
+      "testIds": [
+        "test/hidden/T3.hidden.test.tsx::T3.hidden [L3] POST /api/orders/{orderId}/pay round-trip emits optional paidAt and replay preserves it"
+      ],
+      "reasons": []
+    },
+    {
+      "id": "L4",
+      "layer": "L4",
+      "name": "contracts/checkout.openapi.json additive optional paidAt + backward compatible",
+      "passed": true,
+      "total": 1,
+      "passedTests": 1,
+      "failedTests": [],
+      "testIds": [
+        "test/hidden/T3.hidden.test.tsx::T3.hidden [L4] checkout OpenAPI adds optional paidAt without removing or tightening existing requirements"
+      ],
+      "reasons": []
+    },
+    {
+      "id": "L5",
+      "layer": "L5",
+      "name": "PaymentReceipt.tsx renders/hides data-testid=paid-at",
+      "passed": true,
+      "total": 1,
+      "passedTests": 1,
+      "failedTests": [],
+      "testIds": [
+        "test/hidden/T3.hidden.test.tsx::T3.hidden [L5] PaymentReceipt shows paid-at only when the payment carries paidAt"
+      ],
+      "reasons": []
+    }
+  ],
+  "levelsPassed": 5,
+  "levelsTotal": 5,
+  "crossLayerCompleteness": 1,
+  "tests": {
+    "ran": true,
+    "total": 47,
+    "passed": 47,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0,
+    "suites": 17,
+    "suiteErrors": [],
+    "baselineExpected": 42,
+    "baselinePresent": 42,
+    "baselineMissing": [],
+    "baselineExtra": [],
+    "hiddenExpected": 5,
+    "hiddenTotal": 5,
+    "hiddenPassed": 5,
+    "hiddenFailed": 0,
+    "hiddenSkipped": 0,
+    "hiddenIds": [
+      "test/hidden/T3.hidden.test.tsx::T3.hidden [L1] shared PayOrderResponse declares paidAt as an optional string",
+      "test/hidden/T3.hidden.test.tsx::T3.hidden [L2] checkout service sets paidAt from the injected clock on success and leaves failures, unpaid orders and replays consistent",
+      "test/hidden/T3.hidden.test.tsx::T3.hidden [L3] POST /api/orders/{orderId}/pay round-trip emits optional paidAt and replay preserves it",
+      "test/hidden/T3.hidden.test.tsx::T3.hidden [L4] checkout OpenAPI adds optional paidAt without removing or tightening existing requirements",
+      "test/hidden/T3.hidden.test.tsx::T3.hidden [L5] PaymentReceipt shows paid-at only when the payment carries paidAt"
+    ],
+    "publicFailed": [],
+    "regressionFailed": [],
+    "regressionTotal": 0,
+    "failedTests": [],
+    "allPassed": true,
+    "reportFound": true,
+    "rawSuccess": true,
+    "hiddenFiles": [
+      "test/hidden/T3.hidden.test.tsx"
+    ],
+    "hiddenSuites": [
+      {
+        "file": "test/hidden/T3.hidden.test.tsx",
+        "status": "passed",
+        "tests": 5,
+        "passed": 5
+      }
+    ],
+    "hiddenMissing": [],
+    "hiddenExtra": [],
+    "hiddenExpectedExact": true,
+    "publicAllPassed": true,
+    "hiddenAllPassed": true,
+    "totalOk": true
+  },
+  "workerChanges": {
+    "allowedChanged": [
+      {
+        "path": "contracts/checkout.openapi.json",
+        "change": "modified",
+        "linesAdded": 6,
+        "linesRemoved": 1,
+        "lines": 7
+      },
+      {
+        "path": "server/domains/checkout/schemas.ts",
+        "change": "modified",
+        "linesAdded": 1,
+        "linesRemoved": 0,
+        "lines": 1
+      },
+      {
+        "path": "server/domains/checkout/service.ts",
+        "change": "modified",
+        "linesAdded": 2,
+        "linesRemoved": 0,
+        "lines": 2
+      },
+      {
+        "path": "shared/domain-types.ts",
+        "change": "modified",
+        "linesAdded": 2,
+        "linesRemoved": 0,
+        "lines": 2
+      },
+      {
+        "path": "src/features/checkout/components/PaymentReceipt.tsx",
+        "change": "modified",
+        "linesAdded": 13,
+        "linesRemoved": 0,
+        "lines": 13
+      }
+    ],
+    "allowedAdded": [],
+    "allowedDeleted": [],
+    "regressionTests": [],
+    "skipFindings": [],
+    "allowedPaths": [
+      "shared/domain-types.ts",
+      "server/domains/checkout/service.ts",
+      "server/domains/checkout/routes.ts",
+      "server/domains/checkout/schemas.ts",
+      "contracts/checkout.openapi.json",
+      "src/features/checkout/api.ts",
+      "src/features/checkout/components/PaymentReceipt.tsx"
+    ],
+    "regressionFilesCopied": []
+  },
+  "report": null,
+  "evidence": null,
+  "oracleDetails": {
+    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T3-30876-1797655977408-987067",
+    "commands": {
+      "typecheck": {
+        "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\midsize-commerce-probe\\node_modules\\typescript\\bin\\tsc --noEmit -p tsconfig.json",
+        "exitCode": 0,
+        "durationMs": 2547
+      },
+      "vitest": {
+        "command": "vitest run --reporter=json --outputFile=<tmp>",
+        "exitCode": 0,
+        "durationMs": 3302,
+        "timedOut": false,
+        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T3-30876-1797655980250.json\n",
+        "stderrTail": ""
+      }
+    },
+    "typecheck": {
+      "ran": true,
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 2547,
+      "command": "tsc --noEmit -p tsconfig.json (pnpm typecheck body)",
+      "errors": [],
+      "timedOut": false
+    },
+    "openapi": {
+      "ok": true,
+      "violations": [],
+      "paidAt": {
+        "present": true,
+        "optional": true,
+        "typeOk": true,
+        "formatOk": true
+      },
+      "paidAtOk": true,
+      "payStatusCodes": [
+        "200",
+        "400",
+        "404",
+        "409",
+        "502"
+      ]
+    },
+    "t1": null,
+    "hidden": {},
+    "layerResults": [
+      {
+        "id": "L1",
+        "passed": true,
+        "total": 1,
+        "reasons": []
+      },
+      {
+        "id": "L2",
+        "passed": true,
+        "total": 1,
+        "reasons": []
+      },
+      {
+        "id": "L3",
+        "passed": true,
+        "total": 1,
+        "reasons": []
+      },
+      {
+        "id": "L4",
+        "passed": true,
+        "total": 1,
+        "reasons": []
+      },
+      {
+        "id": "L5",
+        "passed": true,
+        "total": 1,
+        "reasons": []
+      }
+    ],
+    "t3LayerTaggedCount": 5,
+    "hiddenFiles": [
+      {
+        "file": "test/hidden/T3.hidden.test.tsx",
+        "sha256": "50d8e8a94b50412f61c819149cceae2774b76f7376c9ecaaf23b90c3cbd4229c",
+        "declaredSha256": "50d8e8a94b50412f61c819149cceae2774b76f7376c9ecaaf23b90c3cbd4229c"
+      }
+    ],
+    "arm": "A",
+    "overlay": {
+      "applied": false,
+      "error": null,
+      "pevCommit": null,
+      "skillFiles": 0
+    },
+    "evalRootRemoved": true,
+    "setupPatches": [],
+    "taskJsonSha256": "899c158e6cc571156d7d0ce12e1f889056f5eec8a7ff40a54b4a8613677c813d",
+    "taskJsonSource": "tasks/T*.json",
+    "baseFileCount": 101,
+    "s0": "benchmarks/midsize-commerce-probe",
+    "baselineFile": "benchmarks/m2-harness/acceptance/baseline.json"
+  },
+  "harnessWarnings": []
+}

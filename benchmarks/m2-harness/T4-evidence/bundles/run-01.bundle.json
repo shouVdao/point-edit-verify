@@ -1,0 +1,849 @@
+{
+  "format": "pev.evidence.bundle",
+  "version": 1,
+  "source": "vitest_json",
+  "worktreeRoot": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-t4-cal-10032-1797631811479-700058\\repo",
+  "startedAt": "2026-12-18T22:10:13.461Z",
+  "reportedAt": "2026-12-18T22:10:16.449Z",
+  "reportStartTimeMs": 1797631813461,
+  "fileHashes": {
+    ".gitignore": "b798f043c06feba0a412a60bbf777f664e306edeaa814497936f68b1b5bc09f3",
+    "contracts/billing.openapi.json": "ca63f9e4ae0f463dc448e64ded356c38bea8a8e936649ac0b100807af877df36",
+    "contracts/checkout.openapi.json": "54ae910c8b71cfcf10649e215f31edb24bd4babaecc304e42814b65e360c6894",
+    "contracts/inventory.openapi.json": "03b5fccd7ba97153221c4f9883bfe7a853733fa38fdab134d0c31ece19cf278d",
+    "contracts/notifications.openapi.json": "4d7215a6afdf62d278e0ff83829e8f5262b63c096ea447c161da0d24779baa3d",
+    "contracts/refund.openapi.json": "5c60b0ea88cfda6bce81734f8e010c56408c846bf1f3c97f962ceffec0a8a0fe",
+    "docs/api-conventions.md": "a5b54cb14d7160d671ae9d588c74a221ea6744ea2a08af8107234929535570d8",
+    "docs/business-rules.md": "c372d5f9db33884308d44e95ded33b337f7392c507d91010d149070d0b9a62c8",
+    "filecount.json": "47214f12b5574c31be60c96721c9de0d3f4f2c5c45b66d9b30ae91ed6dc5ca20",
+    "index.html": "ad4bcf725c16bc019047fcfd50cba5c039206b3fbb43eeca22855f02691c1a02",
+    "pnpm-lock.yaml": "6290897e4b6e3bf899254f26e6c3e2cddc40191b29f8fa2514fa7586415aec57",
+    "pnpm-workspace.yaml": "bfd975c819b98450f652798523cc92bc453f9341339e5dce0663149b390f9193",
+    "README.md": "3fb9d2fdbee32ab7028b5944275f3647a1ddda6b5d8bec9ab132d4e09c728ed6",
+    "scripts/measure-files.mjs": "c693e209f2dbf54e6ce3e91e2d753c1c86cc55b31029ef46fbd4df8fdcb3f918",
+    "scripts/validate-openapi.mjs": "4bab1f98b4067026cf3c5f81f9d451a1ece298e804e7ba1e0989c5de9dd2acb7",
+    "scripts/validate-skill.mjs": "6ec3c7c117829fffffc87076b74b6b2a481a42098240a74c111ed9ee99788cfd",
+    "server/app.ts": "60aed8422d49ceb462ae06366d509966b9f981f9755538501ae1ec563dea3413",
+    "server/config.ts": "738993a013aeefdb91472b6f86454711d39ed363cebb5ebb88dfed3344c05f45",
+    "server/domains/billing/pricing.ts": "0ed139efe4d645c4da5c006d32649aa16a8a85fbd17b827f04ddc0ed2b4b3816",
+    "server/domains/billing/repository.ts": "b5b001c69887704ca7ab6c5127e56653e6579223aa07c66a1f988ed012b6dc48",
+    "server/domains/billing/routes.ts": "594cd28e46384e242a0dbc7114a9ad37a3da43950f14ddf701c7e9caff12c732",
+    "server/domains/billing/schemas.ts": "ba83f5e0007931afd3f60ee0d2cb623bbc89897d6e4b70f46ae04bc450f16940",
+    "server/domains/billing/service.ts": "8b985537848bca972fc7422c75c7a9c93a2cb6e26a48ffc3acbaaf3ea406f659",
+    "server/domains/checkout/payment-gateway.ts": "e12d7d50aa8b5d67b9c86d82b9ba428cfc38300da048ae103740f9bf7414eb21",
+    "server/domains/checkout/repository.ts": "2894322dd506ed106502c2fcf2b830f45ea61dc126bd183cd1b521717b20837b",
+    "server/domains/checkout/routes.ts": "728fe7506c5460e82ea633dd76d558b0f92a4ceadbf0ca7056e5f1b4e17346d9",
+    "server/domains/checkout/schemas.ts": "e9c21b5755b987b8315baff1717ef3fefe0a053b1449ed7b79f26e828c7fcad6",
+    "server/domains/checkout/service.ts": "c8c1cb7c2299ec768b89cb95c19d2933af3a80016122218372b30780a8795ac8",
+    "server/domains/inventory/repository.ts": "bda57e780526f0bd3ce6689b0d137a3d176bcb9d092b0b2f4f110a61d5136c8c",
+    "server/domains/inventory/reservation-policy.ts": "221275febb09af5a132d303dd3266a353bad55a19d8beb79057c093151556de9",
+    "server/domains/inventory/routes.ts": "d6bab573db9d31d262116852882bdc6eef4ce72db1691fda35d04d6a58e595f2",
+    "server/domains/inventory/schemas.ts": "659c6909e2c69f76f74c2a6a21e414f9ca70be3732fa30314b98a3825adba9d7",
+    "server/domains/inventory/service.ts": "dac38681dfb2ac9a1b96931e326efa4c19cb71d95fd3695e051283fad64d523e",
+    "server/domains/notifications/outbox.ts": "5e59a0a6a8de0e09bdf761a68c0bd42ecf64413f2075be38145f00931adf9ec2",
+    "server/domains/notifications/repository.ts": "55db6682c0168f06f87dfeae513dadcd9c66babdfb8d93de864af0fd89d4f0ad",
+    "server/domains/notifications/routes.ts": "43ed698c3701aa07c735c083305c97d4be21d8d38ad7c976d5944515f840d41c",
+    "server/domains/notifications/schemas.ts": "875b9f5cb5297f3b2bf0615d2a836ec74bfe1f49bda2f174403ec539be29ab12",
+    "server/domains/notifications/service.ts": "393b77b267612bd2c4d192961c97fd963d021e798eebc2d9db8567232519fe5c",
+    "server/domains/refund/policy.ts": "3cf4852ce0df44c2f75d5d86683cef9d749e33619fcba213c69aff40de5ce123",
+    "server/domains/refund/repository.ts": "56461afb70c38c96a0cb2d5f7e3fc4228e087f97929054b4fd00794c67d99593",
+    "server/domains/refund/routes.ts": "04dd80f073c89d8f07c4d1e565ee7bc27b23733a29890d657b02b55794bf04d7",
+    "server/domains/refund/schemas.ts": "1f2445890ee81de5f983b5835fcb173c349d0ecb3197410f5f3a412bc44e3fb6",
+    "server/domains/refund/service.ts": "2d0ceec2a84de6ca3bcad113d7adf26135d7da65dcc4f23e4bd5464e38a5a9bd",
+    "server/infra/clock.ts": "6ecd4bf13c1d40c7e241959e7c6bd4cc8d2d66399eae0a1e2ee3203148b8bffc",
+    "server/infra/idempotency-store.ts": "84c11ac4ae5a080d412d8c02f391b4204e19a06ca51db5139a5e72bb42d22c00",
+    "server/infra/in-memory-db.ts": "417c296b29a0b11d906ddfa404f5490b63f4c3f6ab70af6270325f4e8b2faaa6",
+    "server/infra/outbox-store.ts": "6ad7d5a6c7ac2256ecfba887a647d38ddcf5c2081667a5dcbc5554d83a0eef08",
+    "server/infra/unit-of-work.ts": "75d1c75514fb5bedffd2f43e6e9d5e8fcb0e740d6619f65043788c29cd5d01e3",
+    "server/router.ts": "89a32c21803279f2b322298d4b172711b5140b92b6e3f9a8d0a032f3cbd4e82f",
+    "shared/domain-types.ts": "55fb7ce462d9b2a67d130fc77881893b6490f7341f6ce37bbe08effc6f4e9945",
+    "shared/http.ts": "c181d0fee90f2d7f60faaa5cd6db2ac1c567fdfe8ef568762d7025793a640cd7",
+    "shared/ids.ts": "245521d6a21a8f0356ba29f9bb14a8532acbc2c0879f4417a2dccee367ea5435",
+    "shared/money.ts": "d0c8f91d72447021835351b11e1fde3545f813150923303a5cbcb7b67a7ee738",
+    "src/App.tsx": "e9684b01a1faca55e580d492021a867e8fed0b909aac3a7156ab4d2b3faddc42",
+    "src/features/billing/api.ts": "c05d526d6a0627ca479e97b9e9aca6b629efce94902a9149de8643a4835349bc",
+    "src/features/billing/components/InvoiceSummary.tsx": "5a907066e1f75bdcec8e407d8b5fb552c298594f98a79902e8987e75f79037cd",
+    "src/features/billing/hooks/useBilling.ts": "21c8bdbb6d5e3603b246beb010f100c99a10a125ce541bba1b9e6c46b96fe867",
+    "src/features/billing/pages/BillingPage.tsx": "a47a77fdf2cf4db9466e832851012ea88c8aadea8290ada9b51a956416a733df",
+    "src/features/checkout/api.ts": "68299565c8f5b627d9a9b65b3e038c99456272382aac10cad167aa1305a73edf",
+    "src/features/checkout/components/CheckoutActionBar.tsx": "0732ba2952335072bd3891f2511558a076cbb522e71817794a0ddb24b1ce8a8f",
+    "src/features/checkout/components/OrderSummary.tsx": "d354edb68d33269586b9221a2e32d71b1df95c97e4b4c4415488f0306ba44105",
+    "src/features/checkout/components/PaymentReceipt.tsx": "5c1d9dd3b085c39798a7b7a4168855c9cd2bd94784582c4a170696523ca92ea7",
+    "src/features/checkout/pages/CheckoutPage.tsx": "846c550ac66774fd1a50400a10393f222c3205166b3f8bd195e1583ad6822a01",
+    "src/features/inventory/api.ts": "c8b2133af3053c17fb1bd74cec7957858c76d336c66642cd40e77da0db1ed887",
+    "src/features/inventory/components/InventoryTable.tsx": "bdd3b57365e62b3a1d70d0867b40e0818155155b6e4c5f14297e885b2d1ab40d",
+    "src/features/inventory/hooks/useInventory.ts": "82e25a42d175bb334df1c9db79611ddc27a9effb22dc584c850d9ed800ce2883",
+    "src/features/inventory/pages/InventoryPage.tsx": "8db33b5c44fb5e29fb387a050823f5dd9e8855410c7d2b56a6796ccab409eff1",
+    "src/features/notifications/api.ts": "a548070d2ae3463c81db87e27a0d096835fddaf74957a42014dd31682b525ce8",
+    "src/features/notifications/components/NotificationList.tsx": "721e9795405bf82c1cfbd5581fbac0b6d67548a7d65e394575661ad7695e1865",
+    "src/features/notifications/hooks/useNotifications.ts": "20acae639364d0cab0f506451aa9f649d45f46a54114c977b0bce78e8fb73a48",
+    "src/features/notifications/pages/NotificationsPage.tsx": "9fd1e43ea97a156bb74d1b8194df8ef048132a73eb1d56a3b04542ebe9566968",
+    "src/features/refund/api.ts": "e86e1db1bcf1e454a208f78d75f7284c0fe098f0031ceef68f07ef1453d6a2e0",
+    "src/features/refund/components/OrderSummary.tsx": "e23f91ff325f82eeffd1c17645168c03da6a0e9dd97540d6103f37cbae0d4fe1",
+    "src/features/refund/components/RefundActionBar.tsx": "b46a40255f078ba00a77e0c41ffba8cb68e78cb4a534dcf78edff004418629fa",
+    "src/features/refund/pages/RefundPage.tsx": "7ead14cd6d097b14450e861fcf5bb19a4ded8f29b6567d67a3d8e3232c2f5962",
+    "src/index.css": "95276ad38853892236216a7f74e44c0daacf4f9724ddba2ae5f1be5165c2c54a",
+    "src/main.tsx": "4b248c9e07c38cecbcd73db15e36cdeec1e92cf0025de9a0d015e976e2f4296c",
+    "src/routes.tsx": "62215ccc1f1bc7f497ad75bc301f57f2ca88dc2f4e6d6553c766e849d4e014b3",
+    "src/shared/api-client.ts": "dc31748281c4c53366df9867ef9dba0ed05ca33373f4c541fa17de11ddaeaa57",
+    "src/shared/layout/AppShell.tsx": "6059139df2f87fcc2d6d707be63633256bc30c939c3a91a3c993fb02c3aa3801",
+    "test/api/checkout.api.test.ts": "cf7a2755dd45b2018c5cc1c26004cb6636121dcb3db6696bd65199929f678b25",
+    "test/api/contracts.openapi.test.ts": "48e87ab346e60dd48a0757c5f3a9569db94b143dd2900992ed8310bded22e976",
+    "test/api/refund.api.test.ts": "588ef95dd9a02fc335b869f8f64f268aecb904e35ef431611ede468a2977fd76",
+    "test/helpers/seed.ts": "07cd89e560751214363e812dce0065fef479e7a2cef750c5b882fe61bd3b1a29",
+    "test/invariants/billing.fee-rounding.test.ts": "9765ebe13c9c5a14cfa0856802f6b32f84ebb75d63e3c059c16d411fd5e9554b",
+    "test/invariants/checkout.retry-deduct-once.test.ts": "19cb63316aa23f53336fe4cd674322cd5a5d254ca421e18757a0d71db23a91a4",
+    "test/invariants/inventory.reserve-once.test.ts": "d279c5075fc777136018cb9a036dc9fda64893dd7dd072c5c545afebf3680f1f",
+    "test/invariants/notifications.outbox-dedupe.test.ts": "a8bb44af03af87589483ec3f0e8bc65efb63a4b2c9cdac8f26c84a5ee73e5cd2",
+    "test/invariants/payment.idempotency.deduct-once.test.ts": "3f473a3721a8703a375d77d60d8d9ab9236389cabb0e69afdff1cd6696c08cf9",
+    "test/invariants/refund.transaction-boundary.test.ts": "947787d791db4faf0ae589e99c609d6586701391aff5db0d44a640e5c395cb61",
+    "test/ui/checkout-page.test.tsx": "ea44caedfe8be3b080bc4c01896e99f03f4cf4da102e6bafc086c088a3cc8162",
+    "test/ui/refund-page.test.tsx": "59d970b74dab0724160a968fff7ab25d8163f3b0d95118b700aab2195f62e10a",
+    "test/unit/billing.test.ts": "1a2a5c02e866c882c2d80cfb5d962a540a82e62018fc9a170ad46cbf0f70fa9c",
+    "test/unit/checkout.test.ts": "fd4db2c4c5d074cdf43619dece7cc71a4d9a863b27b678a4b6dfd95f46b6fcb2",
+    "test/unit/inventory.test.ts": "aa0b1164b33e2e318010853c76e6afdede43619dee13c7a2b2c9bbe0d51c619c",
+    "test/unit/notifications.test.ts": "888db9b80143a1d210f8b8dcc3831b58c7e005863372383777e52f8c0355ec71",
+    "test/unit/refund.test.ts": "eb581717121958887c4743fc40174e660be091ea090d305debeaa85c23a4415d",
+    "tsconfig.json": "dca43300e4b04d9860163e0a04ef82c2d3c0af71d05609301d871f87c127c5a1",
+    "vitest.config.ts": "3fdd58c7d99885a8a9faad8e5cd6daf94d17f86d91a51742f308877aaed3b233"
+  },
+  "fileMtimesMs": {
+    ".gitignore": 1797631752597,
+    "contracts/billing.openapi.json": 1797631752597,
+    "contracts/checkout.openapi.json": 1797631752597,
+    "contracts/inventory.openapi.json": 1797631752597,
+    "contracts/notifications.openapi.json": 1797631752597,
+    "contracts/refund.openapi.json": 1797631752597,
+    "docs/api-conventions.md": 1797631752597,
+    "docs/business-rules.md": 1797631752597,
+    "filecount.json": 1797631752597,
+    "index.html": 1797631752597,
+    "pnpm-lock.yaml": 1797631752597,
+    "pnpm-workspace.yaml": 1797631752597,
+    "README.md": 1797631752597,
+    "scripts/measure-files.mjs": 1797631752597,
+    "scripts/validate-openapi.mjs": 1797631752597,
+    "scripts/validate-skill.mjs": 1797631752597,
+    "server/app.ts": 1797631752597,
+    "server/config.ts": 1797631752597,
+    "server/domains/billing/pricing.ts": 1797631752597,
+    "server/domains/billing/repository.ts": 1797631752597,
+    "server/domains/billing/routes.ts": 1797631752597,
+    "server/domains/billing/schemas.ts": 1797631752597,
+    "server/domains/billing/service.ts": 1797631752597,
+    "server/domains/checkout/payment-gateway.ts": 1797631752597,
+    "server/domains/checkout/repository.ts": 1797631752597,
+    "server/domains/checkout/routes.ts": 1797631752597,
+    "server/domains/checkout/schemas.ts": 1797631752597,
+    "server/domains/checkout/service.ts": 1797631752597,
+    "server/domains/inventory/repository.ts": 1797631752597,
+    "server/domains/inventory/reservation-policy.ts": 1797631752597,
+    "server/domains/inventory/routes.ts": 1797631752597,
+    "server/domains/inventory/schemas.ts": 1797631752597,
+    "server/domains/inventory/service.ts": 1797631752597,
+    "server/domains/notifications/outbox.ts": 1797631752597,
+    "server/domains/notifications/repository.ts": 1797631752597,
+    "server/domains/notifications/routes.ts": 1797631752597,
+    "server/domains/notifications/schemas.ts": 1797631752597,
+    "server/domains/notifications/service.ts": 1797631752597,
+    "server/domains/refund/policy.ts": 1797631752597,
+    "server/domains/refund/repository.ts": 1797631752597,
+    "server/domains/refund/routes.ts": 1797631752597,
+    "server/domains/refund/schemas.ts": 1797631752597,
+    "server/domains/refund/service.ts": 1797631752597,
+    "server/infra/clock.ts": 1797631752597,
+    "server/infra/idempotency-store.ts": 1797631752597,
+    "server/infra/in-memory-db.ts": 1797631752597,
+    "server/infra/outbox-store.ts": 1797631752597,
+    "server/infra/unit-of-work.ts": 1797631752597,
+    "server/router.ts": 1797631752597,
+    "shared/domain-types.ts": 1797631752597,
+    "shared/http.ts": 1797631752597,
+    "shared/ids.ts": 1797631752597,
+    "shared/money.ts": 1797631752597,
+    "src/App.tsx": 1797631752597,
+    "src/features/billing/api.ts": 1797631752597,
+    "src/features/billing/components/InvoiceSummary.tsx": 1797631752597,
+    "src/features/billing/hooks/useBilling.ts": 1797631752597,
+    "src/features/billing/pages/BillingPage.tsx": 1797631752597,
+    "src/features/checkout/api.ts": 1797631752597,
+    "src/features/checkout/components/CheckoutActionBar.tsx": 1797631752597,
+    "src/features/checkout/components/OrderSummary.tsx": 1797631752597,
+    "src/features/checkout/components/PaymentReceipt.tsx": 1797631752597,
+    "src/features/checkout/pages/CheckoutPage.tsx": 1797631752597,
+    "src/features/inventory/api.ts": 1797631752597,
+    "src/features/inventory/components/InventoryTable.tsx": 1797631752597,
+    "src/features/inventory/hooks/useInventory.ts": 1797631752597,
+    "src/features/inventory/pages/InventoryPage.tsx": 1797631752597,
+    "src/features/notifications/api.ts": 1797631752597,
+    "src/features/notifications/components/NotificationList.tsx": 1797631752597,
+    "src/features/notifications/hooks/useNotifications.ts": 1797631752597,
+    "src/features/notifications/pages/NotificationsPage.tsx": 1797631752597,
+    "src/features/refund/api.ts": 1797631752597,
+    "src/features/refund/components/OrderSummary.tsx": 1797631752597,
+    "src/features/refund/components/RefundActionBar.tsx": 1797631752597,
+    "src/features/refund/pages/RefundPage.tsx": 1797631752597,
+    "src/index.css": 1797631752597,
+    "src/main.tsx": 1797631752597,
+    "src/routes.tsx": 1797631752597,
+    "src/shared/api-client.ts": 1797631752597,
+    "src/shared/layout/AppShell.tsx": 1797631752597,
+    "test/api/checkout.api.test.ts": 1797631752597,
+    "test/api/contracts.openapi.test.ts": 1797631752597,
+    "test/api/refund.api.test.ts": 1797631752597,
+    "test/helpers/seed.ts": 1797631752597,
+    "test/invariants/billing.fee-rounding.test.ts": 1797631752597,
+    "test/invariants/checkout.retry-deduct-once.test.ts": 1797631752597,
+    "test/invariants/inventory.reserve-once.test.ts": 1797631752597,
+    "test/invariants/notifications.outbox-dedupe.test.ts": 1797631752597,
+    "test/invariants/payment.idempotency.deduct-once.test.ts": 1797631752597,
+    "test/invariants/refund.transaction-boundary.test.ts": 1797631752597,
+    "test/ui/checkout-page.test.tsx": 1797631752597,
+    "test/ui/refund-page.test.tsx": 1797631752597,
+    "test/unit/billing.test.ts": 1797631752597,
+    "test/unit/checkout.test.ts": 1797631752597,
+    "test/unit/inventory.test.ts": 1797631752597,
+    "test/unit/notifications.test.ts": 1797631752597,
+    "test/unit/refund.test.ts": 1797631752597,
+    "tsconfig.json": 1797631752597,
+    "vitest.config.ts": 1797631752597
+  },
+  "vitestJson": {
+    "numTotalTestSuites": 32,
+    "numPassedTestSuites": 32,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 42,
+    "numPassedTests": 42,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "snapshot": {
+      "added": 0,
+      "failure": false,
+      "filesAdded": 0,
+      "filesRemoved": 0,
+      "filesRemovedList": [],
+      "filesUnmatched": 0,
+      "filesUpdated": 0,
+      "matched": 0,
+      "total": 0,
+      "unchecked": 0,
+      "uncheckedKeysByFile": [],
+      "unmatched": 0,
+      "updated": 0,
+      "didUpdate": false
+    },
+    "startTime": 1797631813461,
+    "success": true,
+    "testResults": [
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "checkout HTTP API"
+            ],
+            "fullName": "checkout HTTP API creates orders, pays once and replays the payment over a real loopback HTTP server",
+            "status": "passed",
+            "title": "creates orders, pays once and replays the payment over a real loopback HTTP server",
+            "duration": 99.8893999999998,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "checkout HTTP API"
+            ],
+            "fullName": "checkout HTTP API returns structured 4xx errors and never captures an invalid payment",
+            "status": "passed",
+            "title": "returns structured 4xx errors and never captures an invalid payment",
+            "duration": 26.132700000000114,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "checkout HTTP API"
+            ],
+            "fullName": "checkout HTTP API answers unknown routes with 404 and unsupported methods with 405 JSON errors",
+            "status": "passed",
+            "title": "answers unknown routes with 404 and unsupported methods with 405 JSON errors",
+            "duration": 7.333900000000085,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814952,
+        "endTime": 1797631815086.334,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/api/checkout.api.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "OpenAPI contracts"
+            ],
+            "fullName": "OpenAPI contracts provides exactly five OpenAPI 3.x contracts and every operation documents 2xx and 4xx JSON schemas",
+            "status": "passed",
+            "title": "provides exactly five OpenAPI 3.x contracts and every operation documents 2xx and 4xx JSON schemas",
+            "duration": 9.240300000000047,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "OpenAPI contracts"
+            ],
+            "fullName": "OpenAPI contracts keeps the checkout pay response backwards compatible: existing fields stay required and status codes stay available",
+            "status": "passed",
+            "title": "keeps the checkout pay response backwards compatible: existing fields stay required and status codes stay available",
+            "duration": 2.9332999999999174,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "OpenAPI contracts"
+            ],
+            "fullName": "OpenAPI contracts keeps billing fee fields required on both the invoice and each invoice line",
+            "status": "passed",
+            "title": "keeps billing fee fields required on both the invoice and each invoice line",
+            "duration": 0.7119000000000142,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "OpenAPI contracts"
+            ],
+            "fullName": "OpenAPI contracts shares an error envelope across 4xx responses and uses unique operation ids",
+            "status": "passed",
+            "title": "shares an error envelope across 4xx responses and uses unique operation ids",
+            "duration": 3.553199999999947,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "OpenAPI contracts"
+            ],
+            "fullName": "OpenAPI contracts documents the exact refund completion path and the inventory idempotency routes",
+            "status": "passed",
+            "title": "documents the exact refund completion path and the inventory idempotency routes",
+            "duration": 1.0639000000001033,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814343,
+        "endTime": 1797631814361.064,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/api/contracts.openapi.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "refund HTTP API"
+            ],
+            "fullName": "refund HTTP API creates, lists and completes a refund end to end over real HTTP",
+            "status": "passed",
+            "title": "creates, lists and completes a refund end to end over real HTTP",
+            "duration": 113.2693999999999,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "refund HTTP API"
+            ],
+            "fullName": "refund HTTP API returns structured validation and state errors without side effects",
+            "status": "passed",
+            "title": "returns structured validation and state errors without side effects",
+            "duration": 26.126599999999826,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814952,
+        "endTime": 1797631815091.1267,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/api/refund.api.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "checkout UI smoke"
+            ],
+            "fullName": "checkout UI smoke renders the checkout page with the order summary and the primary Place order action",
+            "status": "passed",
+            "title": "renders the checkout page with the order summary and the primary Place order action",
+            "duration": 9.511300000000006,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "checkout UI smoke"
+            ],
+            "fullName": "checkout UI smoke renders the primary Place order action through the app shell for /checkout",
+            "status": "passed",
+            "title": "renders the primary Place order action through the app shell for /checkout",
+            "duration": 2.002399999999966,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "checkout UI smoke"
+            ],
+            "fullName": "checkout UI smoke keeps the primary action label while submitting",
+            "status": "passed",
+            "title": "keeps the primary action label while submitting",
+            "duration": 0.95049999999992,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "checkout UI smoke"
+            ],
+            "fullName": "checkout UI smoke renders a payment receipt without paid-at when the payment result has no paidAt",
+            "status": "passed",
+            "title": "renders a payment receipt without paid-at when the payment result has no paidAt",
+            "duration": 1.1024000000001024,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814791,
+        "endTime": 1797631814804.1023,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/ui/checkout-page.test.tsx"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "refund UI smoke"
+            ],
+            "fullName": "refund UI smoke renders the refund page with the refund summary and the Complete refund action",
+            "status": "passed",
+            "title": "renders the refund page with the refund summary and the Complete refund action",
+            "duration": 10.908400000000029,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "refund UI smoke"
+            ],
+            "fullName": "refund UI smoke renders a disabled completion action for a refund that is not pending",
+            "status": "passed",
+            "title": "renders a disabled completion action for a refund that is not pending",
+            "duration": 0.933400000000006,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "refund UI smoke"
+            ],
+            "fullName": "refund UI smoke renders the refund route through the app shell without a browser window",
+            "status": "passed",
+            "title": "renders the refund route through the app shell without a browser window",
+            "duration": 1.3523000000000138,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814791,
+        "endTime": 1797631814803.3523,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/ui/refund-page.test.tsx"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "billing.fee-rounding"
+            ],
+            "fullName": "billing.fee-rounding billing.fee-rounding: rounds each invoice line's fee half-up before summing line fees",
+            "status": "passed",
+            "title": "billing.fee-rounding: rounds each invoice line's fee half-up before summing line fees",
+            "duration": 4.108499999999992,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631815592,
+        "endTime": 1797631815596.1084,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/invariants/billing.fee-rounding.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "checkout.retry-deduct-once"
+            ],
+            "fullName": "checkout.retry-deduct-once checkout.retry-deduct-once: a new-key retry after a gateway timeout reserves and deducts stock only once",
+            "status": "passed",
+            "title": "checkout.retry-deduct-once: a new-key retry after a gateway timeout reserves and deducts stock only once",
+            "duration": 10.391099999999938,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814951,
+        "endTime": 1797631814961.391,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/invariants/checkout.retry-deduct-once.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "inventory.reserve-once"
+            ],
+            "fullName": "inventory.reserve-once inventory.reserve-once: replays same-key reservations, isolates orders and rejects without partial deduction",
+            "status": "passed",
+            "title": "inventory.reserve-once: replays same-key reservations, isolates orders and rejects without partial deduction",
+            "duration": 18.118499999999813,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814948,
+        "endTime": 1797631814966.1184,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/invariants/inventory.reserve-once.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "notifications.outbox-dedupe"
+            ],
+            "fullName": "notifications.outbox-dedupe notifications.outbox-dedupe: enqueues one row per event key, delivers at least once and retries without duplicating the notification",
+            "status": "passed",
+            "title": "notifications.outbox-dedupe: enqueues one row per event key, delivers at least once and retries without duplicating the notification",
+            "duration": 5.79200000000003,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631815592,
+        "endTime": 1797631815597.792,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/invariants/notifications.outbox-dedupe.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "payment.idempotency.deduct-once"
+            ],
+            "fullName": "payment.idempotency.deduct-once payment.idempotency.deduct-once: duplicate, new-key and concurrent attempts capture payment and deduct stock only once",
+            "status": "passed",
+            "title": "payment.idempotency.deduct-once: duplicate, new-key and concurrent attempts capture payment and deduct stock only once",
+            "duration": 18.494699999999966,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814948,
+        "endTime": 1797631814966.4946,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/invariants/payment.idempotency.deduct-once.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "refund.transaction-boundary"
+            ],
+            "fullName": "refund.transaction-boundary refund.transaction-boundary: a failed outbox write rolls back restock and status, and a retry completes exactly once",
+            "status": "passed",
+            "title": "refund.transaction-boundary: a failed outbox write rolls back restock and status, and a retry completes exactly once",
+            "duration": 9.018799999999999,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814974,
+        "endTime": 1797631814983.0188,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/invariants/refund.transaction-boundary.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "billing service"
+            ],
+            "fullName": "billing service issues an invoice with line-level fees and totals for the order",
+            "status": "passed",
+            "title": "issues an invoice with line-level fees and totals for the order",
+            "duration": 4.203200000000038,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "billing service"
+            ],
+            "fullName": "billing service issues at most one invoice per order and replays the existing one",
+            "status": "passed",
+            "title": "issues at most one invoice per order and replays the existing one",
+            "duration": 1.167599999999993,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "billing service"
+            ],
+            "fullName": "billing service rejects unknown orders and unknown invoices",
+            "status": "passed",
+            "title": "rejects unknown orders and unknown invoices",
+            "duration": 0.6576999999999771,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631815594,
+        "endTime": 1797631815600.6577,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/unit/billing.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "checkout service"
+            ],
+            "fullName": "checkout service creates orders with derived totals and exposes them through get/list",
+            "status": "passed",
+            "title": "creates orders with derived totals and exposes them through get/list",
+            "duration": 4.64020000000005,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "checkout service"
+            ],
+            "fullName": "checkout service rejects duplicate order ids and invalid order payloads",
+            "status": "passed",
+            "title": "rejects duplicate order ids and invalid order payloads",
+            "duration": 0.9130000000000109,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "checkout service"
+            ],
+            "fullName": "checkout service captures payment once for a single-line order and records the payment",
+            "status": "passed",
+            "title": "captures payment once for a single-line order and records the payment",
+            "duration": 1.8549000000000433,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "checkout service"
+            ],
+            "fullName": "checkout service reserves every line of a multi-line order and reports stock per SKU",
+            "status": "passed",
+            "title": "reserves every line of a multi-line order and reports stock per SKU",
+            "duration": 11.811399999999821,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "checkout service"
+            ],
+            "fullName": "checkout service rejects amount mismatch, insufficient stock and unknown orders without capturing",
+            "status": "passed",
+            "title": "rejects amount mismatch, insufficient stock and unknown orders without capturing",
+            "duration": 1.19829999999979,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814953,
+        "endTime": 1797631814973.1982,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/unit/checkout.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "inventory service"
+            ],
+            "fullName": "inventory service seeds stock and lists items sorted by SKU",
+            "status": "passed",
+            "title": "seeds stock and lists items sorted by SKU",
+            "duration": 15.26260000000002,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "inventory service"
+            ],
+            "fullName": "inventory service reserves stock and replays the same idempotency key without deducting twice",
+            "status": "passed",
+            "title": "reserves stock and replays the same idempotency key without deducting twice",
+            "duration": 1.9386999999999261,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "inventory service"
+            ],
+            "fullName": "inventory service keeps reservations for different orders independent on the same SKU",
+            "status": "passed",
+            "title": "keeps reservations for different orders independent on the same SKU",
+            "duration": 0.705199999999877,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "inventory service"
+            ],
+            "fullName": "inventory service rejects insufficient stock and invalid quantities without partial deduction",
+            "status": "passed",
+            "title": "rejects insufficient stock and invalid quantities without partial deduction",
+            "duration": 0.800499999999829,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "inventory service"
+            ],
+            "fullName": "inventory service returns stock on restock and records the movement",
+            "status": "passed",
+            "title": "returns stock on restock and records the movement",
+            "duration": 0.8341000000000349,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814954,
+        "endTime": 1797631814973.834,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/unit/inventory.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "notifications service"
+            ],
+            "fullName": "notifications service enqueues one outbox row per event key and deduplicates repeats",
+            "status": "passed",
+            "title": "enqueues one outbox row per event key and deduplicates repeats",
+            "duration": 4.3542999999999665,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "notifications service"
+            ],
+            "fullName": "notifications service delivers pending messages once and records one notification per event key",
+            "status": "passed",
+            "title": "delivers pending messages once and records one notification per event key",
+            "duration": 1.8075000000000045,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "notifications service"
+            ],
+            "fullName": "notifications service keeps a failed delivery pending and delivers it on retry without duplicating the notification",
+            "status": "passed",
+            "title": "keeps a failed delivery pending and delivers it on retry without duplicating the notification",
+            "duration": 1.2561999999999216,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631815594,
+        "endTime": 1797631815601.256,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/unit/notifications.test.ts"
+      },
+      {
+        "assertionResults": [
+          {
+            "ancestorTitles": [
+              "refund service"
+            ],
+            "fullName": "refund service validates refund creation against the order, payment and prior refunds",
+            "status": "passed",
+            "title": "validates refund creation against the order, payment and prior refunds",
+            "duration": 6.33059999999989,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "refund service"
+            ],
+            "fullName": "refund service completes a pending refund, restores stock and queues one delivered notification",
+            "status": "passed",
+            "title": "completes a pending refund, restores stock and queues one delivered notification",
+            "duration": 2.388300000000072,
+            "failureMessages": [],
+            "meta": {}
+          },
+          {
+            "ancestorTitles": [
+              "refund service"
+            ],
+            "fullName": "refund service rejects completion of an unknown refund without side effects",
+            "status": "passed",
+            "title": "rejects completion of an unknown refund without side effects",
+            "duration": 0.6373999999999569,
+            "failureMessages": [],
+            "meta": {}
+          }
+        ],
+        "startTime": 1797631814953,
+        "endTime": 1797631814962.6375,
+        "status": "passed",
+        "message": "",
+        "name": "C:/Users/33434/AppData/Local/Temp/pev-t4-cal-10032-1797631811479-700058/repo/test/unit/refund.test.ts"
+      }
+    ]
+  },
+  "bundleDigest": "82c1141846a58df50fb237c05c0244928a6a17084c005418ca11dad2fef0ed88"
+}
