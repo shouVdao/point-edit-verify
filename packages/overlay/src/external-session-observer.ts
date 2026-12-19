@@ -1,8 +1,10 @@
 import type {
   ExternalBrowserBaselineStatus,
   HmrBridgeEvent,
+  ObservationSequence,
   PendingExternalVerificationSession,
   RuntimeEvent,
+  RuntimeObservation,
 } from "@pev/protocol";
 import { PevApiError, type PevApiClient } from "./api-client.js";
 import {
@@ -16,6 +18,9 @@ const MAX_BUFFERED_HMR_EVENTS = 16;
 const BUFFERED_HMR_TTL_MS = 30_000;
 const POST_RELOAD_CONTEXT_TTL_MS = 30_000;
 const RUNTIME_ERROR_FLUSH_DEBOUNCE_MS = 30;
+const DEFAULT_MAX_DELIVERY_RETRIES = 4;
+const DEFAULT_MAX_PENDING_DELIVERIES_PER_SESSION = 8;
+const DEFAULT_PENDING_DELIVERY_TTL_MS = 60_000;
 
 interface BufferedHmrEvent {
   seqId: number;
@@ -25,6 +30,31 @@ interface BufferedHmrEvent {
   files?: string[];
   beforeUpdateSeq: number;
   preUpdateSnapshot: PreUpdateBaselineSnapshot;
+}
+
+interface PendingObservationDelivery {
+  readonly observation: RuntimeObservation;
+  readonly sequence: ObservationSequence;
+  readonly preUpdateSnapshot?: PreUpdateBaselineSnapshot;
+  readonly createdAtMs: number;
+  readonly expiresAtMs: number;
+  readonly marksReloadReplayed: boolean;
+  attempts: number;
+  lastError?: string;
+}
+
+export interface ExternalSessionDeliveryFailure {
+  readonly sequence: ObservationSequence;
+  readonly attempts: number;
+  readonly reason: string;
+  readonly failedAt: string;
+}
+
+export interface ExternalSessionDeliveryState {
+  readonly verificationId: string;
+  readonly pendingCount: number;
+  readonly lastConfirmedSequence?: ObservationSequence;
+  readonly permanentFailure?: ExternalSessionDeliveryFailure;
 }
 
 interface TrackedExternalSession {
@@ -38,12 +68,25 @@ interface TrackedExternalSession {
   rejected: boolean;
   /** Number of matching update / full-reload rounds observed on this document. */
   confirmedUpdateRounds: number;
+  /** True only when the latest causal round applied cleanly (false during compile_error). */
+  lastRoundUpdateApplied: boolean;
+  /** Monotonic per-session causal update round counter on the current document (S1). */
+  currentUpdateRound: number;
+  /** Monotonic per-round event sequence counter on the current document (S1). */
+  currentEventSeq: number;
   /** Event sequence captured right before the latest matching HMR update. */
   lastRoundStartSeq: number;
   lastMatchedAppliedFiles?: string[];
   observedCrossedFullReload: boolean;
-  lastReplayedEventSeqId: number;
+  /** Highest buffered HMR event seqId already enqueued into pendingDeliveries. */
+  lastEnqueuedEventSeqId: number;
   reportedErrorFingerprints: Set<string>;
+  /** Bounded FIFO queue of frozen observations awaiting Daemon confirmation (S5). */
+  pendingDeliveries: PendingObservationDelivery[];
+  /** Single-flight per-session delivery drain promise (prevents concurrent out-of-order POSTs). */
+  drainPromise: Promise<void> | null;
+  lastConfirmedSequence?: ObservationSequence;
+  permanentFailure?: ExternalSessionDeliveryFailure;
 }
 
 export interface ExternalSessionObserverDeps {
@@ -51,6 +94,12 @@ export interface ExternalSessionObserverDeps {
   runtimeObserver: RuntimeObserver;
   /** Optional custom debounce delay (ms) for post-HMR runtime error follow-up reports. */
   runtimeErrorDebounceMs?: number;
+  /** Maximum delivery attempts per queued observation before marking permanent failure (default 4). */
+  maxDeliveryRetries?: number;
+  /** Maximum queued unconfirmed observations per session (default 8). */
+  maxPendingDeliveriesPerSession?: number;
+  /** Maximum lifetime (ms) of a queued unconfirmed observation before expiry cleanup (default 60000). */
+  pendingDeliveryTtlMs?: number;
 }
 
 function parseIsoMs(iso: string): number {
@@ -58,7 +107,7 @@ function parseIsoMs(iso: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function hasSpecificReloadFiles(files?: readonly string[]): files is string[] {
+function hasSpecificFiles(files?: readonly string[]): files is string[] {
   if (!files || files.length === 0) {
     return false;
   }
@@ -68,17 +117,50 @@ function hasSpecificReloadFiles(files?: readonly string[]): files is string[] {
   });
 }
 
+function extractCompileErrorFiles(event: HmrBridgeEvent): string[] | undefined {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (raw?: string): void => {
+    const trimmed = raw?.trim();
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      out.push(trimmed);
+    }
+  };
+  if (event.files) {
+    for (const f of event.files) {
+      add(f);
+    }
+  }
+  add(event.id);
+  return out.length > 0 ? out : undefined;
+}
+
+function compileErrorMatchesSession(
+  watchedFiles: readonly string[],
+  eventFiles?: readonly string[]
+): boolean {
+  if (hasSpecificFiles(eventFiles)) {
+    return matchesExpectedHmrFiles(watchedFiles, eventFiles);
+  }
+  // Unattributable compile error without a specific file: forward to Daemon so Core
+  // can distinguish "page blocked" from an attributed regression.
+  return true;
+}
+
 /**
- * Browser-side coordinator for external verification sessions (v0.3 M1.2-6).
+ * Browser-side coordinator for external verification sessions (v0.3 M1.2-6 + S1–S5).
  *
  * Responsibilities:
  * - Receives non-sensitive `pendingExternalSessions` from Daemon heartbeat responses
  * - Captures authentic `viewport` + pre-edit `existingFingerprints` and submits
  *   `POST /__pev/api/verify/baseline` over the existing Cookie+CSRF channel
- * - Handles HMR race conditions (HMR arriving before the next scheduled heartbeat)
- *   using pre-update snapshots captured on `before_update` / pre-`compile_error`
- * - Handles full-page reloads (both steady-state and race-before-heartbeat)
- * - Reports post-HMR async runtime errors (e.g. debounced React Fast Refresh errors)
+ * - Assigns monotonic `(documentGeneration, updateRound, eventSeq)` tuples and serializes
+ *   per-session deliveries so out-of-order responses cannot overwrite newer evidence (S1)
+ * - Separates targeted full-reload file attribution from session re-subscription (S3)
+ * - Checks explicit `compile_error` file attribution on both bound and raced paths (S4)
+ * - Buffers unconfirmed frozen snapshots in a bounded retry queue with retry caps,
+ *   expiry cleanup, and explicit permanent-failure marking (S5)
  * - Never mutates fast-path `activeChangeId`, never arms fast-path 5s `hmr_timeout`,
  *   and contains ZERO `node:*` imports.
  */
@@ -86,10 +168,14 @@ export class ExternalSessionObserver {
   readonly #apiClient: PevApiClient;
   readonly #runtimeObserver: RuntimeObserver;
   readonly #runtimeErrorDebounceMs: number;
+  readonly #maxDeliveryRetries: number;
+  readonly #maxPendingDeliveriesPerSession: number;
+  readonly #pendingDeliveryTtlMs: number;
 
   readonly #sessions = new Map<string, TrackedExternalSession>();
   readonly #recentHmrEvents: BufferedHmrEvent[] = [];
   readonly #reloadedSessionIds = new Set<string>();
+  readonly #enqueuedReloadSessionIds = new Set<string>();
   readonly #pendingErrorFlushIds = new Set<string>();
 
   #bufferedEventSeq = 0;
@@ -106,10 +192,49 @@ export class ExternalSessionObserver {
     this.#runtimeObserver = deps.runtimeObserver;
     this.#runtimeErrorDebounceMs =
       deps.runtimeErrorDebounceMs ?? RUNTIME_ERROR_FLUSH_DEBOUNCE_MS;
+    this.#maxDeliveryRetries = Math.max(
+      1,
+      Math.floor(deps.maxDeliveryRetries ?? DEFAULT_MAX_DELIVERY_RETRIES)
+    );
+    this.#maxPendingDeliveriesPerSession = Math.max(
+      1,
+      Math.floor(
+        deps.maxPendingDeliveriesPerSession ??
+          DEFAULT_MAX_PENDING_DELIVERIES_PER_SESSION
+      )
+    );
+    this.#pendingDeliveryTtlMs = Math.max(
+      1_000,
+      Math.floor(deps.pendingDeliveryTtlMs ?? DEFAULT_PENDING_DELIVERY_TTL_MS)
+    );
   }
 
   getTrackedSessionIds(): string[] {
     return Array.from(this.#sessions.keys());
+  }
+
+  getSessionDeliveryState(
+    verificationId: string
+  ): ExternalSessionDeliveryState | undefined {
+    const entry = this.#sessions.get(verificationId);
+    if (!entry) {
+      return undefined;
+    }
+    return {
+      verificationId: entry.verificationId,
+      pendingCount: entry.pendingDeliveries.length,
+      ...(entry.lastConfirmedSequence
+        ? { lastConfirmedSequence: { ...entry.lastConfirmedSequence } }
+        : {}),
+      ...(entry.permanentFailure
+        ? {
+            permanentFailure: {
+              ...entry.permanentFailure,
+              sequence: { ...entry.permanentFailure.sequence },
+            },
+          }
+        : {}),
+    };
   }
 
   setPostReloadContext(marker: PendingReloadMarker | null): void {
@@ -126,8 +251,9 @@ export class ExternalSessionObserver {
 
   /**
    * Reconciles active external sessions returned by `POST /__pev/api/tabs/heartbeat`,
-   * completes real browser baseline handshakes, and replays any raced HMR / full-reload
-   * events strictly bound to each session's creation timestamp and `watchedFiles`.
+   * completes real browser baseline handshakes, retries any queued unconfirmed
+   * observations (S5), and replays raced HMR / full-reload events strictly bound to
+   * each session's creation timestamp and `watchedFiles`.
    */
   async syncFromHeartbeat(
     pending: readonly PendingExternalVerificationSession[] | undefined
@@ -155,10 +281,15 @@ export class ExternalSessionObserver {
           baselinePromise: null,
           rejected: false,
           confirmedUpdateRounds: 0,
+          lastRoundUpdateApplied: false,
+          currentUpdateRound: 0,
+          currentEventSeq: 0,
           lastRoundStartSeq: 0,
           observedCrossedFullReload: false,
-          lastReplayedEventSeqId: 0,
+          lastEnqueuedEventSeqId: 0,
           reportedErrorFingerprints: new Set<string>(),
+          pendingDeliveries: [],
+          drainPromise: null,
         };
         this.#sessions.set(item.verificationId, entry);
       } else {
@@ -188,6 +319,8 @@ export class ExternalSessionObserver {
       if (!activeIds.has(existingId)) {
         this.#sessions.delete(existingId);
         this.#pendingErrorFlushIds.delete(existingId);
+        this.#reloadedSessionIds.delete(existingId);
+        this.#enqueuedReloadSessionIds.delete(existingId);
         this.#runtimeObserver.untrackExternalSession(existingId);
       }
     }
@@ -217,8 +350,14 @@ export class ExternalSessionObserver {
     const nowMs = Date.now();
     const timestamp = event.timestamp || new Date(nowMs).toISOString();
     const timestampMs = parseIsoMs(timestamp) || nowMs;
+    const eventFiles =
+      event.kind === "compile_error"
+        ? extractCompileErrorFiles(event)
+        : event.files
+          ? [...event.files]
+          : undefined;
     const snapshot =
-      preUpdateSnapshot ?? this.#runtimeObserver.captureSnapshot(event.files);
+      preUpdateSnapshot ?? this.#runtimeObserver.captureSnapshot(eventFiles);
     const beforeUpdateSeq = snapshot.eventSeq;
 
     this.#bufferedEventSeq += 1;
@@ -227,7 +366,7 @@ export class ExternalSessionObserver {
       kind: event.kind,
       timestamp,
       timestampMs,
-      ...(event.files ? { files: [...event.files] } : {}),
+      ...(eventFiles ? { files: eventFiles } : {}),
       beforeUpdateSeq,
       preUpdateSnapshot: snapshot,
     };
@@ -240,29 +379,32 @@ export class ExternalSessionObserver {
       if (entry.rejected) {
         continue;
       }
-      if (event.kind === "compile_error") {
-        matchedTrackedSession = true;
-        entry.lastReplayedEventSeqId = Math.max(
-          entry.lastReplayedEventSeqId,
-          buffered.seqId
-        );
-        void this.#reportCompileError(entry, buffered);
-      } else if (
-        event.kind === "after_update" &&
-        event.files !== undefined &&
-        matchesExpectedHmrFiles(entry.watchedFiles, event.files)
+      if (
+        event.kind === "compile_error" &&
+        compileErrorMatchesSession(entry.watchedFiles, buffered.files)
       ) {
         matchedTrackedSession = true;
-        entry.lastReplayedEventSeqId = Math.max(
-          entry.lastReplayedEventSeqId,
+        entry.lastEnqueuedEventSeqId = Math.max(
+          entry.lastEnqueuedEventSeqId,
           buffered.seqId
         );
-        void this.#reportMatchedAfterUpdate(entry, buffered);
+        this.#enqueueCompileError(entry, buffered);
+      } else if (
+        event.kind === "after_update" &&
+        buffered.files !== undefined &&
+        matchesExpectedHmrFiles(entry.watchedFiles, buffered.files)
+      ) {
+        matchedTrackedSession = true;
+        entry.lastEnqueuedEventSeqId = Math.max(
+          entry.lastEnqueuedEventSeqId,
+          buffered.seqId
+        );
+        this.#enqueueMatchedAfterUpdate(entry, buffered);
       }
     }
 
     // Trigger an immediate single-flight heartbeat whenever an HMR event arrives
-    // so a newly opened external session (created between scheduled heartbeats)
+    // without matching an already-tracked session so a newly opened external session
     // is discovered immediately and replays this buffered event with its pre-update baseline.
     return {
       matchedTrackedSession,
@@ -281,7 +423,11 @@ export class ExternalSessionObserver {
     }
     let scheduledAny = false;
     for (const entry of this.#sessions.values()) {
-      if (entry.rejected || entry.confirmedUpdateRounds === 0) {
+      if (
+        entry.rejected ||
+        entry.confirmedUpdateRounds === 0 ||
+        !entry.lastRoundUpdateApplied
+      ) {
         continue;
       }
       if (
@@ -329,15 +475,27 @@ export class ExternalSessionObserver {
     this.#sessions.clear();
     this.#recentHmrEvents.length = 0;
     this.#reloadedSessionIds.clear();
+    this.#enqueuedReloadSessionIds.clear();
     this.#pendingErrorFlushIds.clear();
     this.#postReloadContext = null;
   }
 
   async #reconcileSession(entry: TrackedExternalSession): Promise<void> {
-    // 1. Check cross-full-reload match (both steady-state tracked and raced-before-heartbeat).
+    this.#pruneExpiredDeliveries(entry);
+
+    // 1. Retry any previously queued unconfirmed observations before new work (S5).
+    if (entry.pendingDeliveries.length > 0) {
+      await this.#drainPendingDeliveries(entry);
+      if (this.#disposed || entry.rejected) {
+        return;
+      }
+    }
+
+    // 2. Check cross-full-reload match (both steady-state tracked and raced-before-heartbeat).
     if (
       this.#postReloadContext !== null &&
       !this.#reloadedSessionIds.has(entry.verificationId) &&
+      !this.#enqueuedReloadSessionIds.has(entry.verificationId) &&
       this.#matchesPostReloadContext(entry, this.#postReloadContext)
     ) {
       const { marker } = this.#postReloadContext;
@@ -366,52 +524,65 @@ export class ExternalSessionObserver {
         );
       }
 
-      const baselineOk = await this.#ensureBaselineReady(
-        entry,
-        preReloadSnapshot
-      );
-      if (!baselineOk || this.#disposed || entry.rejected) {
-        return;
+      const sequence = this.#nextRoundSequence(entry);
+      entry.confirmedUpdateRounds += 1;
+      entry.lastRoundUpdateApplied = true;
+      entry.observedCrossedFullReload = true;
+      entry.lastRoundStartSeq = 0;
+      if (marker.reloadFiles !== undefined) {
+        entry.lastMatchedAppliedFiles = [...marker.reloadFiles];
       }
+      entry.reportedErrorFingerprints.clear();
 
       const observation = this.#runtimeObserver.buildExternalObservation({
         changeId: entry.verificationId,
         updateApplied: true,
+        ...(marker.reloadFiles !== undefined
+          ? { appliedFiles: marker.reloadFiles }
+          : {}),
         crossedFullReload: true,
+        sequence,
       });
-      const accepted = await this.#postObservation(entry, observation);
-      if (accepted) {
-        // Mark the reload replayed only after the baseline + observation were
-        // accepted, so a transient local-network error is retried next heartbeat.
-        this.#reloadedSessionIds.add(entry.verificationId);
-        entry.confirmedUpdateRounds += 1;
-        entry.observedCrossedFullReload = true;
-        entry.lastRoundStartSeq = 0;
-      }
+
+      this.#enqueuedReloadSessionIds.add(entry.verificationId);
+      this.#enqueueDelivery(entry, {
+        observation,
+        sequence,
+        ...(preReloadSnapshot ? { preUpdateSnapshot: preReloadSnapshot } : {}),
+        marksReloadReplayed: true,
+      });
+      await this.#drainPendingDeliveries(entry);
       return;
     }
 
-    // 2. Check raced HMR events that arrived AFTER session creation but BEFORE this heartbeat.
+    // 3. Check raced HMR events that arrived AFTER session creation but BEFORE this heartbeat.
     const racedEvent = this.#findLatestRacedHmrEvent(entry);
     if (racedEvent) {
-      entry.lastReplayedEventSeqId = Math.max(
-        entry.lastReplayedEventSeqId,
+      entry.lastEnqueuedEventSeqId = Math.max(
+        entry.lastEnqueuedEventSeqId,
         racedEvent.seqId
       );
       if (racedEvent.kind === "compile_error") {
-        await this.#reportCompileError(entry, racedEvent);
+        this.#enqueueCompileError(entry, racedEvent);
       } else {
-        await this.#reportMatchedAfterUpdate(entry, racedEvent);
+        this.#enqueueMatchedAfterUpdate(entry, racedEvent);
       }
+      await this.#drainPendingDeliveries(entry);
       return;
     }
 
-    // 3. Normal steady-state path: capture real browser viewport & fingerprints and upload baseline.
+    // 4. Normal steady-state path: capture real browser viewport & fingerprints and upload baseline.
     if (entry.baselineStatus === "pending_browser") {
       await this.#ensureBaselineReady(entry);
     }
   }
 
+  /**
+   * S3: Active session list in PendingReloadMarker restores subscription context,
+   * NOT automatic attribution. When `reloadFiles` contains specific file paths,
+   * the session MUST match `reloadFiles` against `watchedFiles` even if it was
+   * listed as active before the reload.
+   */
   #matchesPostReloadContext(
     entry: TrackedExternalSession,
     ctx: {
@@ -423,17 +594,33 @@ export class ExternalSessionObserver {
     const listed = ctx.marker.externalSessions?.some(
       (item) => item.changeId === entry.verificationId
     );
+
+    if (hasSpecificFiles(ctx.marker.reloadFiles)) {
+      if (!matchesExpectedHmrFiles(entry.watchedFiles, ctx.marker.reloadFiles)) {
+        return false;
+      }
+      if (listed) {
+        return true;
+      }
+      return !(
+        ctx.markedAtMs > 0 &&
+        entry.createdAtMs > 0 &&
+        ctx.markedAtMs < entry.createdAtMs
+      );
+    }
+
+    // Wildcard or unspecified full reload: forward observation for active/in-window
+    // sessions so page errors are captured; Daemon/Core decides whether target files
+    // have version confirmation or must remain full_reload_unattributed.
     if (listed) {
       return true;
     }
-
-    // Full-reload race (before heartbeat delivered the session): require timestamp >= session createdAt
-    // and either wildcard/unspecified reload path or exact watchedFiles match.
-    if (ctx.markedAtMs > 0 && entry.createdAtMs > 0 && ctx.markedAtMs < entry.createdAtMs) {
+    if (
+      ctx.markedAtMs > 0 &&
+      entry.createdAtMs > 0 &&
+      ctx.markedAtMs < entry.createdAtMs
+    ) {
       return false;
-    }
-    if (hasSpecificReloadFiles(ctx.marker.reloadFiles)) {
-      return matchesExpectedHmrFiles(entry.watchedFiles, ctx.marker.reloadFiles);
     }
     return true;
   }
@@ -443,7 +630,7 @@ export class ExternalSessionObserver {
   ): BufferedHmrEvent | null {
     let matched: BufferedHmrEvent | null = null;
     for (const ev of this.#recentHmrEvents) {
-      if (ev.seqId <= entry.lastReplayedEventSeqId) {
+      if (ev.seqId <= entry.lastEnqueuedEventSeqId) {
         continue;
       }
       // Strictly ignore HMR events that occurred BEFORE this external session existed.
@@ -451,14 +638,293 @@ export class ExternalSessionObserver {
         continue;
       }
       if (
-        ev.kind === "compile_error" ||
-        (ev.files !== undefined &&
+        (ev.kind === "compile_error" &&
+          compileErrorMatchesSession(entry.watchedFiles, ev.files)) ||
+        (ev.kind === "after_update" &&
+          ev.files !== undefined &&
           matchesExpectedHmrFiles(entry.watchedFiles, ev.files))
       ) {
         matched = ev;
       }
     }
     return matched;
+  }
+
+  #nextRoundSequence(entry: TrackedExternalSession): ObservationSequence {
+    entry.currentUpdateRound += 1;
+    entry.currentEventSeq = 0;
+    return {
+      documentGeneration: this.#runtimeObserver.pageGeneration,
+      updateRound: entry.currentUpdateRound,
+      eventSeq: entry.currentEventSeq,
+    };
+  }
+
+  #nextEventSequence(entry: TrackedExternalSession): ObservationSequence {
+    if (entry.currentUpdateRound === 0) {
+      entry.currentUpdateRound = 1;
+    }
+    entry.currentEventSeq += 1;
+    return {
+      documentGeneration: this.#runtimeObserver.pageGeneration,
+      updateRound: entry.currentUpdateRound,
+      eventSeq: entry.currentEventSeq,
+    };
+  }
+
+  #enqueueCompileError(
+    entry: TrackedExternalSession,
+    buffered: BufferedHmrEvent
+  ): void {
+    entry.lastRoundUpdateApplied = false;
+    this.#pendingErrorFlushIds.delete(entry.verificationId);
+    const sequence = this.#nextRoundSequence(entry);
+    const observation = this.#runtimeObserver.buildExternalObservation({
+      changeId: entry.verificationId,
+      updateApplied: false,
+      ...(buffered.files !== undefined ? { appliedFiles: buffered.files } : {}),
+      crossedFullReload: false,
+      sequence,
+    });
+    this.#enqueueDelivery(entry, {
+      observation,
+      sequence,
+      preUpdateSnapshot: buffered.preUpdateSnapshot,
+      marksReloadReplayed: false,
+    });
+    void this.#drainPendingDeliveries(entry);
+  }
+
+  #enqueueMatchedAfterUpdate(
+    entry: TrackedExternalSession,
+    buffered: BufferedHmrEvent
+  ): void {
+    const isSubsequentRound = entry.confirmedUpdateRounds > 0;
+    entry.confirmedUpdateRounds += 1;
+    entry.lastRoundUpdateApplied = true;
+    entry.lastRoundStartSeq = buffered.beforeUpdateSeq;
+    if (buffered.files !== undefined) {
+      entry.lastMatchedAppliedFiles = [...buffered.files];
+    }
+    entry.observedCrossedFullReload = false;
+    entry.reportedErrorFingerprints.clear();
+
+    const sequence = this.#nextRoundSequence(entry);
+    const observation = this.#runtimeObserver.buildExternalObservation({
+      changeId: entry.verificationId,
+      updateApplied: true,
+      ...(buffered.files !== undefined ? { appliedFiles: buffered.files } : {}),
+      crossedFullReload: false,
+      excludeCompileErrorsAtOrBeforeSeq: buffered.beforeUpdateSeq,
+      ...(isSubsequentRound
+        ? { excludeNonBaselineErrorsAtOrBeforeSeq: buffered.beforeUpdateSeq }
+        : {}),
+      sequence,
+    });
+    this.#enqueueDelivery(entry, {
+      observation,
+      sequence,
+      preUpdateSnapshot: buffered.preUpdateSnapshot,
+      marksReloadReplayed: false,
+    });
+    void this.#drainPendingDeliveries(entry);
+  }
+
+  async #flushPendingRuntimeErrors(): Promise<void> {
+    if (this.#disposed || this.#pendingErrorFlushIds.size === 0) {
+      return;
+    }
+    const ids = Array.from(this.#pendingErrorFlushIds);
+    this.#pendingErrorFlushIds.clear();
+
+    for (const id of ids) {
+      const entry = this.#sessions.get(id);
+      if (
+        !entry ||
+        entry.rejected ||
+        entry.confirmedUpdateRounds === 0 ||
+        !entry.lastRoundUpdateApplied
+      ) {
+        continue;
+      }
+      const isSubsequentRound = entry.confirmedUpdateRounds > 1;
+      const sequence = this.#nextEventSequence(entry);
+      const observation = this.#runtimeObserver.buildExternalObservation({
+        changeId: entry.verificationId,
+        updateApplied: true,
+        ...(entry.lastMatchedAppliedFiles !== undefined
+          ? { appliedFiles: entry.lastMatchedAppliedFiles }
+          : {}),
+        crossedFullReload: entry.observedCrossedFullReload,
+        excludeCompileErrorsAtOrBeforeSeq: entry.lastRoundStartSeq,
+        ...(isSubsequentRound
+          ? { excludeNonBaselineErrorsAtOrBeforeSeq: entry.lastRoundStartSeq }
+          : {}),
+        sequence,
+      });
+      this.#enqueueDelivery(entry, {
+        observation,
+        sequence,
+        marksReloadReplayed: false,
+      });
+      await this.#drainPendingDeliveries(entry);
+    }
+  }
+
+  #enqueueDelivery(
+    entry: TrackedExternalSession,
+    input: {
+      observation: RuntimeObservation;
+      sequence: ObservationSequence;
+      preUpdateSnapshot?: PreUpdateBaselineSnapshot;
+      marksReloadReplayed: boolean;
+    }
+  ): void {
+    const nowMs = Date.now();
+    this.#pruneExpiredDeliveries(entry, nowMs);
+
+    const delivery: PendingObservationDelivery = {
+      observation: structuredClone(input.observation),
+      sequence: { ...input.sequence },
+      ...(input.preUpdateSnapshot
+        ? { preUpdateSnapshot: structuredClone(input.preUpdateSnapshot) }
+        : {}),
+      createdAtMs: nowMs,
+      expiresAtMs: nowMs + this.#pendingDeliveryTtlMs,
+      marksReloadReplayed: input.marksReloadReplayed,
+      attempts: 0,
+    };
+
+    entry.pendingDeliveries.push(delivery);
+    while (
+      entry.pendingDeliveries.length > this.#maxPendingDeliveriesPerSession
+    ) {
+      const dropped = entry.pendingDeliveries.shift()!;
+      if (dropped.marksReloadReplayed) {
+        this.#enqueuedReloadSessionIds.delete(entry.verificationId);
+      }
+      entry.permanentFailure = {
+        sequence: { ...dropped.sequence },
+        attempts: dropped.attempts,
+        reason: "Pending observation queue capacity exceeded; oldest unconfirmed snapshot evicted.",
+        failedAt: new Date(nowMs).toISOString(),
+      };
+    }
+  }
+
+  #pruneExpiredDeliveries(
+    entry: TrackedExternalSession,
+    nowMs: number = Date.now()
+  ): void {
+    const remaining: PendingObservationDelivery[] = [];
+    for (const item of entry.pendingDeliveries) {
+      if (nowMs >= item.expiresAtMs) {
+        if (item.marksReloadReplayed) {
+          this.#enqueuedReloadSessionIds.delete(entry.verificationId);
+        }
+        entry.permanentFailure = {
+          sequence: { ...item.sequence },
+          attempts: item.attempts,
+          reason:
+            item.lastError ??
+            "Pending observation expired before Daemon confirmation.",
+          failedAt: new Date(nowMs).toISOString(),
+        };
+      } else {
+        remaining.push(item);
+      }
+    }
+    entry.pendingDeliveries = remaining;
+  }
+
+  async #drainPendingDeliveries(entry: TrackedExternalSession): Promise<void> {
+    if (this.#disposed || entry.rejected) {
+      return;
+    }
+    if (entry.drainPromise !== null) {
+      await entry.drainPromise;
+      return;
+    }
+
+    const run = async (): Promise<void> => {
+      while (
+        !this.#disposed &&
+        !entry.rejected &&
+        entry.pendingDeliveries.length > 0
+      ) {
+        this.#pruneExpiredDeliveries(entry);
+        const current = entry.pendingDeliveries[0];
+        if (!current) {
+          break;
+        }
+
+        const baselineOk = await this.#ensureBaselineReady(
+          entry,
+          current.preUpdateSnapshot
+        );
+        if (!baselineOk || this.#disposed || entry.rejected) {
+          if (!entry.rejected) {
+            current.attempts += 1;
+            current.lastError = "Baseline handshake failed temporarily.";
+            if (current.attempts >= this.#maxDeliveryRetries) {
+              entry.pendingDeliveries.shift();
+              if (current.marksReloadReplayed) {
+                this.#enqueuedReloadSessionIds.delete(entry.verificationId);
+              }
+              entry.permanentFailure = {
+                sequence: { ...current.sequence },
+                attempts: current.attempts,
+                reason: current.lastError,
+                failedAt: new Date().toISOString(),
+              };
+              continue;
+            }
+          }
+          break;
+        }
+
+        current.attempts += 1;
+        const result = await this.#postObservation(entry, current.observation);
+        if (result.status === "accepted") {
+          entry.pendingDeliveries.shift();
+          entry.lastConfirmedSequence = { ...current.sequence };
+          if (current.marksReloadReplayed) {
+            this.#reloadedSessionIds.add(entry.verificationId);
+          }
+          continue;
+        }
+        if (result.status === "rejected_terminal") {
+          entry.pendingDeliveries.length = 0;
+          break;
+        }
+
+        // Transient failure: mark permanent failure once retry cap is reached;
+        // otherwise keep frozen snapshot at queue head for next heartbeat retry.
+        current.lastError = result.reason;
+        if (current.attempts >= this.#maxDeliveryRetries) {
+          entry.pendingDeliveries.shift();
+          if (current.marksReloadReplayed) {
+            this.#enqueuedReloadSessionIds.delete(entry.verificationId);
+          }
+          entry.permanentFailure = {
+            sequence: { ...current.sequence },
+            attempts: current.attempts,
+            reason: result.reason,
+            failedAt: new Date().toISOString(),
+          };
+          continue;
+        }
+        break;
+      }
+    };
+
+    const promise = run().finally(() => {
+      if (entry.drainPromise === promise) {
+        entry.drainPromise = null;
+      }
+    });
+    entry.drainPromise = promise;
+    await promise;
   }
 
   async #ensureBaselineReady(
@@ -522,106 +988,29 @@ export class ExternalSessionObserver {
     return promise;
   }
 
-  async #reportCompileError(
-    entry: TrackedExternalSession,
-    buffered: BufferedHmrEvent
-  ): Promise<void> {
-    const baselineOk = await this.#ensureBaselineReady(
-      entry,
-      buffered.preUpdateSnapshot
-    );
-    if (!baselineOk || this.#disposed || entry.rejected) {
-      return;
-    }
-    const observation = this.#runtimeObserver.buildExternalObservation({
-      changeId: entry.verificationId,
-      updateApplied: false,
-      crossedFullReload: false,
-    });
-    await this.#postObservation(entry, observation);
-  }
-
-  async #reportMatchedAfterUpdate(
-    entry: TrackedExternalSession,
-    buffered: BufferedHmrEvent
-  ): Promise<void> {
-    const baselineOk = await this.#ensureBaselineReady(
-      entry,
-      buffered.preUpdateSnapshot
-    );
-    if (!baselineOk || this.#disposed || entry.rejected) {
-      return;
-    }
-
-    const isSubsequentRound = entry.confirmedUpdateRounds > 0;
-    entry.confirmedUpdateRounds += 1;
-    entry.lastRoundStartSeq = buffered.beforeUpdateSeq;
-    if (buffered.files !== undefined) {
-      entry.lastMatchedAppliedFiles = [...buffered.files];
-    }
-    entry.observedCrossedFullReload = false;
-    entry.reportedErrorFingerprints.clear();
-
-    const observation = this.#runtimeObserver.buildExternalObservation({
-      changeId: entry.verificationId,
-      updateApplied: true,
-      ...(buffered.files !== undefined ? { appliedFiles: buffered.files } : {}),
-      crossedFullReload: false,
-      excludeCompileErrorsAtOrBeforeSeq: buffered.beforeUpdateSeq,
-      ...(isSubsequentRound
-        ? { excludeNonBaselineErrorsAtOrBeforeSeq: buffered.beforeUpdateSeq }
-        : {}),
-    });
-    await this.#postObservation(entry, observation);
-  }
-
-  async #flushPendingRuntimeErrors(): Promise<void> {
-    if (this.#disposed || this.#pendingErrorFlushIds.size === 0) {
-      return;
-    }
-    const ids = Array.from(this.#pendingErrorFlushIds);
-    this.#pendingErrorFlushIds.clear();
-
-    for (const id of ids) {
-      const entry = this.#sessions.get(id);
-      if (!entry || entry.rejected || entry.confirmedUpdateRounds === 0) {
-        continue;
-      }
-      const isSubsequentRound = entry.confirmedUpdateRounds > 1;
-      const observation = this.#runtimeObserver.buildExternalObservation({
-        changeId: entry.verificationId,
-        updateApplied: true,
-        ...(entry.lastMatchedAppliedFiles !== undefined
-          ? { appliedFiles: entry.lastMatchedAppliedFiles }
-          : {}),
-        crossedFullReload: entry.observedCrossedFullReload,
-        excludeCompileErrorsAtOrBeforeSeq: entry.lastRoundStartSeq,
-        ...(isSubsequentRound
-          ? { excludeNonBaselineErrorsAtOrBeforeSeq: entry.lastRoundStartSeq }
-          : {}),
-      });
-      await this.#postObservation(entry, observation);
-    }
-  }
-
   async #postObservation(
     entry: TrackedExternalSession,
-    observation: ReturnType<RuntimeObserver["buildExternalObservation"]>
-  ): Promise<boolean> {
+    observation: RuntimeObservation
+  ): Promise<
+    | { status: "accepted" }
+    | { status: "rejected_terminal"; reason: string }
+    | { status: "transient_error"; reason: string }
+  > {
     try {
       await this.#apiClient.reportObservation(
         entry.verificationId,
         observation
       );
-      return true;
+      return { status: "accepted" };
     } catch (error: unknown) {
+      const reason =
+        error instanceof Error ? error.message : String(error ?? "Transport error");
       if (error instanceof PevApiError && error.status === 409) {
         entry.rejected = true;
         this.#runtimeObserver.untrackExternalSession(entry.verificationId);
-        // A rejected/expired session is terminal rather than retryable.
-        return true;
+        return { status: "rejected_terminal", reason };
       }
-      return false;
+      return { status: "transient_error", reason };
     }
   }
 

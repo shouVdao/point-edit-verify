@@ -421,13 +421,24 @@ export class PevDaemon implements DaemonServerController {
     changeId: string,
     observation: RuntimeObservation
   ): VerificationEvidence {
-    this.sessionStore.setObservation(changeId, observation);
-    const evidence = this.getVerificationEvidence(changeId);
+    const { accepted } = this.sessionStore.trySetObservation(
+      changeId,
+      observation
+    );
+    if (!accepted) {
+      return this.getVerificationEvidence(changeId);
+    }
+    const rawEvidence = this.sessionStore.evaluateVerification({
+      changeId,
+      connectedTabIds: this.getConnectedTabIds(),
+      skipUnconfirmedFrontendCheck: true,
+    });
     this.sessionStore.snapshotObservedFrontendHashes(
       changeId,
       observation,
-      evidence
+      rawEvidence
     );
+    const evidence = this.getVerificationEvidence(changeId);
     if (evidence.status !== "waiting_for_runtime") {
       this.sessionStore.cancelHmrTimer(changeId);
     }

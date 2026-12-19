@@ -12,6 +12,7 @@ import type {
   ExternalBrowserBaselineStatus,
   ExternalVerificationSession,
   IngestedExternalEvidence,
+  ObservationSequence,
   PendingExternalVerificationSession,
   RuntimeBaseline,
   RuntimeObservation,
@@ -140,6 +141,32 @@ export interface VerificationSessionStoreStats {
 export interface EvaluateSessionVerificationInput {
   changeId: string;
   connectedTabIds: string[];
+  /** Internal flag used during observation ingestion before updating per-file observed hashes. */
+  skipUnconfirmedFrontendCheck?: boolean;
+}
+
+export interface TrySetObservationResult {
+  record: VerificationSessionRecord;
+  accepted: boolean;
+  reason?:
+    | "stale_sequence"
+    | "duplicate_sequence"
+    | "stale_generation"
+    | "legacy_conflict_with_failure"
+    | "unrelated_file_ignored";
+}
+
+function compareObservationSequence(
+  a: ObservationSequence,
+  b: ObservationSequence
+): number {
+  if (a.documentGeneration !== b.documentGeneration) {
+    return a.documentGeneration - b.documentGeneration;
+  }
+  if (a.updateRound !== b.updateRound) {
+    return a.updateRound - b.updateRound;
+  }
+  return a.eventSeq - b.eventSeq;
 }
 
 function isFrontendUiRelativePath(normalizedPath: string): boolean {
@@ -188,6 +215,15 @@ function resolveObservedAppliedFileToRelative(
       return absCandidate.slice(normalizedRoot.length + 1);
     }
     return null;
+  }
+  if (withoutQuery.startsWith("/")) {
+    const normalizedRoot = normalizeWorktreeRoot(projectRoot);
+    if (
+      normalizedRoot.startsWith("/") &&
+      withoutQuery.startsWith(`${normalizedRoot}/`)
+    ) {
+      return withoutQuery.slice(normalizedRoot.length + 1);
+    }
   }
   const rel = withoutQuery.replace(/^\.\//, "").replace(/^\/+/, "");
   return rel.length > 0 ? rel : null;
@@ -537,6 +573,17 @@ export class VerificationSessionStore {
     changeId: string,
     observation: RuntimeObservation
   ): VerificationSessionRecord {
+    return this.trySetObservation(changeId, observation).record;
+  }
+
+  /**
+   * Attempts to record a runtime observation with monotonic sequence enforcement (S1),
+   * unrelated-file protection (S3/S4), and per-file hash preservation (S2).
+   */
+  trySetObservation(
+    changeId: string,
+    observation: RuntimeObservation
+  ): TrySetObservationResult {
     const tombstone = this.expiredTombstones.get(changeId);
     if (tombstone) {
       throw new VerificationSessionConflictError(
@@ -584,12 +631,101 @@ export class VerificationSessionStore {
     }
 
     const record = this.getOrCreateFastPath(changeId);
-    record.observation = structuredClone(observation);
-    if (record.origin === "external_agent" && observation.updateApplied) {
-      delete record.observedFileHashes;
+    const prev = record.observation;
+
+    if (prev) {
+      // S3/S4: Do not let a mismatched observation for an unrelated file overwrite
+      // an already-recorded matched/failed/inconclusive observation on an external session.
+      if (record.origin === "external_agent") {
+        const incomingRaw = this.evaluateRawObservation(record, observation);
+        const prevRaw = this.evaluateRawObservation(record, prev);
+        if (
+          incomingRaw.fileAttribution === "mismatched" &&
+          prevRaw.fileAttribution !== "mismatched"
+        ) {
+          return {
+            record,
+            accepted: false,
+            reason: "unrelated_file_ignored",
+          };
+        }
+      }
+
+      // S1: Enforce monotonic causal ordering (documentGeneration, updateRound, eventSeq)
+      if (prev.sequence && observation.sequence) {
+        const cmp = compareObservationSequence(
+          observation.sequence,
+          prev.sequence
+        );
+        if (cmp < 0) {
+          return { record, accepted: false, reason: "stale_sequence" };
+        }
+        if (cmp === 0) {
+          return { record, accepted: false, reason: "duplicate_sequence" };
+        }
+      } else if (prev.sequence && !observation.sequence) {
+        if (observation.pageGeneration < prev.sequence.documentGeneration) {
+          return { record, accepted: false, reason: "stale_generation" };
+        }
+        if (observation.pageGeneration === prev.sequence.documentGeneration) {
+          const prevRaw = this.evaluateRawObservation(record, prev);
+          const incomingRaw = this.evaluateRawObservation(record, observation);
+          if (
+            prevRaw.status === "regression_detected" &&
+            incomingRaw.status !== "regression_detected"
+          ) {
+            return {
+              record,
+              accepted: false,
+              reason: "legacy_conflict_with_failure",
+            };
+          }
+        }
+      } else if (!prev.sequence && observation.sequence) {
+        if (observation.sequence.documentGeneration < prev.pageGeneration) {
+          return { record, accepted: false, reason: "stale_generation" };
+        }
+      } else {
+        // Both legacy (unsequenced) observations
+        if (observation.pageGeneration < prev.pageGeneration) {
+          return { record, accepted: false, reason: "stale_generation" };
+        }
+        if (observation.pageGeneration === prev.pageGeneration) {
+          const prevRaw = this.evaluateRawObservation(record, prev);
+          const incomingRaw = this.evaluateRawObservation(record, observation);
+          if (
+            prevRaw.status === "regression_detected" &&
+            incomingRaw.status !== "regression_detected"
+          ) {
+            return {
+              record,
+              accepted: false,
+              reason: "legacy_conflict_with_failure",
+            };
+          }
+        }
+      }
     }
+
+    record.observation = structuredClone(observation);
     record.updatedAtMs = this.nowMs();
-    return record;
+    return { record, accepted: true };
+  }
+
+  private evaluateRawObservation(
+    record: VerificationSessionRecord,
+    observation: RuntimeObservation
+  ): VerificationEvidence {
+    const targetTabId = record.session?.tabId ?? observation.tabId;
+    return this.verifier.evaluate({
+      changeId: record.changeId,
+      connectedTabIds: [targetTabId],
+      projectRoot: this.projectRoot,
+      targetTabId,
+      observation,
+      origin: record.origin,
+      now: this.now,
+    });
   }
 
   deleteObservation(changeId: string): void {
@@ -624,6 +760,9 @@ export class VerificationSessionStore {
     const observedTargets = new Set<string>();
     if (Array.isArray(observation.appliedFiles)) {
       for (const rawApplied of observation.appliedFiles) {
+        if (rawApplied.trim() === "*") {
+          continue;
+        }
         const rel = resolveObservedAppliedFileToRelative(
           rawApplied,
           this.projectRoot
@@ -633,33 +772,31 @@ export class VerificationSessionStore {
         }
       }
     }
-    if (observedTargets.size === 0 && evidence.crossedFullReload) {
-      for (const wf of record.session.watchedFiles) {
-        if (isFrontendUiRelativePath(wf)) {
-          observedTargets.add(wf);
-        }
-      }
-    }
     if (observedTargets.size === 0) {
       return;
     }
 
-    const snapshot: Record<string, string> = {};
+    // S2: Merge per-file confirmed hashes incrementally rather than overwriting
+    // or discarding previously confirmed files from earlier HMR batches.
+    const newlyConfirmed: Record<string, string> = {};
     for (const relFile of observedTargets) {
       const hash = readContainedFileHashSync(this.projectRoot, this.fs, relFile);
       if (hash !== null) {
-        snapshot[relFile] = hash;
+        newlyConfirmed[relFile] = hash;
       }
     }
-    if (Object.keys(snapshot).length > 0) {
-      record.observedFileHashes = snapshot;
+    if (Object.keys(newlyConfirmed).length > 0) {
+      record.observedFileHashes = {
+        ...(record.observedFileHashes ?? {}),
+        ...newlyConfirmed,
+      };
       record.updatedAtMs = this.nowMs();
 
-      // Clear explicit drift ONLY for observed frontend files that do not still have
-      // superseded external test/contract evidence awaiting fresh verification.
+      // Clear explicit drift ONLY for observed frontend files confirmed in this batch
+      // that do not still have superseded external test/contract evidence awaiting fresh verification.
       if (record.activeDrift?.explicit) {
         const remaining = record.activeDrift.driftedFiles.filter((file) => {
-          if (!(file in snapshot)) {
+          if (!(file in newlyConfirmed)) {
             return true;
           }
           const stillHasSupersededExternal = this.verifier
@@ -880,6 +1017,8 @@ export class VerificationSessionStore {
     let activeBaselineVersion: string | undefined;
     let sessionInvalidation: SessionInvalidationState | undefined;
     let driftedFiles: string[] | undefined;
+    let unconfirmedModifiedFiles: string[] | undefined;
+    let hasConfirmedVersionEvidence = false;
 
     if (record && record.origin === "external_agent") {
       const reconciled = this.reconcileExternalSessionState(record);
@@ -888,6 +1027,13 @@ export class VerificationSessionStore {
       if (reconciled.driftedFiles.length > 0) {
         driftedFiles = reconciled.driftedFiles;
       }
+      if (
+        !input.skipUnconfirmedFrontendCheck &&
+        reconciled.unconfirmedModifiedFiles.length > 0
+      ) {
+        unconfirmedModifiedFiles = reconciled.unconfirmedModifiedFiles;
+      }
+      hasConfirmedVersionEvidence = reconciled.hasConfirmedVersionEvidence;
     } else if (record?.activeDrift) {
       activeBaselineVersion = record.activeDrift.supersededVersion;
       driftedFiles =
@@ -913,6 +1059,10 @@ export class VerificationSessionStore {
         : {}),
       ...(sessionInvalidation !== undefined ? { sessionInvalidation } : {}),
       ...(driftedFiles !== undefined ? { driftedFiles } : {}),
+      ...(unconfirmedModifiedFiles !== undefined
+        ? { unconfirmedModifiedFiles }
+        : {}),
+      hasConfirmedVersionEvidence,
       now: this.now,
     });
 
@@ -1048,6 +1198,8 @@ export class VerificationSessionStore {
     activeBaselineVersion?: string;
     sessionInvalidation?: SessionInvalidationState;
     driftedFiles: string[];
+    unconfirmedModifiedFiles: string[];
+    hasConfirmedVersionEvidence: boolean;
   } {
     const plan = record.plan ?? record.session?.plan;
     const baseVer = plan?.baselineVersion ?? record.baselineVersion ?? record.changeId;
@@ -1060,6 +1212,8 @@ export class VerificationSessionStore {
           reason: `External verification session "${record.changeId}" expired (expired:${baseVer}); prior passing evidence cannot be reused.`,
         },
         driftedFiles: [],
+        unconfirmedModifiedFiles: [],
+        hasConfirmedVersionEvidence: false,
       };
     }
 
@@ -1133,6 +1287,41 @@ export class VerificationSessionStore {
       }
     }
 
+    // S2: Compute watched frontend files actually modified relative to session baseline
+    // that have NOT yet been confirmed by a browser observation (untouched watched files
+    // whose live hash still matches baselineRef are NOT flagged as unconfirmed).
+    const unconfirmedModifiedSet = new Set<string>();
+    const watchedFiles = record.session?.watchedFiles ?? [];
+    for (const wf of watchedFiles) {
+      if (!isFrontendUiRelativePath(wf)) {
+        continue;
+      }
+      if (record.observedFileHashes && wf in record.observedFileHashes) {
+        continue;
+      }
+      if (!record.baselineRef) {
+        continue;
+      }
+      const liveHash = readContainedFileHashSync(
+        this.projectRoot,
+        this.fs,
+        wf
+      );
+      if (liveHash === null) {
+        continue;
+      }
+      const baselineHash = record.baselineRef.getFileHash(wf);
+      if (baselineHash !== undefined) {
+        if (liveHash !== baselineHash.toLowerCase()) {
+          unconfirmedModifiedSet.add(wf);
+        }
+      } else if (!record.baselineRef.getUncoveredReason(wf)) {
+        // Newly created frontend file after session baseline capture
+        unconfirmedModifiedSet.add(wf);
+      }
+    }
+    const unconfirmedModifiedFiles = Array.from(unconfirmedModifiedSet).sort();
+
     const sortedDiskDrifted = Array.from(diskDriftedFiles).sort();
     if (sortedDiskDrifted.length > 0) {
       const sameExistingDiskDrift =
@@ -1188,10 +1377,18 @@ export class VerificationSessionStore {
       ...(record.activeDrift?.driftedFiles ?? []),
     ]);
 
+    const hasConfirmedVersionEvidence =
+      record.observedFileHashes !== undefined &&
+      Object.keys(record.observedFileHashes).length > 0 &&
+      combinedDrifted.length === 0 &&
+      unconfirmedModifiedFiles.length === 0;
+
     if (combinedDrifted.length > 0) {
       return {
         activeBaselineVersion: `superseded:${baseVer}:modified(${combinedDrifted.join(",")})`,
         driftedFiles: combinedDrifted,
+        unconfirmedModifiedFiles,
+        hasConfirmedVersionEvidence,
       };
     }
 
@@ -1203,12 +1400,16 @@ export class VerificationSessionStore {
           reason: record.activeDrift.reason,
         },
         driftedFiles: [],
+        unconfirmedModifiedFiles,
+        hasConfirmedVersionEvidence,
       };
     }
 
     return {
       ...(plan ? { activeBaselineVersion: plan.baselineVersion } : {}),
       driftedFiles: [],
+      unconfirmedModifiedFiles,
+      hasConfirmedVersionEvidence,
     };
   }
 

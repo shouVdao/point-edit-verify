@@ -34,6 +34,12 @@
     - **无占位基线**：`beginExternalVerification` 不再向 verifier 预置 `viewport {0,0}` / `existingFingerprints []`；有在线目标标签时 `browserBaselineStatus = pending_browser`，必须由 Overlay 经 Cookie+CSRF `/api/verify/baseline` 上传真实 `innerWidth/innerHeight` 与基线指纹后才 `ready`。未就绪时 `/api/verify/observe` 返回 409 `BASELINE_NOT_READY`；重复基线 write-once 幂等返回原值；`expectedFiles` 由 Daemon `watchedFiles` 权威锁定；基线指纹清洗去重并封顶 512 条。无在线目标标签的头部/后端会话为 `not_applicable`，不等待不存在的浏览器。
     - **Overlay 自动观测与竞态**：`ExternalSessionObserver` 从心跳 `pendingExternalSessions` 严格按绑定 tab 接收会话，先上传真实基线再上报 observation；绝不设置 fast-path `activeChangeId`，也不启动 fast-path 5s `hmr_timeout`。`before_update`/`compile_error` 在记录新错误前捕获 pre-update 快照，短时缓冲（16 条 / 30s）可重放“会话创建后、心跳到达前”的 HMR；后续成功更新会过滤已解决 compile_error 与上一轮非基线错误，但仍保留基线指纹供 Daemon 差分。HMR 后异步运行时错误经 30ms 防抖补报。
     - **整页刷新与 HMR 重载**：`before_full_reload` 写入非敏感 `sessionStorage` 标记（tabId、旧 document/pageGeneration、pre-reload viewport/fingerprints、watched files 与活动外部会话），HMR 重载期间 `pagehide` **不得** DELETE 标签；新文档恢复同一 tabId 与 `pageGeneration + 1`，用 pre-reload 快照先上传基线，再上报 `crossedFullReload: true` 的 observation（归因为 `full_reload`）。未发现会话即发生的 reload 也按 `createdAt` 与 `reloadFiles` 竞态匹配；30s 后丢弃过期上下文。
+  - **v0.3 稳定性加固（S1–S5）已落地并回归锁死**：
+    - **S1 因果序号单调性与串行投递**：`RuntimeObservation.sequence` 携带 `(documentGeneration, updateRound, eventSeq)`，`VerificationSessionStore.trySetObservation` 按三元组严格单调接收、同序号幂等，并对无序号旧客户端禁止以冲突成功覆盖已知 `regression_detected`；`ExternalSessionObserver` 按会话串行排空投递，且 `compile_error` 轮次标记 `lastRoundUpdateApplied = false`，阻断 Vite 客户端随后打出的伴随 `console.error` 以 `updateApplied: true` 覆盖编译失败。
+    - **S2 分批热更新逐文件版本记账**：不再在接收新观测时清空 `observedFileHashes`，改为按匹配文件增量合并；查询时对照 `baselineRef` 计算“实际已改但尚未经浏览器确认”的受关注前端文件差集（`unconfirmedModifiedFiles`），避免把“声明关注但未改动”的文件误判为遗漏，同时确保只确认 B 绝不放行未确认或二次改动的 A。
+    - **S3 定向/通配整页刷新与活动列表解耦**：`PendingReloadMarker.externalSessions` 仅用于恢复订阅，不绕过 `reloadFiles` 精确路径归属；外部会话遇到无特定路径的通配整页刷新时，若目标文件尚未有已确认版本证据，必须降级为 `inconclusive`（`fileAttribution: "full_reload_unattributed"`），保留页面错误观测而不借通配刷新宣称生效。
+    - **S4 编译错误来源归属**：`RuntimeEvent.sourceFile` 透传到 Daemon 与 Core（支持 Windows 盘符、`/@fs/` 与 `projectRoot` 内 POSIX 绝对路径）；文件明确且不匹配时保持 `waiting_for_runtime`（`compileErrorAttribution: "unrelated_file"`），不误伤无关会话；外部会话遇到无明确文件的编译错误时降级为 `inconclusive`（`compileErrorAttribution: "page_blocked_unattributable"`），区分“页面构建阻塞”与“本次回归”。
+    - **S5 首次上报失败有界重试队列**：`ExternalSessionObserver` 区分“已入队”与“已确认”，将冻结快照与预更新基线快照放入有界队列（支持重试上限、TTL 过期清理与容量淘汰），传输异常时重放同一份快照并在超限时显式写入 `permanentFailure` 供诊断。
 - **硬错误与疑似布局异常分栏隔离**：`suspected_layout_anomaly` 必须放入 `suspectedLayoutAnomalies`，与 `newErrors` 严格分栏展示。
 - **独立引导与 Crash Rescue 诚实边界**：`<pev-overlay-root>` 与 `<pev-crash-rescue popover="manual">` 挂载在 `<html>` 下作为 `<body>` 的兄弟节点并隔离在 Shadow DOM 中；不宣称覆盖 Vite 进程崩溃或未配 `cspNonce` 的严格 CSP 宿主。
 
@@ -50,4 +56,4 @@
 - 8 态基线差分、HMR 文件归属、VerificationPlan 与外部证据回归：`pnpm --filter @pev/core test -- test/verifier/`
 - Crash Rescue 与 Overlay 交互（含无关 HMR 噪声回归）：`pnpm --filter @pev/overlay test`
 - HMR 桥与多标签全栈回归：`pnpm --filter @pev/example-react-vite-tw test -- test/e2e-full-stack.test.ts`
-- 外部验证真实浏览器闭环（完整编辑→回归→恢复→整页重载 + HMR 抢跑心跳真实竞态；需先 `pnpm build` 生成最新 `dist/boot.js`，系统需有 Chrome/Edge/Chromium）：`pnpm --filter @pev/example-fullstack-checkout-probe test -- test/real-browser-external-verification.test.ts test/real-browser-external-verification-race.test.ts`
+- 外部验证真实浏览器闭环（完整编辑→回归→恢复→整页重载 + HMR 抢跑心跳真实竞态 + S1–S5 双会话隔离与导航；需先 `pnpm build` 生成最新 `dist/boot.js`，系统需有 Chrome/Edge/Chromium）：`pnpm --filter @pev/example-fullstack-checkout-probe test -- test/real-browser-external-verification.test.ts test/real-browser-external-verification-race.test.ts test/real-browser-dual-session-stabilization.test.ts`

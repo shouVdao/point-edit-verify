@@ -1,5 +1,6 @@
 import type {
   HmrBridgeEvent,
+  ObservationSequence,
   RectSnapshot,
   RuntimeBaseline,
   RuntimeDiagnosticKind,
@@ -83,6 +84,7 @@ export interface BuildObservationOptions {
   crossedFullReload?: boolean;
   pageUnstable?: boolean;
   timedOut?: boolean;
+  sequence?: ObservationSequence;
   targetElement?: Element | null;
   extraEvents?: RuntimeEvent[];
 }
@@ -624,15 +626,17 @@ export class RuntimeObserver {
         this.#latestPreUpdateSnapshot = this.captureSnapshot(detail.files);
       }
       const message = detail.errorMessage || "Vite compile error";
+      const sourceFile = detail.id || detail.files?.[0];
       runtimeEvent = {
         kind: "compile_error",
         fingerprint: computeRuntimeFingerprint(
           "compile_error",
           message,
-          detail.id
+          sourceFile
         ),
         message,
         ...(detail.errorStack ? { stack: detail.errorStack } : {}),
+        ...(sourceFile ? { sourceFile } : {}),
         timestamp: detail.timestamp || new Date().toISOString(),
       };
       this.#recordEvent(runtimeEvent);
@@ -1007,6 +1011,9 @@ export class RuntimeObserver {
         ? { pageUnstable: options.pageUnstable }
         : {}),
       ...(options.timedOut !== undefined ? { timedOut: options.timedOut } : {}),
+      ...(options.sequence !== undefined
+        ? { sequence: { ...options.sequence } }
+        : {}),
       events,
     };
   }
@@ -1069,6 +1076,9 @@ export class RuntimeObserver {
         ? { pageUnstable: options.pageUnstable }
         : {}),
       ...(options.timedOut !== undefined ? { timedOut: options.timedOut } : {}),
+      ...(options.sequence !== undefined
+        ? { sequence: { ...options.sequence } }
+        : {}),
       events,
     };
   }

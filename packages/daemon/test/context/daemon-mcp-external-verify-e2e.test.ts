@@ -234,12 +234,15 @@ describe("v0.2 Gate 2 & Gate 3: ContextRouter (.agent/skill), Symlink/Worktree S
           pageGeneration: 1,
           observedAt: new Date().toISOString(),
           updateApplied: false,
+          appliedFiles: ["/src/features/checkout/PayButton.tsx"],
           crossedFullReload: false,
+          sequence: { documentGeneration: 1, updateRound: 1, eventSeq: 0 },
           events: [
             {
               kind: "compile_error",
               fingerprint: "compile:pay-syntax",
               message: "Syntax error in PayButton.tsx",
+              sourceFile: "/src/features/checkout/PayButton.tsx",
               timestamp: new Date().toISOString(),
             },
           ],
@@ -276,6 +279,7 @@ describe("v0.2 Gate 2 & Gate 3: ContextRouter (.agent/skill), Symlink/Worktree S
           updateApplied: true,
           appliedFiles: ["/src/features/checkout/PayButton.tsx?t=2"],
           crossedFullReload: false,
+          sequence: { documentGeneration: 1, updateRound: 2, eventSeq: 0 },
           events: [],
         },
       }),

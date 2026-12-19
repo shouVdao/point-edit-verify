@@ -73,11 +73,34 @@ function resolveHmrPathToProjectRelative(
     return { kind: "outside_project_root", raw: rawPath };
   }
 
+  // POSIX absolute path (e.g. from Vite compile_error `err.id` / `err.loc.file`) inside projectRoot
+  if (projectRoot && withoutQuery.startsWith("/")) {
+    const normalizedRoot = normalizeWorktreeRoot(projectRoot);
+    if (
+      normalizedRoot.startsWith("/") &&
+      withoutQuery.startsWith(`${normalizedRoot}/`)
+    ) {
+      return {
+        kind: "relative",
+        path: withoutQuery.slice(normalizedRoot.length + 1),
+      };
+    }
+  }
+
   // Standard Vite web-root relative path (e.g. "/src/components/HeroCard.tsx" or "src/...")
   const rel = normalizePosixRelative(withoutQuery);
   return rel.length > 0
     ? { kind: "relative", path: rel }
     : { kind: "outside_project_root", raw: rawPath };
+}
+
+function extractSpecificPaths(files?: readonly string[]): string[] {
+  if (!files || files.length === 0) {
+    return [];
+  }
+  return files
+    .map((file) => file.trim())
+    .filter((file) => file.length > 0 && file !== "*");
 }
 
 /**
@@ -90,15 +113,10 @@ export function evaluateHmrFileAttribution(input: {
   expectedFiles: readonly string[];
   crossedFullReload: boolean;
   projectRoot?: string;
+  origin?: "pev_fast_path" | "external_agent";
+  /** True when the session already confirmed its modified frontend files via earlier versioned evidence. */
+  hasConfirmedVersionEvidence?: boolean;
 }): HmrFileAttributionResult {
-  if (input.crossedFullReload) {
-    return {
-      status: "full_reload",
-      matched: true,
-      reason: "Full page reload reloaded the document.",
-    };
-  }
-
   const expectedSet = new Set(
     input.expectedFiles
       .map(normalizePosixRelative)
@@ -110,6 +128,59 @@ export function evaluateHmrFileAttribution(input: {
       matched: false,
       reason:
         "Baseline recorded no expectedFiles; HMR file attribution cannot be proven.",
+    };
+  }
+
+  if (input.crossedFullReload) {
+    const specificReloadPaths = extractSpecificPaths(input.appliedFiles);
+    if (specificReloadPaths.length > 0) {
+      let sawUnprovableAbsolute = false;
+      for (const rawApplied of specificReloadPaths) {
+        const resolved = resolveHmrPathToProjectRelative(
+          rawApplied,
+          input.projectRoot
+        );
+        if (resolved.kind === "relative" && expectedSet.has(resolved.path)) {
+          return {
+            status: "full_reload",
+            matched: true,
+            reason: `Full page reload matched expected file "${resolved.path}" by exact project-relative path.`,
+          };
+        }
+        if (resolved.kind === "unprovable_absolute") {
+          sawUnprovableAbsolute = true;
+        }
+      }
+      if (sawUnprovableAbsolute) {
+        return {
+          status: "unprovable_absolute_path",
+          matched: false,
+          reason:
+            "Full page reload reported an absolute /@fs/ path that cannot be proven against expectedFiles without projectRoot.",
+        };
+      }
+      return {
+        status: "mismatched",
+        matched: false,
+        reason: `Full page reload targeted unrelated file(s) (${specificReloadPaths.join(", ")}); still waiting for confirmation of expected file(s) (${Array.from(expectedSet).join(", ")}).`,
+      };
+    }
+
+    if (
+      input.origin === "external_agent" &&
+      !input.hasConfirmedVersionEvidence
+    ) {
+      return {
+        status: "full_reload_unattributed",
+        matched: false,
+        reason: `Wildcard full page reload succeeded, but cannot alone prove expected file(s) (${Array.from(expectedSet).join(", ")}) took effect without specific path or version confirmation.`,
+      };
+    }
+
+    return {
+      status: "full_reload",
+      matched: true,
+      reason: "Full page reload reloaded the document.",
     };
   }
 

@@ -26,8 +26,23 @@ export interface RuntimeEvent {
   message: string;
   stack?: string;
   sourceId?: string;
+  /** Optional source file path reported by Vite/bundler (e.g. compile_error `id`/`loc.file`). */
+  sourceFile?: string;
   elementSelector?: string;
   timestamp: string;
+}
+
+/**
+ * Monotonic per-session causal ordering tuple for runtime observations (v0.3 S1).
+ * Compared lexicographically: (documentGeneration, updateRound, eventSeq).
+ */
+export interface ObservationSequence {
+  /** Monotonic document generation (pageGeneration) on the bound tab. */
+  documentGeneration: number;
+  /** Monotonic update round within the document generation (after_update / compile_error / full_reload). */
+  updateRound: number;
+  /** Monotonic event sequence within an update round (0 for primary update, >=1 for async follow-ups). */
+  eventSeq: number;
 }
 
 export interface ViewportSnapshot {
@@ -68,6 +83,8 @@ export interface RuntimeObservation {
   pageUnstable?: boolean;
   /** True when the wait window expired without confirmation. */
   timedOut?: boolean;
+  /** Optional monotonic causal sequence tuple proving observation ordering (v0.3 S1). */
+  sequence?: ObservationSequence;
   events: RuntimeEvent[];
 }
 
@@ -96,10 +113,22 @@ export type VerificationDimensionKind =
 export type FileAttributionStatus =
   | "matched"
   | "full_reload"
+  | "full_reload_unattributed"
   | "unverified_missing_files"
   | "mismatched"
   | "no_expected_files"
   | "unprovable_absolute_path";
+
+/**
+ * Explicit ownership classification for Vite compile errors (v0.3 S4):
+ * - `attributed_regression`: compile error source matched this change's expectedFiles
+ * - `unrelated_file`: compile error explicitly originated in an unrelated file
+ * - `page_blocked_unattributable`: page build is blocked, but compile error file could not be proven
+ */
+export type CompileErrorAttributionStatus =
+  | "attributed_regression"
+  | "unrelated_file"
+  | "page_blocked_unattributable";
 
 /**
  * Overall multi-dimensional verdict across all evaluated checks.
@@ -453,6 +482,8 @@ export interface VerificationEvidence {
   observedAt: string;
   /** Explicit proof status of HMR appliedFiles <-> baseline expectedFiles attribution. */
   fileAttribution?: FileAttributionStatus;
+  /** Explicit compile error ownership status separating attributed regressions from unrelated/blocking errors (v0.3 S4). */
+  compileErrorAttribution?: CompileErrorAttributionStatus;
   /** Optional v0.2 multi-dimensional summary (non-breaking addition). */
   summaryDimensions?: MultiDimensionalVerificationSummary;
   /** Optional v0.3 M1.2-6 browser baseline handshake state & real viewport metadata. */

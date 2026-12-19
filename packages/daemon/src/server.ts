@@ -262,6 +262,23 @@ function isValidRuntimeBaseline(value: unknown): value is RuntimeBaseline {
   );
 }
 
+function isValidObservationSequence(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    typeof value.documentGeneration === "number" &&
+    Number.isInteger(value.documentGeneration) &&
+    value.documentGeneration >= 0 &&
+    typeof value.updateRound === "number" &&
+    Number.isInteger(value.updateRound) &&
+    value.updateRound >= 0 &&
+    typeof value.eventSeq === "number" &&
+    Number.isInteger(value.eventSeq) &&
+    value.eventSeq >= 0
+  );
+}
+
 function isValidRuntimeObservation(value: unknown): value is RuntimeObservation {
   if (!isRecord(value)) {
     return false;
@@ -278,6 +295,8 @@ function isValidRuntimeObservation(value: unknown): value is RuntimeObservation 
       (Array.isArray(value.appliedFiles) &&
         value.appliedFiles.every((f) => typeof f === "string"))) &&
     typeof value.crossedFullReload === "boolean" &&
+    (value.sequence === undefined ||
+      isValidObservationSequence(value.sequence)) &&
     Array.isArray(value.events)
   );
 }

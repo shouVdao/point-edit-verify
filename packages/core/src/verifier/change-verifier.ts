@@ -45,6 +45,16 @@ export interface EvaluateVerificationInput {
   sessionInvalidation?: SessionInvalidationState;
   /** Optional project-relative files detected as drifted since prior passing evidence was recorded. */
   driftedFiles?: readonly string[];
+  /**
+   * Optional flag indicating that all modified frontend watched files for this session
+   * already have confirmed version hashes on disk (used to evaluate wildcard full reloads).
+   */
+  hasConfirmedVersionEvidence?: boolean;
+  /**
+   * Optional list of watched frontend files modified relative to session baseline that have
+   * not yet been confirmed by browser HMR observation (v0.3 S2).
+   */
+  unconfirmedModifiedFiles?: readonly string[];
   now?: () => string;
 }
 
@@ -446,15 +456,93 @@ export class ChangeVerifier {
     const baselineSet = new Set(baseline?.existingFingerprints ?? []);
 
     if (!obs.updateApplied && !obs.pageUnstable) {
-      const hasNewCompileError = obs.events.some(
+      const newCompileErrors = obs.events.filter(
         (event) =>
           event.kind === "compile_error" && !baselineSet.has(event.fingerprint)
       );
-      if (hasNewCompileError) {
+      if (newCompileErrors.length > 0) {
         const { newErrors, suspectedLayoutAnomalies } = diffObservedEvents(
           obs.events,
           baselineSet
         );
+        const explicitCompileFiles: string[] = [];
+        const seenCompileFiles = new Set<string>();
+        for (const ev of newCompileErrors) {
+          const sf = ev.sourceFile?.trim();
+          if (sf && sf !== "*" && !seenCompileFiles.has(sf)) {
+            seenCompileFiles.add(sf);
+            explicitCompileFiles.push(sf);
+          }
+        }
+        if (obs.appliedFiles) {
+          for (const af of obs.appliedFiles) {
+            const trimmed = af.trim();
+            if (trimmed && trimmed !== "*" && !seenCompileFiles.has(trimmed)) {
+              seenCompileFiles.add(trimmed);
+              explicitCompileFiles.push(trimmed);
+            }
+          }
+        }
+
+        if (baseline && baseline.expectedFiles.length > 0) {
+          if (explicitCompileFiles.length > 0) {
+            const compileAttr = evaluateHmrFileAttribution({
+              appliedFiles: explicitCompileFiles,
+              expectedFiles: baseline.expectedFiles,
+              crossedFullReload: false,
+              ...(input.projectRoot !== undefined
+                ? { projectRoot: input.projectRoot }
+                : {}),
+              ...(input.origin !== undefined ? { origin: input.origin } : {}),
+            });
+            if (compileAttr.status === "mismatched") {
+              return {
+                changeId: input.changeId,
+                status: "waiting_for_runtime",
+                tabId: obs.tabId,
+                documentId: obs.documentId,
+                crossedFullReload,
+                fileAttribution: "mismatched",
+                compileErrorAttribution: "unrelated_file",
+                newErrors: [],
+                suspectedLayoutAnomalies: [],
+                summary: `Observed compile error in unrelated file(s) (${explicitCompileFiles.join(", ")}); not attributed as a regression of this change.`,
+                observedAt,
+              };
+            }
+            if (compileAttr.status === "unprovable_absolute_path") {
+              return {
+                changeId: input.changeId,
+                status: "inconclusive",
+                tabId: obs.tabId,
+                documentId: obs.documentId,
+                crossedFullReload,
+                fileAttribution: "unprovable_absolute_path",
+                compileErrorAttribution: "page_blocked_unattributable",
+                newErrors,
+                suspectedLayoutAnomalies,
+                summary:
+                  "Page build is blocked by a compile error whose absolute source path could not be proven against expectedFiles without projectRoot.",
+                observedAt,
+              };
+            }
+          } else if (input.origin === "external_agent") {
+            return {
+              changeId: input.changeId,
+              status: "inconclusive",
+              tabId: obs.tabId,
+              documentId: obs.documentId,
+              crossedFullReload,
+              compileErrorAttribution: "page_blocked_unattributable",
+              newErrors,
+              suspectedLayoutAnomalies,
+              summary:
+                "Page build/HMR is blocked by a compile error with no attributable source file; cannot determine whether this change introduced the regression.",
+              observedAt,
+            };
+          }
+        }
+
         const parts: string[] = [];
         if (newErrors.length > 0) {
           parts.push(`${newErrors.length} new runtime/compile error(s)`);
@@ -470,6 +558,8 @@ export class ChangeVerifier {
           tabId: obs.tabId,
           documentId: obs.documentId,
           crossedFullReload,
+          ...(explicitCompileFiles.length > 0 ? { fileAttribution: "matched" } : {}),
+          compileErrorAttribution: "attributed_regression",
           newErrors,
           suspectedLayoutAnomalies,
           summary: `Observed ${parts.join(" and ")} preventing runtime update from applying${crossedFullReload ? " (across full page reload)" : ""}.`,
@@ -544,6 +634,10 @@ export class ChangeVerifier {
       expectedFiles: baseline.expectedFiles,
       crossedFullReload,
       ...(input.projectRoot !== undefined ? { projectRoot: input.projectRoot } : {}),
+      ...(input.origin !== undefined ? { origin: input.origin } : {}),
+      ...(input.hasConfirmedVersionEvidence !== undefined
+        ? { hasConfirmedVersionEvidence: input.hasConfirmedVersionEvidence }
+        : {}),
     });
 
     if (attribution.status === "no_expected_files") {
@@ -635,6 +729,39 @@ export class ChangeVerifier {
         newErrors,
         suspectedLayoutAnomalies,
         summary: `Observed ${parts.join(" and ")} relative to baseline${crossedFullReload ? " (across full page reload)" : ""}.`,
+        observedAt,
+      };
+    }
+
+    if (attribution.status === "full_reload_unattributed") {
+      return {
+        changeId: input.changeId,
+        status: "inconclusive",
+        tabId: obs.tabId,
+        documentId: obs.documentId,
+        crossedFullReload,
+        fileAttribution: attribution.status,
+        newErrors: [],
+        suspectedLayoutAnomalies: [],
+        summary: attribution.reason,
+        observedAt,
+      };
+    }
+
+    if (
+      input.unconfirmedModifiedFiles &&
+      input.unconfirmedModifiedFiles.length > 0
+    ) {
+      return {
+        changeId: input.changeId,
+        status: "waiting_for_runtime",
+        tabId: obs.tabId,
+        documentId: obs.documentId,
+        crossedFullReload,
+        fileAttribution: attribution.status,
+        newErrors: [],
+        suspectedLayoutAnomalies: [],
+        summary: `Waiting for browser runtime confirmation of additional modified file(s): ${input.unconfirmedModifiedFiles.join(", ")}.`,
         observedAt,
       };
     }
