@@ -265,8 +265,9 @@ async function runWithConcurrency<T>(
 
 /**
  * Shared, incremental, asynchronous workspace baseline store backed by a content-addressed
- * immutable blob pool with a strict global memory budget, LRU eviction, symlink/junction
- * containment, and explicit uncovered-file reporting (v0.3 M1.2-4).
+ * immutable blob pool with separate content and metadata-accounting budgets, LRU eviction
+ * (pinned snapshots are never evicted), symlink/junction containment, and explicit
+ * uncovered-file reporting (v0.3 M1.2-4 + follow-up F3/F4/F6/F7/F8).
  */
 export class WorkspaceBaselineStore {
   private readonly projectRoot: string;

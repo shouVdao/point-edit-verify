@@ -157,6 +157,7 @@ export interface BaselineUncoveredEntry {
 export interface WorkspaceBaselineCoverage {
   snapshotId: string;
   capturedFileCount: number;
+  /** Logical (per-reference) captured content bytes; deduplicated physical bytes are `globalRetainedBytes`. */
   capturedBytes: number;
   /** Files reused from the shared content-addressed cache without re-reading disk content. */
   reusedFromCacheCount: number;
@@ -164,15 +165,15 @@ export interface WorkspaceBaselineCoverage {
   readFromDiskCount: number;
   /** Actual readFile attempts from disk (includes files later rejected as budget_exceeded/binary/too_large/read_error). */
   diskReadAttempts?: number;
-  /** Configured global memory budget (bytes) for WorkspaceBaselineStore. */
+  /** Configured deduplicated CONTENT budget (bytes) for WorkspaceBaselineStore; metadata has its own budget. */
   globalMemoryBudgetBytes: number;
   /** Configured metadata budget (bytes); content and metadata budgets are enforced separately. */
   globalMetadataBudgetBytes?: number;
-  /** Current total retained bytes in WorkspaceBaselineStore after this capture. */
+  /** Capture-time store-wide deduplicated content bytes (shared across snapshots, not per-session memory). */
   globalRetainedBytes: number;
   /** Estimated store-owned path/snapshot metadata bytes (content payload excluded). */
   metadataEstimatedBytes?: number;
-  /** `globalRetainedBytes + metadataEstimatedBytes` for the whole store at capture time. */
+  /** Capture-time `globalRetainedBytes + metadataEstimatedBytes` (accounting view; not a RSS measurement). */
   accountedMemoryBytes?: number;
   /** True iff no non-ignored workspace file was skipped due to budget, size, symlink, binary, or error. */
   complete: boolean;
