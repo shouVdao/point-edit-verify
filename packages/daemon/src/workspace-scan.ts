@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { StaticImportGraph } from "@pev/core";
+import { raceSnapshotCaptureWithAbort } from "./external-verification-coordinator.js";
 import type {
   WorkspaceBaselineSnapshotRef,
   WorkspaceBaselineStore,
@@ -23,6 +24,8 @@ export interface WorkspaceScanDeps {
   importGraph: StaticImportGraph;
   /** Injected so the daemon can own the snapshot ref's release lifecycle. */
   onSnapshotCaptured: (snapshot: WorkspaceBaselineSnapshotRef) => void;
+  signal?: AbortSignal;
+  isGenerationActive?: () => boolean;
 }
 
 /**
@@ -33,7 +36,14 @@ export interface WorkspaceScanDeps {
 export async function scanWorkspaceIntoImportGraph(
   deps: WorkspaceScanDeps
 ): Promise<void> {
-  const snapshot = await deps.baselineStore.captureSnapshot();
+  const capturePromise = deps.baselineStore.captureSnapshot({
+    ...(deps.signal ? { signal: deps.signal } : {}),
+  });
+  const snapshot = await raceSnapshotCaptureWithAbort(
+    capturePromise,
+    deps.signal,
+    deps.isGenerationActive
+  );
   deps.onSnapshotCaptured(snapshot);
 
   const graphFiles: Record<string, string> = {};

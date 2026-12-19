@@ -30,7 +30,10 @@ import {
   type EditCoordinator,
 } from "./edit-coordinator.js";
 import { ingestCheckReportForDaemon } from "./evidence-ingestion.js";
-import { beginExternalVerificationForDaemon } from "./external-verification-coordinator.js";
+import {
+  DaemonStoppedError,
+  beginExternalVerificationForDaemon,
+} from "./external-verification-coordinator.js";
 import { getFeatureContextForDaemon } from "./feature-context-query.js";
 import {
   acquireDaemonLockfile,
@@ -132,6 +135,12 @@ export class PevDaemon implements DaemonServerController {
   private server: Server | null = null;
   private boundPort: number | undefined;
   private activeRegistration: DaemonRegistration | null = null;
+  private lifecycleState: "idle" | "starting" | "running" | "stopping" | "stopped" =
+    "idle";
+  private lifecycleGeneration = 0;
+  private lifecycleAbortController: AbortController | null = null;
+  private stopInFlight: Promise<void> | null = null;
+  private readonly inFlightOperations = new Set<Promise<unknown>>();
 
   constructor(options: PevDaemonOptions) {
     const settings = resolveDaemonOptions(options);
@@ -236,30 +245,43 @@ export class PevDaemon implements DaemonServerController {
    * post-hoc audit baseline, and acquires `.pev/daemon.json`.
    */
   async start(): Promise<DaemonRegistration> {
-    if (this.activeRegistration && this.server) {
+    if (this.stopInFlight) {
+      await this.stopInFlight;
+    }
+    if (this.activeRegistration && this.server && this.lifecycleState === "running") {
       return { ...this.activeRegistration };
     }
 
+    this.lifecycleGeneration += 1;
+    this.lifecycleAbortController = new AbortController();
+    this.lifecycleState = "starting";
+
     const server = createDaemonHttpServer(this);
 
-    await new Promise<void>((resolve, reject) => {
-      const onError = (error: Error): void => {
-        server.off("listening", onListening);
-        reject(error);
-      };
-      const onListening = (): void => {
-        server.off("error", onError);
-        resolve();
-      };
-      server.once("error", onError);
-      server.once("listening", onListening);
-      // Security invariant: strictly bind 127.0.0.1, NEVER 0.0.0.0 or ::.
-      server.listen(this.configuredPort, DAEMON_BIND_HOST);
-    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const onError = (error: Error): void => {
+          server.off("listening", onListening);
+          reject(error);
+        };
+        const onListening = (): void => {
+          server.off("error", onError);
+          resolve();
+        };
+        server.once("error", onError);
+        server.once("listening", onListening);
+        // Security invariant: strictly bind 127.0.0.1, NEVER 0.0.0.0 or ::.
+        server.listen(this.configuredPort, DAEMON_BIND_HOST);
+      });
+    } catch (error) {
+      this.lifecycleState = "stopped";
+      throw error;
+    }
 
     const address = server.address() as AddressInfo | null;
     if (!address || typeof address.port !== "number") {
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      this.lifecycleState = "stopped";
       throw new Error("Failed to determine bound port for Point. Edit. Verify. Daemon.");
     }
 
@@ -289,28 +311,123 @@ export class PevDaemon implements DaemonServerController {
         () => false
       );
       await this.closeServer();
+      this.lifecycleState = "stopped";
       throw error;
     }
 
+    if (this.lifecycleState !== "starting") {
+      await releaseDaemonLockfile(this.projectRoot, this.nonce).catch(
+        () => false
+      );
+      await this.closeServer();
+      throw new DaemonStoppedError(
+        "PevDaemon was stopped while start() was still completing."
+      );
+    }
+
+    this.lifecycleState = "running";
     this.activeRegistration = registration;
     return { ...registration };
   }
 
   /**
-   * Stops the daemon cleanly, clears timers/sessions/baseline cache, and removes
-   * `.pev/daemon.json` ONLY if the lockfile's `nonce` still matches this daemon instance.
+   * Stops the daemon cleanly (S7):
+   * 1. Stops accepting new work & advances lifecycle generation + aborts in-flight captures;
+   * 2. Closes the loopback server so no new HTTP/MCP work enters;
+   * 3. Drains all tracked in-flight operations;
+   * 4. Releases all sessions, timers, snapshots, blobs, issued plans, and lockfile atomically.
+   * Idempotent for concurrent or repeated calls.
    */
   async stop(): Promise<void> {
-    this.sessionStore.disposeAll();
-    this.startupBaselineRef?.release();
-    this.startupBaselineRef = null;
-    this.baselineStore.clear();
-    this.editCoordinator.clearIssuedPlans();
-    this.sessions.clear();
+    if (this.stopInFlight) {
+      return this.stopInFlight;
+    }
+    if (
+      this.lifecycleState === "stopped" &&
+      !this.server &&
+      !this.activeRegistration &&
+      this.inFlightOperations.size === 0
+    ) {
+      return;
+    }
 
-    await this.closeServer();
-    await releaseDaemonLockfile(this.projectRoot, this.nonce);
-    this.activeRegistration = null;
+    const runStop = async (): Promise<void> => {
+      // 1. Refuse new work & cancel in-flight tasks immediately
+      this.lifecycleState = "stopping";
+      this.lifecycleGeneration += 1;
+      const abortController = this.lifecycleAbortController;
+      this.lifecycleAbortController = null;
+      abortController?.abort();
+
+      // 2. Stop accepting new HTTP/MCP requests
+      await this.closeServer();
+
+      // 3. Drain all tracked in-flight async operations before final resource release
+      while (this.inFlightOperations.size > 0) {
+        const snapshot = Array.from(this.inFlightOperations);
+        await Promise.allSettled(snapshot);
+      }
+
+      // 4. Unified resource disposal after in-flight work has stopped
+      this.sessionStore.disposeAll();
+      this.startupBaselineRef?.release();
+      this.startupBaselineRef = null;
+      this.baselineStore.clear();
+      this.editCoordinator.clearIssuedPlans();
+      this.sessions.clear();
+
+      await releaseDaemonLockfile(this.projectRoot, this.nonce);
+      this.activeRegistration = null;
+      this.lifecycleState = "stopped";
+    };
+
+    const promise = runStop().finally(() => {
+      if (this.stopInFlight === promise) {
+        this.stopInFlight = null;
+      }
+    });
+    this.stopInFlight = promise;
+    return promise;
+  }
+
+  private isLifecycleGenerationActive(generation: number): boolean {
+    return (
+      this.lifecycleGeneration === generation &&
+      this.lifecycleState !== "stopping" &&
+      this.lifecycleState !== "stopped"
+    );
+  }
+
+  private trackInFlightOperation<T>(
+    run: (ctx: {
+      generation: number;
+      signal: AbortSignal;
+      isGenerationActive: () => boolean;
+    }) => Promise<T>
+  ): Promise<T> {
+    if (
+      this.lifecycleState === "stopping" ||
+      this.lifecycleState === "stopped"
+    ) {
+      return Promise.reject(new DaemonStoppedError());
+    }
+    if (!this.lifecycleAbortController) {
+      this.lifecycleAbortController = new AbortController();
+    }
+    const generation = this.lifecycleGeneration;
+    const signal = this.lifecycleAbortController.signal;
+    const isGenerationActive = (): boolean =>
+      this.isLifecycleGenerationActive(generation);
+
+    const op = Promise.resolve().then(() =>
+      run({ generation, signal, isGenerationActive })
+    );
+    this.inFlightOperations.add(op);
+    const cleanup = (): void => {
+      this.inFlightOperations.delete(op);
+    };
+    op.then(cleanup, cleanup);
+    return op;
   }
 
   private async closeServer(): Promise<void> {
@@ -333,14 +450,26 @@ export class PevDaemon implements DaemonServerController {
    * and capture the shared startup baseline for legacy post-hoc write auditing.
    */
   async scanWorkspace(): Promise<void> {
-    this.startupBaselineRef?.release();
-    await scanWorkspaceIntoImportGraph({
-      baselineStore: this.baselineStore,
-      importGraph: this.importGraph,
-      onSnapshotCaptured: (snapshot) => {
-        this.startupBaselineRef = snapshot;
-      },
-    });
+    return this.trackInFlightOperation(
+      async ({ signal, isGenerationActive }) => {
+        this.startupBaselineRef?.release();
+        this.startupBaselineRef = null;
+        await scanWorkspaceIntoImportGraph({
+          baselineStore: this.baselineStore,
+          importGraph: this.importGraph,
+          signal,
+          isGenerationActive,
+          onSnapshotCaptured: (snapshot) => {
+            if (!isGenerationActive()) {
+              snapshot.release();
+              return;
+            }
+            this.startupBaselineRef?.release();
+            this.startupBaselineRef = snapshot;
+          },
+        });
+      }
+    );
   }
 
   getConnectedTabIds(): string[] {
@@ -522,21 +651,25 @@ export class PevDaemon implements DaemonServerController {
   async beginExternalVerification(
     input: McpBeginExternalVerifyRequest
   ): Promise<ExternalVerificationSession> {
-    return beginExternalVerificationForDaemon(input, {
-      projectRoot: this.projectRoot,
-      skillDir: this.skillDir,
-      fs: this.fs,
-      importGraph: this.importGraph,
-      tabRegistry: this.tabRegistry,
-      sessionStore: this.sessionStore,
-      baselineStore: this.baselineStore,
-      externalVerifyTtlMs: this.externalVerifyTtlMs,
-      now: this.now,
-      nowMs: this.nowMs,
-      getConnectedTabIds: () => this.getConnectedTabIds(),
-      getVerificationEvidence: (changeId) =>
-        this.getVerificationEvidence(changeId),
-    });
+    return this.trackInFlightOperation(({ signal, isGenerationActive }) =>
+      beginExternalVerificationForDaemon(input, {
+        projectRoot: this.projectRoot,
+        skillDir: this.skillDir,
+        fs: this.fs,
+        importGraph: this.importGraph,
+        tabRegistry: this.tabRegistry,
+        sessionStore: this.sessionStore,
+        baselineStore: this.baselineStore,
+        externalVerifyTtlMs: this.externalVerifyTtlMs,
+        now: this.now,
+        nowMs: this.nowMs,
+        getConnectedTabIds: () => this.getConnectedTabIds(),
+        getVerificationEvidence: (changeId) =>
+          this.getVerificationEvidence(changeId),
+        signal,
+        isGenerationActive,
+      })
+    );
   }
 
   getVerificationEvidence(changeId: string): VerificationEvidence {

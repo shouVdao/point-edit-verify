@@ -13,6 +13,7 @@
 - **生产构建零残留**：`pevVitePlugin` 必须硬编码 `apply: "serve"` 与 `enforce: "pre"`，保证 `vite build` / `vite preview` 产物零 `data-pev-*` 与开发脚本残留。
 - **浏览器安全子路径隔离**：`@pev/core/loc`、`@pev/adapter-react/runtime`、`@pev/adapter-vue/runtime` 供 `@pev/overlay` 打包进自包含 IIFE `dist/boot.js`，**严禁包含任何 `node:*` 内置模块导入**。
 - **真实浏览器 E2E 依赖只在示例测试层**：`playwright-core` 是 `examples/fullstack-checkout-probe` 的 `devDependency`（`pnpm-workspace.yaml` 仅记录其供应链 `minimumReleaseAgeExclude`），供真实系统 Chrome/Edge/Chromium 驱动测试；不得被 `@pev/core`、`@pev/overlay`、`@pev/vite` 或 `dist/boot.js` 引入。`ExternalSessionObserver` 与其他 Overlay 模块一样只依赖浏览器 API / `@pev/protocol`。
+- **测试调度分组（S6/S7 收尾）**：根 `package.json` 将 `pnpm test` 拆分为 `test:unit`（纯单测包）与限并发 `test:integration`（`@pev/agent-runner` 与 `@pev/example-*`，`--workspace-concurrency=2`），同时保留 `test:parallel-stress`（`pnpm -r test`）作为默认全并行压力回归，绝不靠调大超时或串行假绿掩盖并行竞争。
 
 ## 2. 常见踩坑记录（Gotchas）
 

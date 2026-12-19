@@ -1,5 +1,13 @@
 import { execFile } from "node:child_process";
-import { access, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  access,
+  appendFile,
+  mkdtemp,
+  mkdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -48,10 +56,22 @@ async function createTempGitRepo(): Promise<{
   await mkdir(path.join(repoRoot, "src"), { recursive: true });
 
   await runGit(repoRoot, ["init"]);
-  await runGit(repoRoot, ["config", "user.name", "Point. Edit. Verify. Test"]);
-  await runGit(repoRoot, ["config", "user.email", "test@pev.local"]);
-  await runGit(repoRoot, ["config", "core.autocrlf", "false"]);
-  await runGit(repoRoot, ["config", "commit.gpgsign", "false"]);
+  // Write local git config in a single file append instead of spawning 4 sequential `git config` processes.
+  await appendFile(
+    path.join(repoRoot, ".git", "config"),
+    [
+      "",
+      "[user]",
+      "\tname = Point. Edit. Verify. Test",
+      "\temail = test@pev.local",
+      "[core]",
+      "\tautocrlf = false",
+      "[commit]",
+      "\tgpgsign = false",
+      "",
+    ].join("\n"),
+    "utf8"
+  );
 
   await writeFile(
     path.join(repoRoot, "src", "App.tsx"),
@@ -532,7 +552,7 @@ describe("@pev/agent-runner/worktree-backend", () => {
     expect(await readFile(appPathMain, "utf8")).toBe(userEdit);
   });
 
-  it("terminates a running child process cleanly via cancel(runId) and AbortSignal", async () => {
+  it("terminates a running child process cleanly via cancel(runId)", async () => {
     const { repoRoot, worktreeBaseDir } = await createTempGitRepo();
 
     const longRunningScript = [
@@ -550,7 +570,6 @@ describe("@pev/agent-runner/worktree-backend", () => {
       buildArgs: () => ["-e", longRunningScript],
     });
 
-    // 1. Test explicit cancel(runId)
     const run1 = backend.start(
       {
         requestId: "cancel-explicit",
@@ -569,8 +588,26 @@ describe("@pev/agent-runner/worktree-backend", () => {
     expect(outcome1.summary?.toLowerCase()).toContain("cancel");
     await backend.cleanupRun(run1.runId);
     await expect(access(wt1)).rejects.toThrow();
+  });
 
-    // 2. Test AbortSignal termination
+  it("terminates a running child process cleanly via AbortSignal", async () => {
+    const { repoRoot, worktreeBaseDir } = await createTempGitRepo();
+
+    const longRunningScript = [
+      'const fs = require("node:fs");',
+      'const path = require("node:path");',
+      'fs.writeFileSync(path.join(process.cwd(), ".agent-ready"), "1", "utf8");',
+      "setInterval(() => {}, 10_000);",
+    ].join(" ");
+
+    const backend = new WorktreeIsolatedAgentBackend({
+      repoRoot,
+      worktreeBaseDir,
+      command: process.execPath,
+      isolationGatePassed: true,
+      buildArgs: () => ["-e", longRunningScript],
+    });
+
     const abortController = new AbortController();
     const run2 = backend.start(
       {

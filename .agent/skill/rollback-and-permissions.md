@@ -23,7 +23,7 @@
 - 在非隔离工作区测试中修改 L2/L3 行为时，务必用 `dual-author-isolation-probe.test.ts` 验证 `A→B→C→D` 反例，绝不可为了“让自动回滚跑通”而放宽哈希或隔离检查。
 - Git Worktree 中的路径解析必须以当前 Worktree 根为基准，禁止拼接主仓库绝对路径。
 - 如需扩展心跳响应，维持“只增可选字段”的兼容策略，不把 MCP token、Cookie、CSRF 或 Skill 正文塞入响应；回滚/权限判断仍必须来自各自证据维度，不得借用 `pendingExternalSessions` 或浏览器上报替代权限校验。
-- [2026-12] 在 Windows 下全量并行运行 `pnpm -r test` 时，`packages/integrations/agent-runner/test/agent-runner.test.ts` 的 Git Worktree 子进程用例耗时约 4.6–5.5s，偶发触发 Vitest 默认 5000ms 超时；可单独执行 `pnpm --filter @pev/agent-runner test` 或为 Worktree 用例显式放宽 `testTimeout`。
+- [2026-12] 在 Windows 下全量并行运行 `pnpm -r test` 时，`packages/integrations/agent-runner/test/agent-runner.test.ts` 的 Git Worktree 子进程用例曾因 4 次串行 `git config` 与合并两条 cancel 用例导致偶发超过 5000ms；现已改为单次写入 `.git/config`、拆分 `cancel(runId)` 与 `AbortSignal` 独立用例，并将默认 `pnpm test` 分组为 `test:unit` + 限并发 `test:integration`（`--workspace-concurrency=2`），同时保留 `test:parallel-stress`（`pnpm -r test`）作为全并行压力回归，未调大 Vitest 默认超时。
 
 ## 3. 验收与回归验证命令
 

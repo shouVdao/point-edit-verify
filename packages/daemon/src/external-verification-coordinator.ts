@@ -16,7 +16,89 @@ import { isRequiredInvariantRef } from "./evidence-ingestion.js";
 import type { McpBeginExternalVerifyRequest } from "./mcp-handler.js";
 import type { TabRegistry } from "./tab-registry.js";
 import type { VerificationSessionStore } from "./verification-session-store.js";
-import type { WorkspaceBaselineStore } from "./workspace-baseline-store.js";
+import type {
+  WorkspaceBaselineSnapshotRef,
+  WorkspaceBaselineStore,
+} from "./workspace-baseline-store.js";
+
+/**
+ * Thrown when an operation cannot start or complete because the daemon is stopping or stopped (v0.3 S7).
+ */
+export class DaemonStoppedError extends Error {
+  readonly code = "DAEMON_STOPPED" as const;
+
+  constructor(
+    message = "PevDaemon is stopping or stopped and cannot accept or complete this operation."
+  ) {
+    super(message);
+    this.name = "DaemonStoppedError";
+  }
+}
+
+export async function raceSnapshotCaptureWithAbort(
+  capturePromise: Promise<WorkspaceBaselineSnapshotRef>,
+  signal?: AbortSignal,
+  isGenerationActive?: () => boolean
+): Promise<WorkspaceBaselineSnapshotRef> {
+  const isInactive = (): boolean =>
+    Boolean(signal?.aborted) ||
+    (isGenerationActive !== undefined && !isGenerationActive());
+
+  if (isInactive()) {
+    void capturePromise.then(
+      (lateRef) => {
+        lateRef.release();
+      },
+      () => undefined
+    );
+    throw new DaemonStoppedError();
+  }
+
+  let ref: WorkspaceBaselineSnapshotRef;
+  if (!signal) {
+    ref = await capturePromise;
+  } else {
+    let settledByAbort = false;
+    let onAbort: (() => void) | undefined;
+    try {
+      ref = await new Promise<WorkspaceBaselineSnapshotRef>((resolve, reject) => {
+        onAbort = (): void => {
+          settledByAbort = true;
+          reject(new DaemonStoppedError());
+        };
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
+        signal.addEventListener("abort", onAbort, { once: true });
+        capturePromise.then(
+          (resolvedRef) => {
+            if (settledByAbort) {
+              resolvedRef.release();
+              return;
+            }
+            resolve(resolvedRef);
+          },
+          (error) => {
+            if (!settledByAbort) {
+              reject(error);
+            }
+          }
+        );
+      });
+    } finally {
+      if (onAbort) {
+        signal.removeEventListener("abort", onAbort);
+      }
+    }
+  }
+
+  if (isInactive()) {
+    ref.release();
+    throw new DaemonStoppedError();
+  }
+  return ref;
+}
 
 export interface ExternalVerificationCoordinatorDeps {
   projectRoot: string;
@@ -31,6 +113,10 @@ export interface ExternalVerificationCoordinatorDeps {
   nowMs: () => number;
   getConnectedTabIds: () => string[];
   getVerificationEvidence: (changeId: string) => VerificationEvidence;
+  /** Optional daemon lifecycle abort signal (v0.3 S7). */
+  signal?: AbortSignal;
+  /** Optional generation predicate ensuring stale tasks never write into a stopped/restarted daemon (v0.3 S7). */
+  isGenerationActive?: () => boolean;
 }
 
 /**
@@ -43,6 +129,16 @@ export async function beginExternalVerificationForDaemon(
   input: McpBeginExternalVerifyRequest,
   deps: ExternalVerificationCoordinatorDeps
 ): Promise<ExternalVerificationSession> {
+  const assertActive = (): void => {
+    if (
+      deps.signal?.aborted ||
+      (deps.isGenerationActive !== undefined && !deps.isGenerationActive())
+    ) {
+      throw new DaemonStoppedError();
+    }
+  };
+
+  assertActive();
   deps.sessionStore.pruneExpired();
 
   const normalizedWatched: string[] = [];
@@ -68,13 +164,20 @@ export async function beginExternalVerificationForDaemon(
   // thrash where a changed watch list drops and re-reads thousands of still-shared blobs.
   // The snapshot is released atomically by VerificationSessionStore.dispose()/disposeAll()
   // (TTL expiry, capacity eviction, daemon.stop) or below if capturing/registering fails.
-  const baselineRef = await deps.baselineStore.captureSnapshot({
+  const capturePromise = deps.baselineStore.captureSnapshot({
     priorityFiles: normalizedWatched,
     pinned: true,
+    ...(deps.signal ? { signal: deps.signal } : {}),
   });
+  const baselineRef = await raceSnapshotCaptureWithAbort(
+    capturePromise,
+    deps.signal,
+    deps.isGenerationActive
+  );
 
   let baselineAdopted = false;
   try {
+    assertActive();
     const verificationId = `ext_${randomBytes(8).toString("hex")}`;
     const connectedTabIds = deps.getConnectedTabIds();
     const resolvedTabId =

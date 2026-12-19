@@ -178,16 +178,23 @@ describe("v0.3 Stabilization (S1–S5): Real Chromium dual-session isolation", (
       const brokenPayButton = `${editedPayButton}\nexport const brokenSyntax = (`;
       await writeFile(payButtonPath, brokenPayButton, "utf8");
 
+      // Under heavy CPU load, Vite's client console.error may flush slightly before
+      // the structured vite:error compile_error event arrives; wait for both fields.
       await expect
         .poll(
-          () => daemon.getVerificationEvidence(sessionA.verificationId).status,
+          () => {
+            const ev = daemon.getVerificationEvidence(sessionA.verificationId);
+            return {
+              status: ev.status,
+              compileErrorAttribution: ev.compileErrorAttribution,
+            };
+          },
           { timeout: 15_000, interval: 80 }
         )
-        .toBe("regression_detected");
-      expect(
-        daemon.getVerificationEvidence(sessionA.verificationId)
-          .compileErrorAttribution
-      ).toBe("attributed_regression");
+        .toEqual({
+          status: "regression_detected",
+          compileErrorAttribution: "attributed_regression",
+        });
       expect(
         daemon.getVerificationEvidence(sessionB.verificationId).status
       ).toBe("waiting_for_runtime");

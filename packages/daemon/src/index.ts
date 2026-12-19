@@ -129,6 +129,8 @@ export {
 } from "./verification-session-store.js";
 
 export {
+  BaselineCaptureAbortedError,
+  BaselineMetadataBudgetError,
   DEFAULT_BASELINE_IO_CONCURRENCY,
   DEFAULT_BASELINE_MEMORY_BUDGET_BYTES,
   DEFAULT_BASELINE_METADATA_BUDGET_BYTES,
@@ -139,6 +141,8 @@ export {
   type WorkspaceBaselineStoreOptions,
   type WorkspaceBaselineStoreStats,
 } from "./workspace-baseline-store.js";
+
+export { DaemonStoppedError } from "./external-verification-coordinator.js";
 
 export {
   ViteProcessSupervisor,

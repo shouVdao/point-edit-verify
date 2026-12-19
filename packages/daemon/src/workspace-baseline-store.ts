@@ -20,6 +20,47 @@ export const DEFAULT_BASELINE_IO_CONCURRENCY = 16;
 export const MAX_REPORTED_UNCOVERED_FILES = 200;
 
 /**
+ * Thrown when `maxMetadataBytes` cannot even cover the minimum per-path bookkeeping
+ * metadata required to track candidate/uncovered paths for a snapshot (v0.3 S6).
+ */
+export class BaselineMetadataBudgetError extends Error {
+  readonly code = "METADATA_BUDGET_EXCEEDED" as const;
+  readonly requiredMetadataBytes: number;
+  readonly availableMetadataBytes: number;
+  readonly maxMetadataBytes: number;
+  readonly candidatePathCount: number;
+
+  constructor(details: {
+    requiredMetadataBytes: number;
+    availableMetadataBytes: number;
+    maxMetadataBytes: number;
+    candidatePathCount: number;
+  }) {
+    super(
+      `Insufficient baseline metadata budget: tracking ${details.candidatePathCount} candidate path(s) requires at least ${details.requiredMetadataBytes} B, but only ${details.availableMetadataBytes} B of ${details.maxMetadataBytes} B maxMetadataBytes is available.`
+    );
+    this.name = "BaselineMetadataBudgetError";
+    this.requiredMetadataBytes = details.requiredMetadataBytes;
+    this.availableMetadataBytes = details.availableMetadataBytes;
+    this.maxMetadataBytes = details.maxMetadataBytes;
+    this.candidatePathCount = details.candidatePathCount;
+  }
+}
+
+/**
+ * Thrown when an in-flight baseline snapshot capture is cancelled via AbortSignal
+ * or invalidated by `WorkspaceBaselineStore.clear()` (v0.3 S7).
+ */
+export class BaselineCaptureAbortedError extends Error {
+  readonly code = "BASELINE_CAPTURE_ABORTED" as const;
+
+  constructor(message = "Baseline snapshot capture was aborted.") {
+    super(message);
+    this.name = "BaselineCaptureAbortedError";
+  }
+}
+
+/**
  * Accounted-memory estimates used by the metadata budget (F6).
  *
  * A JS `Map`/object graph costs far more than the raw file bytes it references. The store
@@ -116,6 +157,8 @@ export interface CaptureBaselineSnapshotOptions {
   pinned?: boolean;
   /** When true, captures only `priorityFiles` without walking the full workspace (default: false). */
   priorityOnly?: boolean;
+  /** Optional abort signal to cancel an in-flight capture cleanly (e.g. during daemon stop). */
+  signal?: AbortSignal;
 }
 
 export interface WorkspaceBaselineStoreStats {
@@ -290,6 +333,8 @@ export class WorkspaceBaselineStore {
   private estimatedMetadataBytes = 0;
   /** Transient metadata reservation held by in-flight captures (included in every budget check). */
   private reservedMetadataBytes = 0;
+  /** Monotonic store epoch incremented by `clear()` to fence late in-flight captures (S7). */
+  private storeGeneration = 0;
   private accessSeq = 0;
   private totalCacheHits = 0;
   private totalDiskReads = 0;
@@ -367,8 +412,27 @@ export class WorkspaceBaselineStore {
     const createdAt = this.now();
     const pinned = options.pinned === true;
     const priorityOnly = options.priorityOnly === true;
+    const signal = options.signal;
+    const captureGeneration = this.storeGeneration;
+
+    const assertActiveCapture = (): void => {
+      if (signal?.aborted) {
+        throw new BaselineCaptureAbortedError(
+          "Baseline snapshot capture aborted by caller signal."
+        );
+      }
+      if (this.storeGeneration !== captureGeneration) {
+        throw new BaselineCaptureAbortedError(
+          "Baseline snapshot capture invalidated by store clear()."
+        );
+      }
+    };
+
+    assertActiveCapture();
 
     const projectRealpath = await realpath(this.projectRoot);
+    assertActiveCapture();
+
     const capturedEntries = new Map<string, SharedBaselineBlob>();
     const uncoveredMap = new Map<string, number>();
     const ignoredDirs = new Set<string>();
@@ -427,6 +491,7 @@ export class WorkspaceBaselineStore {
     const prepareSingleFile = async (
       rawPath: string
     ): Promise<PreparedFileCapture> => {
+      assertActiveCapture();
       let normalized: string;
       try {
         normalized = this.fs.normalizeProjectPath(rawPath);
@@ -547,6 +612,7 @@ export class WorkspaceBaselineStore {
      * captures). Budget is claimed strictly in the caller's deterministic order.
      */
     const commitPrepared = (prepared: PreparedFileCapture): void => {
+      assertActiveCapture();
       if (prepared.kind === "uncovered") {
         recordUncovered(
           prepared.relativePath,
@@ -565,7 +631,7 @@ export class WorkspaceBaselineStore {
       const pathIndexExtra = prevMeta ? 0 : PATH_INDEX_ESTIMATE_BYTES;
       let blob = this.blobs.get(hash);
       if (blob) {
-        if (!this.canAffordMetadata(pathIndexExtra)) {
+        if (pathIndexExtra > 0 && !this.ensureBudgetFor(0, pathIndexExtra)) {
           recordUncovered(normalized, "budget_exceeded", byteLength);
           return;
         }
@@ -644,30 +710,38 @@ export class WorkspaceBaselineStore {
     try {
       const priorityList = options.priorityFiles ?? [];
       const discoveredFiles: string[] = [];
+      const pendingWalkUncovered = new Map<string, BaselineSkipReason>();
+      const queueWalkUncovered = (
+        relPath: string,
+        reason: BaselineSkipReason
+      ): void => {
+        if (!pendingWalkUncovered.has(relPath)) {
+          pendingWalkUncovered.set(relPath, reason);
+        }
+      };
 
-      // 1. Walk first. Discovery only performs readdir/realpath and records directory-level
-      //    uncovered diagnostics; it never claims content budget. Knowing every candidate path
-      //    before the first allocation lets us reserve its metadata inside the same budget.
-      //    Directory levels are walked with bounded concurrency (readdir + directory realpath
-      //    are independent per directory); file-level lstat/realpath still happens per file in
-      //    prepareSingleFile(). Results are sorted before any budget accounting so ordering is
-      //    identical to the previous fully serial DFS.
+      // 1. Walk first. Discovery only performs readdir/realpath and buffers directory-level
+      //    uncovered diagnostics locally; it never claims budget or mutates store accounting.
+      //    Knowing every candidate path before the first allocation lets us verify and reserve
+      //    the minimum per-path metadata budget atomically before committing anything (S6).
       if (!priorityOnly) {
         let currentLevel: Array<{ absDir: string; relPrefix: string }> = [
           { absDir: this.projectRoot, relPrefix: "" },
         ];
         while (currentLevel.length > 0) {
+          assertActiveCapture();
           const nextLevel: Array<{ absDir: string; relPrefix: string }> = [];
           await runWithConcurrency(
             currentLevel,
             this.ioConcurrency,
             async ({ absDir, relPrefix }) => {
+              assertActiveCapture();
               let entries;
               try {
                 entries = await readdir(absDir, { withFileTypes: true });
               } catch {
                 if (relPrefix.length > 0) {
-                  recordUncovered(relPrefix, "read_error");
+                  queueWalkUncovered(relPrefix, "read_error");
                 }
                 return;
               }
@@ -675,13 +749,14 @@ export class WorkspaceBaselineStore {
               entries.sort((a, b) => a.name.localeCompare(b.name));
 
               for (const entry of entries) {
+                assertActiveCapture();
                 const relPath =
                   relPrefix.length > 0
                     ? `${relPrefix}/${entry.name}`
                     : entry.name;
 
                 if (entry.isSymbolicLink()) {
-                  recordUncovered(relPath, "symlink_skipped");
+                  queueWalkUncovered(relPath, "symlink_skipped");
                   continue;
                 }
 
@@ -695,11 +770,11 @@ export class WorkspaceBaselineStore {
                   try {
                     dirRealpath = await realpath(childAbsDir);
                   } catch {
-                    recordUncovered(relPath, "read_error");
+                    queueWalkUncovered(relPath, "read_error");
                     continue;
                   }
                   if (!isContainedRealpath(projectRealpath, dirRealpath)) {
-                    recordUncovered(relPath, "symlink_skipped");
+                    queueWalkUncovered(relPath, "symlink_skipped");
                     continue;
                   }
                   nextLevel.push({
@@ -717,9 +792,14 @@ export class WorkspaceBaselineStore {
         discoveredFiles.sort();
       }
 
-      // 2. Reserve per-path snapshot metadata for every candidate path BEFORE any content is
-      //    committed. Uncovered/budget_exceeded diagnostics recorded later therefore cannot push
-      //    accounted memory past maxTotalBytes; the reservation is released in `finally`.
+      assertActiveCapture();
+
+      // 2. Acquire & reserve minimum per-path snapshot metadata for every candidate path
+      //    (priorityFiles + discoveredFiles + directory-level uncovered paths) BEFORE any
+      //    content or uncovered diagnostic is committed (v0.3 S6).
+      //    If maxMetadataBytes cannot even cover this minimum bookkeeping cost after LRU
+      //    eviction of warm blobs / unpinned snapshots, fail fast with BaselineMetadataBudgetError
+      //    and zero leaked accounting instead of silently exceeding maxMetadataBytes.
       const candidatePaths = new Set<string>();
       for (const raw of priorityList) {
         try {
@@ -729,11 +809,44 @@ export class WorkspaceBaselineStore {
         }
       }
       for (const discovered of discoveredFiles) {
-        candidatePaths.add(discovered);
+        try {
+          candidatePaths.add(this.fs.normalizeProjectPath(discovered));
+        } catch {
+          candidatePaths.add(discovered);
+        }
       }
-      reservedPathsRemaining += candidatePaths.size;
-      this.reservedMetadataBytes +=
+      for (const walkPath of pendingWalkUncovered.keys()) {
+        candidatePaths.add(walkPath);
+      }
+
+      const requiredMinMetadataBytes =
         candidatePaths.size * TRACKED_PATH_ESTIMATE_BYTES;
+      if (
+        requiredMinMetadataBytes > 0 &&
+        !this.ensureBudgetFor(0, requiredMinMetadataBytes)
+      ) {
+        const availableMetadataBytes = Math.max(
+          0,
+          this.maxMetadataBytes -
+            (this.estimatedMetadataBytes + this.reservedMetadataBytes)
+        );
+        throw new BaselineMetadataBudgetError({
+          requiredMetadataBytes: requiredMinMetadataBytes,
+          availableMetadataBytes,
+          maxMetadataBytes: this.maxMetadataBytes,
+          candidatePathCount: candidatePaths.size,
+        });
+      }
+
+      reservedPathsRemaining += candidatePaths.size;
+      this.reservedMetadataBytes += requiredMinMetadataBytes;
+
+      // Commit buffered directory-level uncovered diagnostics (converting their reserved slots 1:1).
+      for (const [walkPath, reason] of Array.from(
+        pendingWalkUncovered.entries()
+      ).sort(([a], [b]) => a.localeCompare(b))) {
+        recordUncovered(walkPath, reason);
+      }
 
       // 3. Capture priorityFiles FIRST so watchedFiles & contracts get first claim on budget.
       //    Priority files are processed in the given order; each one commits before the next prepares.
@@ -766,26 +879,43 @@ export class WorkspaceBaselineStore {
         }
       };
 
-      await runWithConcurrency(
-        discoveredFiles,
-        this.ioConcurrency,
-        async (file, index) => {
-          // Bounded ready buffer: never let completed-but-not-yet-committable results grow
-          // without limit. The next expected index is always allowed to proceed (it may be
-          // the key that unblocks the whole prefix and cannot deadlock behind later indexes).
-          while (
-            index !== nextCommitIndex &&
-            preparedByIndex.size >= maxBufferedResults
-          ) {
-            await new Promise<void>((resolve) => {
-              capacityWaiters.push(resolve);
-            });
-          }
-          const prepared = await prepareSingleFile(file);
-          preparedByIndex.set(index, prepared);
-          drainCommitted();
+      let abortedDuringWorkers = false;
+      const wakeAllWaiters = (): void => {
+        while (capacityWaiters.length > 0) {
+          capacityWaiters.shift()!();
         }
-      );
+      };
+      try {
+        await runWithConcurrency(
+          discoveredFiles,
+          this.ioConcurrency,
+          async (file, index) => {
+            // Bounded ready buffer: never let completed-but-not-yet-committable results grow
+            // without limit. The next expected index is always allowed to proceed (it may be
+            // the key that unblocks the whole prefix and cannot deadlock behind later indexes).
+            while (
+              !abortedDuringWorkers &&
+              index !== nextCommitIndex &&
+              preparedByIndex.size >= maxBufferedResults
+            ) {
+              assertActiveCapture();
+              await new Promise<void>((resolve) => {
+                capacityWaiters.push(resolve);
+              });
+            }
+            assertActiveCapture();
+            const prepared = await prepareSingleFile(file);
+            assertActiveCapture();
+            preparedByIndex.set(index, prepared);
+            drainCommitted();
+          }
+        );
+      } catch (workerError) {
+        abortedDuringWorkers = true;
+        wakeAllWaiters();
+        throw workerError;
+      }
+      assertActiveCapture();
       // Every prepared result was stored exactly once; drainCommitted() commits all of them in
       // index order. This guard catches an unexpected gap instead of silently dropping files.
       if (nextCommitIndex !== discoveredFiles.length) {
@@ -794,23 +924,34 @@ export class WorkspaceBaselineStore {
         );
       }
     } catch (error) {
-      // Atomic rollback of reserved blob refCounts if capture throws mid-flight
-      for (const blob of capturedEntries.values()) {
-        this.decrementBlobRef(blob);
+      // Atomic rollback of reserved blob refCounts if capture throws mid-flight.
+      // Only mutate store accounting if we are still in the same clear() generation.
+      if (this.storeGeneration === captureGeneration) {
+        for (const blob of capturedEntries.values()) {
+          this.decrementBlobRef(blob);
+        }
+        capturedEntries.clear();
+        uncoveredMap.clear();
+        this.recomputeEstimatedMetadataBytes();
+      } else {
+        capturedEntries.clear();
+        uncoveredMap.clear();
       }
-      capturedEntries.clear();
-      this.recomputeEstimatedMetadataBytes();
       throw error;
     } finally {
       if (reservedPathsRemaining > 0) {
-        this.reservedMetadataBytes = Math.max(
-          0,
-          this.reservedMetadataBytes -
-            reservedPathsRemaining * TRACKED_PATH_ESTIMATE_BYTES
-        );
+        if (this.storeGeneration === captureGeneration) {
+          this.reservedMetadataBytes = Math.max(
+            0,
+            this.reservedMetadataBytes -
+              reservedPathsRemaining * TRACKED_PATH_ESTIMATE_BYTES
+          );
+        }
         reservedPathsRemaining = 0;
       }
     }
+
+    assertActiveCapture();
 
     const record: InternalSnapshotRecord = {
       snapshotId,
@@ -846,8 +987,10 @@ export class WorkspaceBaselineStore {
 
   /** Atomically clears all snapshots, blobs, and path index entries, resetting retainedBytes to 0. */
   clear(): void {
+    this.storeGeneration += 1;
     for (const record of this.snapshots.values()) {
       record.entries.clear();
+      record.uncoveredMap.clear();
       record.released = true;
     }
     this.snapshots.clear();
