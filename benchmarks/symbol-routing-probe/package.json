@@ -1,0 +1,13 @@
+{
+  "name": "pev-symbol-routing-probe",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "M2-5 symbol-level context routing probe: deterministic Oxc + @pev/core StaticImportGraph + FeatureMap router evaluated on benchmarks/midsize-commerce-probe (S0). No dependencies of its own; uses the repository's existing oxc-parser and built @pev/core dist without adding them to this or any package.json.",
+  "scripts": {
+    "evaluate": "node evaluate.mjs",
+    "verify": "node verify.mjs",
+    "route": "node cli.mjs"
+  }
+}

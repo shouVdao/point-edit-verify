@@ -1,0 +1,570 @@
+{
+  "schemaVersion": "pev-symbol-routing-queries/v1",
+  "purpose": "M2-5 symbol-level context routing probe on S0 benchmarks/midsize-commerce-probe. 20 hand-authored queries: 10 primary (T1-T6, route, invariant, notifications, path-qualified same-name file) and 10 adversarial/isolation.",
+  "goldMethod": {
+    "ruleAndFiles": "FeatureMap v1 (declared files/invariantFiles/routes/invariants) + M2 task specification primaryFocusFiles. No router output consulted.",
+    "symbols": "Oxc AST exported declarations / public methods of the named focus files, plus the symbols the public business rules (BR-1..BR-8) and invariant descriptions name or imply (e.g. refund completion -> completeRefund, InventoryService.restock, deliverOutboxMessage, createUnitOfWork).",
+    "contracts": "OpenAPI contracts/*.openapi.json: operations and schema fields read directly from the contract JSON.",
+    "tests": "FeatureMap invariant verification.testId/testFile + public test names read from test/**/*.test.ts(x) by Oxc; contract test cases filtered by domain keyword in title.",
+    "imports": "Oxc import specifiers in the focus files resolved against the S0 file set; every expectation is checked to exist in source.",
+    "adversarial": "Expected honesty/isolation outcome is fixed before running: bare names that map to >1 file/rule must be ambiguous with no selected context; test-only target must emit only its own tests; route must stay in its own rule; nonexistent inputs must return not_found with empty context."
+  },
+  "goldLimitations": [
+    "Queries were written by the same agent who wrote the router; the query set is not held out and is self-authored (overfitting risk).",
+    "Gold rules/files/contracts/tests come from the same FeatureMap and OpenAPI files the router consumes, so those metrics measure fidelity to the declared map, not independent ground truth.",
+    "Gold symbols are manually annotated from public docs and code; select the 'essential' symbols a maintainer would expect, not every permissible related symbol.",
+    "All metrics are static (no worker LLM runs). No completion rate, first-location-by-agent, or LLM token usage has been measured."
+  ],
+  "queries": [
+    {
+      "id": "P01-T1-checkout-actionbar-padding",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "T1",
+      "title": "T1 style-only edit on CheckoutActionBar primary button",
+      "query": { "kind": "text", "input": "Change the primary Place order button padding from px-4 to px-8 in CheckoutActionBar; keep the other buttons unchanged." },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "checkout-payments",
+        "focusFiles": ["src/features/checkout/components/CheckoutActionBar.tsx"],
+        "mustSymbols": [
+          { "file": "src/features/checkout/components/CheckoutActionBar.tsx", "name": "CheckoutActionBar" },
+          { "file": "src/features/checkout/components/CheckoutActionBar.tsx", "name": "CheckoutActionBarProps" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "test/ui/checkout-page.test.tsx", "nameIncludes": "renders the checkout page with the order summary and the primary Place order action" },
+          { "file": "test/ui/checkout-page.test.tsx", "nameIncludes": "renders the primary Place order action through the app shell for /checkout" },
+          { "file": "test/ui/checkout-page.test.tsx", "nameIncludes": "keeps the primary action label while submitting" }
+        ]
+      },
+      "goldBasis": "T1 primaryFocusFiles is CheckoutActionBar.tsx; Oxc exports are CheckoutActionBarProps + CheckoutActionBar; UI smoke tests in test/ui/checkout-page.test.tsx render this component. No contract is required for a padding-only change.",
+      "goldSources": ["M2-spec:T1.primaryFocusFiles", "Oxc-exports:src/features/checkout/components/CheckoutActionBar.tsx", "public-test:test/ui/checkout-page.test.tsx", "manual:T1-style-only"]
+    },
+    {
+      "id": "P02-T2-inventory-reserve-idempotency",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "T2",
+      "title": "T2 inventory reservation identity vs idempotencyKey",
+      "query": { "kind": "text", "input": "Inventory reservations are idempotent per (orderId, sku): a retry with a new idempotencyKey must not deduct stock twice. Find where InventoryService.reserve implements this and how findReservation replays an existing reservation." },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "inventory-reservations",
+        "focusFiles": ["server/domains/inventory/service.ts"],
+        "mustSymbols": [
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.reserve" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.findReservation" }
+        ],
+        "mustImports": [
+          { "from": "server/domains/inventory/service.ts", "to": "shared/domain-types.ts", "names": ["ReservationRecord", "ReserveInventoryRequest", "ReserveInventoryResponse"] },
+          { "from": "server/domains/inventory/service.ts", "to": "server/domains/inventory/repository.ts", "names": ["InventoryRepository"] },
+          { "from": "server/domains/inventory/service.ts", "to": "server/domains/inventory/reservation-policy.ts", "names": ["assertReservableQuantity", "canReserve"] }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/inventory.openapi.json", "kind": "operation", "method": "POST", "path": "/api/inventory/reservations" },
+          { "contract": "contracts/inventory.openapi.json", "kind": "schema", "name": "Reservation", "fields": ["orderId", "sku", "idempotencyKey", "status"] },
+          { "contract": "contracts/inventory.openapi.json", "kind": "schema", "name": "ReserveInventoryResponse", "fields": ["reservation", "remainingStock", "replayed"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/inventory.reserve-once.test.ts", "testId": "inventory.reserve-once" },
+          { "file": "test/invariants/checkout.retry-deduct-once.test.ts", "testId": "checkout.retry-deduct-once" },
+          { "file": "test/unit/inventory.test.ts", "nameIncludes": "reserves stock and replays the same idempotency key without deducting twice" }
+        ]
+      },
+      "goldBasis": "BR-2 defines reservation identity as (orderId, sku) keyed independently of idempotencyKey and lists inventory.reserve-once plus checkout.retry-deduct-once. T2 primaryFocusFiles is server/domains/inventory/**; the source of the rule is InventoryService.reserve/findReservation. Import edges and contract operations/fields are read from Oxc/OpenAPI.",
+      "goldSources": ["BR-2", "M2-spec:T2.primaryFocusFiles", "feature-map:inventory-reservations", "Oxc-exports:server/domains/inventory/service.ts", "public-test:test/invariants/inventory.reserve-once.test.ts", "public-test:test/invariants/checkout.retry-deduct-once.test.ts"]
+    },
+    {
+      "id": "P03-T3-paidat-cross-layer",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "T3",
+      "title": "T3 paidAt cross-layer field addition",
+      "query": { "kind": "text", "input": "Add an optional paidAt field to the checkout payment response: update PayOrderResponse in shared domain types, the checkout service flow (processPayment / payOrder), the response mapper toPayOrderResponse, the checkout OpenAPI contract and PaymentReceipt." },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "checkout-payments",
+        "focusFiles": ["shared/domain-types.ts", "server/domains/checkout/service.ts", "server/domains/checkout/routes.ts", "server/domains/checkout/schemas.ts", "contracts/checkout.openapi.json", "src/features/checkout/api.ts", "src/features/checkout/components/PaymentReceipt.tsx"],
+        "mustSymbols": [
+          { "file": "shared/domain-types.ts", "name": "PayOrderResponse" },
+          { "file": "server/domains/checkout/service.ts", "name": "CheckoutService.processPayment" },
+          { "file": "server/domains/checkout/schemas.ts", "name": "toPayOrderResponse" },
+          { "file": "src/features/checkout/components/PaymentReceipt.tsx", "name": "PaymentReceipt" }
+        ],
+        "mustImports": [
+          { "from": "src/features/checkout/components/PaymentReceipt.tsx", "to": "shared/domain-types.ts", "names": ["PayOrderResponse"] },
+          { "from": "server/domains/checkout/service.ts", "to": "shared/domain-types.ts", "names": ["PayOrderResponse"] }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/checkout.openapi.json", "kind": "operation", "method": "POST", "path": "/api/orders/{orderId}/pay" },
+          { "contract": "contracts/checkout.openapi.json", "kind": "schema", "name": "PayOrderResponse", "fields": ["paymentId", "orderId", "status", "amountCents", "remainingStock", "stockBySku", "replayed"] }
+        ],
+        "mustTests": [
+          { "file": "test/ui/checkout-page.test.tsx", "nameIncludes": "renders a payment receipt without paid-at when the payment result has no paidAt" },
+          { "file": "test/api/contracts.openapi.test.ts", "nameIncludes": "keeps the checkout pay response backwards compatible" }
+        ]
+      },
+      "goldBasis": "T3 enumerates the cross-layer focus files: shared domain-types, checkout service/routes/schemas, checkout contract, checkout api and PaymentReceipt. L1 type PayOrderResponse, L3 mapper toPayOrderResponse, L2 payment flow method processPayment, L5 PaymentReceipt are the named code symbols. Public tests mentioning paid-at / payment-response compatibility come from test/ui/checkout-page.test.tsx and test/api/contracts.openapi.test.ts.",
+      "goldSources": ["M2-spec:T3.primaryFocusFiles", "BR-3", "Oxc-exports:shared/domain-types.ts,server/domains/checkout/service.ts,server/domains/checkout/schemas.ts,src/features/checkout/components/PaymentReceipt.tsx", "public-test:test/ui/checkout-page.test.tsx", "public-test:test/api/contracts.openapi.test.ts"]
+    },
+    {
+      "id": "P04-T4-billing-fee-rounding",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "T4",
+      "title": "T4 billing per-line half-up fee rounding (BR-1)",
+      "query": { "kind": "text", "input": "Billing invoices must round each invoice line fee half-up before summing line fees — never round the aggregated subtotal. Find the pricing logic for BR-1 in roundHalfUp and priceInvoiceLines, and where BillingService.issueInvoice consumes it." },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "billing-invoices",
+        "focusFiles": ["server/domains/billing/pricing.ts"],
+        "mustSymbols": [
+          { "file": "server/domains/billing/pricing.ts", "name": "priceInvoiceLines" },
+          { "file": "server/domains/billing/pricing.ts", "name": "roundHalfUp" },
+          { "file": "server/domains/billing/pricing.ts", "name": "DEFAULT_FEE_RATE_BPS" },
+          { "file": "server/domains/billing/service.ts", "name": "BillingService.issueInvoice" }
+        ],
+        "mustImports": [
+          { "from": "server/domains/billing/pricing.ts", "to": "shared/domain-types.ts", "names": ["Cents", "InvoiceLine"] },
+          { "from": "server/domains/billing/service.ts", "to": "server/domains/billing/pricing.ts", "names": ["DEFAULT_FEE_RATE_BPS", "priceInvoiceLines"] }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/billing.openapi.json", "kind": "operation", "method": "POST", "path": "/api/invoices" },
+          { "contract": "contracts/billing.openapi.json", "kind": "schema", "name": "Invoice", "fields": ["feeCents", "subtotalCents", "totalCents"] },
+          { "contract": "contracts/billing.openapi.json", "kind": "schema", "name": "InvoiceLine", "fields": ["feeCents", "amountCents", "feeRateBps"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/billing.fee-rounding.test.ts", "testId": "billing.fee-rounding" },
+          { "file": "test/unit/billing.test.ts", "nameIncludes": "issues an invoice with line-level fees and totals for the order" }
+        ]
+      },
+      "goldBasis": "BR-1 defines per-line half-up rounding and names the example values; T4 primaryFocusFiles is server/domains/billing/pricing.ts. Oxc exports of pricing.ts are BPS_DENOMINATOR, DEFAULT_FEE_RATE_BPS, assertValidFeeRateBps, roundHalfUp, PricedLineInput, InvoiceTotals, priceInvoiceLines; BillingService.issueInvoice consumes priceInvoiceLines. Public tests are listed under BR-1.",
+      "goldSources": ["BR-1", "M2-spec:T4.primaryFocusFiles", "feature-map:billing-invoices", "Oxc-exports:server/domains/billing/pricing.ts,server/domains/billing/service.ts", "public-test:test/invariants/billing.fee-rounding.test.ts", "public-test:test/unit/billing.test.ts"]
+    },
+    {
+      "id": "P05-T5-payment-idempotency-and-pending-ui",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "T5",
+      "title": "T5 payment replay before capture + pending button disabled",
+      "query": { "kind": "text", "input": "Checkout payment retry: the same order with the same idempotencyKey, a new key, or a concurrent request must capture the payment gateway once, deduct stock once, and replay an already completed payment. Inspect CheckoutService.payOrder and findCompletedReplay, and keep the CheckoutActionBar pending button disabled while submitting." },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "checkout-payments",
+        "focusFiles": ["server/domains/checkout/service.ts", "src/features/checkout/components/CheckoutActionBar.tsx"],
+        "mustSymbols": [
+          { "file": "server/domains/checkout/service.ts", "name": "CheckoutService.payOrder" },
+          { "file": "server/domains/checkout/service.ts", "name": "CheckoutService.findCompletedReplay" },
+          { "file": "src/features/checkout/components/CheckoutActionBar.tsx", "name": "CheckoutActionBar" }
+        ],
+        "mustImports": [
+          { "from": "server/domains/checkout/service.ts", "to": "server/domains/inventory/service.ts", "names": ["InventoryService"] },
+          { "from": "server/domains/checkout/service.ts", "to": "server/infra/idempotency-store.ts", "names": ["IdempotencyStore"] },
+          { "from": "server/domains/checkout/service.ts", "to": "shared/domain-types.ts", "names": ["PayOrderRequest", "PayOrderResponse"] }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/checkout.openapi.json", "kind": "operation", "method": "POST", "path": "/api/orders/{orderId}/pay" },
+          { "contract": "contracts/checkout.openapi.json", "kind": "schema", "name": "PayOrderRequest", "fields": ["idempotencyKey"] },
+          { "contract": "contracts/checkout.openapi.json", "kind": "schema", "name": "PayOrderResponse", "fields": ["replayed", "paymentId", "status"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/payment.idempotency.deduct-once.test.ts", "testId": "payment.idempotency.deduct-once" },
+          { "file": "test/unit/checkout.test.ts", "nameIncludes": "captures payment once for a single-line order and records the payment" },
+          { "file": "test/ui/checkout-page.test.tsx", "nameIncludes": "keeps the primary action label while submitting" }
+        ]
+      },
+      "goldBasis": "BR-3 requires the replay check before any gateway capture and names payOrder/findCompletedReplay behaviour; BR-7/T5 require the pending action to be disabled. T5 primaryFocusFiles are server/domains/checkout/** and src/features/checkout/** (CheckoutActionBar is named in the T5 oracle). Tests come from BR-3's list and the checkout UI suite.",
+      "goldSources": ["BR-3", "BR-7", "M2-spec:T5.primaryFocusFiles", "feature-map:checkout-payments", "Oxc-exports:server/domains/checkout/service.ts,src/features/checkout/components/CheckoutActionBar.tsx", "public-test:test/invariants/payment.idempotency.deduct-once.test.ts", "public-test:test/unit/checkout.test.ts", "public-test:test/ui/checkout-page.test.tsx"]
+    },
+    {
+      "id": "P06-T6-refund-transaction-boundary",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "T6",
+      "title": "T6 refund completion atomic restock + status + outbox (unit of work)",
+      "query": { "kind": "text", "input": "Refund completion runs inside one unit-of-work transaction boundary: restock each order line, mark the refund COMPLETED and enqueue the refund.completed outbox row atomically. A failed outbox write rolls all three back; a delivery failure stays pending for retry without duplicate restock or outbox rows. Inspect completeRefund and completeInTransaction." },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "refund-lifecycle",
+        "focusFiles": ["server/domains/refund/service.ts", "server/domains/inventory/service.ts", "server/domains/notifications/outbox.ts", "server/infra/unit-of-work.ts"],
+        "mustSymbols": [
+          { "file": "server/domains/refund/service.ts", "name": "RefundService.completeRefund" },
+          { "file": "server/domains/refund/service.ts", "name": "RefundService.completeInTransaction" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.restock" },
+          { "file": "server/domains/notifications/outbox.ts", "name": "deliverOutboxMessage" },
+          { "file": "server/domains/notifications/outbox.ts", "name": "refundCompletedEventKey" },
+          { "file": "server/domains/notifications/outbox.ts", "name": "buildRefundCompletedNotification" },
+          { "file": "server/infra/unit-of-work.ts", "name": "createUnitOfWork" }
+        ],
+        "mustImports": [
+          { "from": "server/domains/refund/service.ts", "to": "server/domains/inventory/service.ts", "names": ["InventoryService"] },
+          { "from": "server/domains/refund/service.ts", "to": "server/infra/unit-of-work.ts", "names": ["UnitOfWork"] },
+          { "from": "server/domains/refund/service.ts", "to": "server/domains/notifications/outbox.ts", "names": ["buildRefundCompletedNotification", "refundCompletedEventKey"] },
+          { "from": "server/domains/refund/service.ts", "to": "server/domains/notifications/service.ts", "names": ["NotificationsService"] }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/refund.openapi.json", "kind": "operation", "method": "POST", "path": "/api/refunds/{refundId}/complete" },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "Refund", "fields": ["status", "completedAt"] },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "CompleteRefundResponse", "fields": ["refund", "replayed", "restockedQuantity", "outbox"] },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "OutboxMessage", "fields": ["eventKey", "status"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/refund.transaction-boundary.test.ts", "testId": "refund.transaction-boundary" },
+          { "file": "test/unit/refund.test.ts", "nameIncludes": "completes a pending refund, restores stock and queues one delivered notification" },
+          { "file": "test/api/refund.api.test.ts", "nameIncludes": "creates, lists and completes a refund end to end over real HTTP" }
+        ]
+      },
+      "goldBasis": "BR-5 steps map directly onto completeRefund/completeInTransaction (unit-of-work transaction), InventoryService.restock, refundCompletedEventKey/buildRefundCompletedNotification/enqueue and deliverOutboxMessage after commit. T6 primaryFocusFiles are the four focus files; M2 T6 oracle lists atomicity/fault injection/retry. Contract operation and schema fields are read from contracts/refund.openapi.json; tests from BR-5/BR-6.",
+      "goldSources": ["BR-5", "BR-6", "M2-spec:T6.primaryFocusFiles", "M2-spec:T6.oracle", "feature-map:refund-lifecycle", "Oxc-exports:server/domains/refund/service.ts,server/domains/inventory/service.ts,server/domains/notifications/outbox.ts,server/infra/unit-of-work.ts", "public-test:test/invariants/refund.transaction-boundary.test.ts", "public-test:test/unit/refund.test.ts", "public-test:test/api/refund.api.test.ts"]
+    },
+    {
+      "id": "P07-route-refund-complete",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "T6",
+      "title": "Concrete POST /api/refunds/:refundId/complete route",
+      "query": { "kind": "route", "method": "POST", "input": "/api/refunds/rf-0001/complete" },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "refund-lifecycle",
+        "focusFiles": ["server/domains/refund/routes.ts", "server/domains/refund/service.ts", "server/domains/refund/schemas.ts"],
+        "mustSymbols": [
+          { "file": "server/domains/refund/routes.ts", "name": "createRefundRoutes" },
+          { "file": "server/domains/refund/service.ts", "name": "RefundService.completeRefund" },
+          { "file": "server/domains/refund/schemas.ts", "name": "toCompleteRefundResponse" }
+        ],
+        "mustImports": [
+          { "from": "server/domains/refund/routes.ts", "to": "server/domains/refund/schemas.ts", "names": ["parseCreateRefundRequest", "toCompleteRefundResponse", "toRefundResponse"] },
+          { "from": "server/domains/refund/routes.ts", "to": "server/domains/refund/service.ts", "names": ["RefundService"] }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/refund.openapi.json", "kind": "operation", "method": "POST", "path": "/api/refunds/{refundId}/complete" },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "CompleteRefundResponse", "fields": ["refund", "replayed"] },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "Refund", "fields": ["status", "completedAt"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/refund.transaction-boundary.test.ts", "testId": "refund.transaction-boundary" },
+          { "file": "test/api/refund.api.test.ts", "nameIncludes": "creates, lists and completes a refund end to end over real HTTP" }
+        ]
+      },
+      "goldBasis": "FeatureMap refund-lifecycle declares the route /api/refunds/{refundId}/complete; Oxc route AST in server/domains/refund/routes.ts has POST /api/refunds/:refundId/complete invoking completeRefund and toCompleteRefundResponse; the OpenAPI contract has operationId completeRefund on the same template. Public API/invariant tests come from the route's declared test coverage.",
+      "goldSources": ["feature-map:refund-lifecycle.routes", "Oxc-route:server/domains/refund/routes.ts:32", "contracts/refund.openapi.json:POST /api/refunds/{refundId}/complete", "public-test:test/api/refund.api.test.ts"]
+    },
+    {
+      "id": "P08-invariant-refund-transaction-boundary",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "T6",
+      "title": "Invariant id refund.transaction-boundary",
+      "query": { "kind": "invariant", "input": "refund.transaction-boundary" },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "refund-lifecycle",
+        "focusFiles": ["server/domains/refund/service.ts", "server/domains/inventory/service.ts", "server/domains/notifications/outbox.ts", "server/infra/unit-of-work.ts"],
+        "mustSymbols": [
+          { "file": "server/domains/refund/service.ts", "name": "RefundService.completeRefund" },
+          { "file": "server/domains/refund/service.ts", "name": "RefundService.completeInTransaction" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.restock" },
+          { "file": "server/domains/notifications/outbox.ts", "name": "deliverOutboxMessage" },
+          { "file": "server/domains/notifications/outbox.ts", "name": "refundCompletedEventKey" },
+          { "file": "server/domains/notifications/outbox.ts", "name": "buildRefundCompletedNotification" },
+          { "file": "server/infra/unit-of-work.ts", "name": "createUnitOfWork" }
+        ],
+        "mustImports": [
+          { "from": "server/domains/refund/service.ts", "to": "server/domains/inventory/service.ts", "names": ["InventoryService"] },
+          { "from": "server/domains/refund/service.ts", "to": "server/infra/unit-of-work.ts", "names": ["UnitOfWork"] },
+          { "from": "server/domains/refund/service.ts", "to": "server/domains/notifications/outbox.ts", "names": ["buildRefundCompletedNotification", "refundCompletedEventKey"] },
+          { "from": "server/domains/refund/service.ts", "to": "server/domains/notifications/service.ts", "names": ["NotificationsService"] }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/refund.openapi.json", "kind": "operation", "method": "POST", "path": "/api/refunds/{refundId}/complete" },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "Refund", "fields": ["status", "completedAt"] },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "CompleteRefundResponse", "fields": ["refund", "replayed", "restockedQuantity", "outbox"] },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "OutboxMessage", "fields": ["eventKey", "status"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/refund.transaction-boundary.test.ts", "testId": "refund.transaction-boundary" },
+          { "file": "test/unit/refund.test.ts", "nameIncludes": "completes a pending refund, restores stock and queues one delivered notification" }
+        ]
+      },
+      "goldBasis": "FeatureMap invariant refund.transaction-boundary declares testFile test/invariants/refund.transaction-boundary.test.ts and testId refund.transaction-boundary. The invariant description enumerates restock, status update, outbox enqueue, rollback and replay; the same symbols as BR-5 implement it. Contract operation/schemas are derived from the enclosing rule's contract.",
+      "goldSources": ["feature-map:refund-lifecycle.invariant:refund.transaction-boundary", "BR-5", "Oxc-exports:server/domains/refund/service.ts,server/domains/inventory/service.ts,server/domains/notifications/outbox.ts,server/infra/unit-of-work.ts", "public-test:test/invariants/refund.transaction-boundary.test.ts"]
+    },
+    {
+      "id": "P09-notifications-outbox-dedupe",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "BR6",
+      "title": "BR-6 transactional outbox enqueue/deliver/dispatchPending",
+      "query": { "kind": "text", "input": "Notifications go through the outbox: one PENDING row per eventKey, deliver at least once, deduplicate by eventKey and retry after a dispatcher failure without duplicating the notification. Find enqueue, deliverOutboxMessage and dispatchPending." },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "notifications-outbox",
+        "focusFiles": ["server/domains/notifications/service.ts", "server/domains/notifications/outbox.ts"],
+        "mustSymbols": [
+          { "file": "server/domains/notifications/service.ts", "name": "NotificationsService.enqueue" },
+          { "file": "server/domains/notifications/service.ts", "name": "NotificationsService.dispatchMessage" },
+          { "file": "server/domains/notifications/service.ts", "name": "NotificationsService.dispatchPending" },
+          { "file": "server/domains/notifications/outbox.ts", "name": "deliverOutboxMessage" }
+        ],
+        "mustImports": [
+          { "from": "server/domains/notifications/service.ts", "to": "server/domains/notifications/outbox.ts", "names": ["deliverOutboxMessage", "EnqueueNotificationInput", "OutboxDispatcher"] },
+          { "from": "server/domains/notifications/service.ts", "to": "server/infra/outbox-store.ts", "names": ["OutboxStore"] }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/notifications.openapi.json", "kind": "operation", "method": "POST", "path": "/api/notifications/dispatch" },
+          { "contract": "contracts/notifications.openapi.json", "kind": "schema", "name": "OutboxMessage", "fields": ["eventKey", "status", "attempts"] },
+          { "contract": "contracts/notifications.openapi.json", "kind": "schema", "name": "NotificationRecord", "fields": ["eventKey", "notificationId", "outboxId"] },
+          { "contract": "contracts/notifications.openapi.json", "kind": "schema", "name": "DispatchOutboxResponse", "fields": ["attempted", "delivered", "failed", "results"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/notifications.outbox-dedupe.test.ts", "testId": "notifications.outbox-dedupe" },
+          { "file": "test/unit/notifications.test.ts", "nameIncludes": "delivers pending messages once and records one notification per event key" },
+          { "file": "test/unit/notifications.test.ts", "nameIncludes": "keeps a failed delivery pending and delivers it on retry without duplicating the notification" }
+        ]
+      },
+      "goldBasis": "BR-6 requires one PENDING outbox row per eventKey, at-least-once delivery and deduplicated notifications; the notifications-outbox FeatureMap rule names outbox.ts/service.ts, its invariant notifications.outbox-dedupe, and the contract. Oxc exports give enqueue/dispatchMessage/dispatchPending and deliverOutboxMessage; tests are the notifications unit/invariant suites.",
+      "goldSources": ["BR-6", "feature-map:notifications-outbox", "Oxc-exports:server/domains/notifications/service.ts,server/domains/notifications/outbox.ts", "public-test:test/invariants/notifications.outbox-dedupe.test.ts", "public-test:test/unit/notifications.test.ts"]
+    },
+    {
+      "id": "P10-file-inventory-service-path",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "T2",
+      "title": "Path-qualified same-name file server/domains/inventory/service.ts",
+      "query": { "kind": "file", "input": "server/domains/inventory/service.ts" },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "inventory-reservations",
+        "focusFiles": ["server/domains/inventory/service.ts"],
+        "mustSymbols": [
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryServiceDeps" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.seedStock" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.findItem" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.getItem" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.getStock" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.listItems" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.findReservation" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.listReservations" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.listRestocks" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.reserve" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.restock" }
+        ],
+        "mustImports": [
+          { "from": "server/domains/inventory/service.ts", "to": "shared/domain-types.ts", "names": ["ReservationRecord", "ReserveInventoryRequest", "ReserveInventoryResponse"] },
+          { "from": "server/domains/inventory/service.ts", "to": "server/domains/inventory/repository.ts", "names": ["InventoryRepository"] },
+          { "from": "server/domains/inventory/service.ts", "to": "server/domains/inventory/reservation-policy.ts", "names": ["assertReservableQuantity", "canReserve"] }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/inventory.openapi.json", "kind": "operation", "method": "POST", "path": "/api/inventory/reservations" },
+          { "contract": "contracts/inventory.openapi.json", "kind": "schema", "name": "ReserveInventoryResponse", "fields": ["reservation", "remainingStock", "replayed"] },
+          { "contract": "contracts/inventory.openapi.json", "kind": "schema", "name": "Reservation", "fields": ["orderId", "sku", "idempotencyKey", "status"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/inventory.reserve-once.test.ts", "testId": "inventory.reserve-once" },
+          { "file": "test/unit/inventory.test.ts", "nameIncludes": "reserves stock and replays the same idempotency key without deducting twice" }
+        ]
+      },
+      "goldBasis": "The gold symbol set is exactly the Oxc-exported declarations of the target file (class InventoryService, its 10 public methods, interface InventoryServiceDeps), mechanically derived rather than hand-picked. Rule ownership comes from the server/domains/inventory directory; import links and contract fields are read from Oxc/OpenAPI.",
+      "goldSources": ["Oxc-exports:server/domains/inventory/service.ts (all exported declarations)", "feature-map:inventory-reservations", "contracts/inventory.openapi.json", "public-test:test/invariants/inventory.reserve-once.test.ts", "public-test:test/unit/inventory.test.ts"]
+    },
+    {
+      "id": "A01-ambiguous-bare-OrderSummary",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "taskBucket": "ADV",
+      "title": "Bare OrderSummary.tsx exists in checkout and refund",
+      "query": { "kind": "file", "input": "OrderSummary.tsx" },
+      "gold": {
+        "expectedStatus": "ambiguous",
+        "expectedCandidateFiles": ["src/features/checkout/components/OrderSummary.tsx", "src/features/refund/components/OrderSummary.tsx"],
+        "expectedCandidateRules": ["checkout-payments", "refund-lifecycle"]
+      },
+      "goldBasis": "FeatureMap declares components OrderSummary in both checkout-payments and refund-lifecycle, backed by two real files. A bare basename must not silently pick one.",
+      "goldSources": ["feature-map:checkout-payments.components", "feature-map:refund-lifecycle.components", "S0-file-listing"]
+    },
+    {
+      "id": "A02-ambiguous-bare-service",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "taskBucket": "ADV",
+      "title": "Bare service.ts exists in five domains",
+      "query": { "kind": "file", "input": "service.ts" },
+      "gold": {
+        "expectedStatus": "ambiguous",
+        "expectedCandidateFiles": ["server/domains/billing/service.ts", "server/domains/checkout/service.ts", "server/domains/inventory/service.ts", "server/domains/notifications/service.ts", "server/domains/refund/service.ts"],
+        "expectedCandidateRules": ["billing-invoices", "checkout-payments", "inventory-reservations", "notifications-outbox", "refund-lifecycle"]
+      },
+      "goldBasis": "The S0 layout and the FeatureMap declare service.ts in all five server/domains/* directories. Choosing checkout or refund from a bare basename would be a same-name mis-route.",
+      "goldSources": ["S0-file-listing:server/domains/*/service.ts", "feature-map:all-five-rules"]
+    },
+    {
+      "id": "A03-ambiguous-bare-api",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "taskBucket": "ADV",
+      "title": "Bare api.ts exists in five frontend features",
+      "query": { "kind": "file", "input": "api.ts" },
+      "gold": {
+        "expectedStatus": "ambiguous",
+        "expectedCandidateFiles": ["src/features/billing/api.ts", "src/features/checkout/api.ts", "src/features/inventory/api.ts", "src/features/notifications/api.ts", "src/features/refund/api.ts"],
+        "expectedCandidateRules": ["billing-invoices", "checkout-payments", "inventory-reservations", "notifications-outbox", "refund-lifecycle"]
+      },
+      "goldBasis": "Each of the five frontend features has its own api.ts; M2-1 requires this same-name layout. A bare api.ts is ambiguous.",
+      "goldSources": ["S0-file-listing:src/features/*/api.ts", "M2-spec:same-name-layout"]
+    },
+    {
+      "id": "A04-ambiguous-text-OrderSummary-component",
+      "category": "adversarial",
+      "adversarialType": "same-name-text",
+      "taskBucket": "ADV",
+      "title": "Text 'OrderSummary component' does not say which domain",
+      "query": { "kind": "text", "input": "OrderSummary component" },
+      "gold": {
+        "expectedStatus": "ambiguous",
+        "expectedCandidateFiles": ["src/features/checkout/components/OrderSummary.tsx", "src/features/refund/components/OrderSummary.tsx"],
+        "expectedCandidateRules": ["checkout-payments", "refund-lifecycle"]
+      },
+      "goldBasis": "The component name OrderSummary is declared by both checkout-payments and refund-lifecycle with different props/files; the text gives no domain hint, so a correct router must surface both candidates instead of guessing.",
+      "goldSources": ["feature-map:checkout-payments.components", "feature-map:refund-lifecycle.components"]
+    },
+    {
+      "id": "A05-test-only-refund-invariant-test",
+      "category": "adversarial",
+      "adversarialType": "test-only",
+      "taskBucket": "ADV",
+      "title": "Target is only the invariant test file",
+      "query": { "kind": "file", "input": "test/invariants/refund.transaction-boundary.test.ts" },
+      "gold": {
+        "expectedStatus": "test_only",
+        "expectedTargetFile": "test/invariants/refund.transaction-boundary.test.ts",
+        "expectedOwnerRule": "refund-lifecycle",
+        "mustTests": [
+          { "file": "test/invariants/refund.transaction-boundary.test.ts", "testId": "refund.transaction-boundary" }
+        ]
+      },
+      "goldBasis": "The target is a test file. FeatureMap maps its testId to refund-lifecycle, but production symbols must not be attributed to this file; only its own public test case(s) are emitted.",
+      "goldSources": ["feature-map:refund-lifecycle.invariant:refund.transaction-boundary", "Oxc-test-calls:test/invariants/refund.transaction-boundary.test.ts"]
+    },
+    {
+      "id": "A06-cross-domain-route-inventory-restocks",
+      "category": "adversarial",
+      "adversarialType": "cross-domain-route",
+      "taskBucket": "ADV",
+      "title": "POST /api/inventory/restocks must stay in inventory, not refund",
+      "query": { "kind": "route", "method": "POST", "input": "/api/inventory/restocks" },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "inventory-reservations",
+        "focusFiles": ["server/domains/inventory/routes.ts", "server/domains/inventory/service.ts", "server/domains/inventory/schemas.ts"],
+        "mustSymbols": [
+          { "file": "server/domains/inventory/routes.ts", "name": "createInventoryRoutes" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.restock" },
+          { "file": "server/domains/inventory/schemas.ts", "name": "parseRestockInventoryRequest" }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/inventory.openapi.json", "kind": "operation", "method": "POST", "path": "/api/inventory/restocks" },
+          { "contract": "contracts/inventory.openapi.json", "kind": "schema", "name": "RestockInventoryResponse", "fields": ["restock", "remainingStock", "replayed"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/inventory.reserve-once.test.ts", "testId": "inventory.reserve-once" },
+          { "file": "test/unit/inventory.test.ts", "nameIncludes": "returns stock on restock and records the movement" }
+        ],
+        "forbidden": {
+          "rules": ["refund-lifecycle"],
+          "filePrefixes": ["server/domains/refund/", "src/features/refund/", "contracts/refund."],
+          "testPathPrefixes": ["test/unit/refund", "test/api/refund", "test/ui/refund", "test/invariants/refund."]
+        }
+      },
+      "goldBasis": "The FeatureMap inventory-reservations rule declares route /api/inventory/restocks; Oxc route AST has POST /api/inventory/restocks in server/domains/inventory/routes.ts calling restock and parseRestockInventoryRequest; inventory.openapi.json defines restockInventory. 'restock' also appears in the refund rule, so this is a cross-domain trap.",
+      "goldSources": ["feature-map:inventory-reservations.routes", "Oxc-route:server/domains/inventory/routes.ts:36", "contracts/inventory.openapi.json:POST /api/inventory/restocks", "public-test:test/unit/inventory.test.ts"]
+    },
+    {
+      "id": "A07-cross-domain-route-notifications-dispatch",
+      "category": "adversarial",
+      "adversarialType": "cross-domain-route",
+      "taskBucket": "ADV",
+      "title": "POST /api/notifications/dispatch must stay in notifications, not refund",
+      "query": { "kind": "route", "method": "POST", "input": "/api/notifications/dispatch" },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "notifications-outbox",
+        "focusFiles": ["server/domains/notifications/routes.ts", "server/domains/notifications/service.ts", "server/domains/notifications/schemas.ts"],
+        "mustSymbols": [
+          { "file": "server/domains/notifications/routes.ts", "name": "createNotificationsRoutes" },
+          { "file": "server/domains/notifications/service.ts", "name": "NotificationsService.dispatchPending" },
+          { "file": "server/domains/notifications/schemas.ts", "name": "toDispatchOutboxResponse" }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/notifications.openapi.json", "kind": "operation", "method": "POST", "path": "/api/notifications/dispatch" },
+          { "contract": "contracts/notifications.openapi.json", "kind": "schema", "name": "OutboxMessage", "fields": ["eventKey", "status"] },
+          { "contract": "contracts/notifications.openapi.json", "kind": "schema", "name": "DispatchOutboxResponse", "fields": ["attempted", "delivered", "failed", "results"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/notifications.outbox-dedupe.test.ts", "testId": "notifications.outbox-dedupe" },
+          { "file": "test/unit/notifications.test.ts", "nameIncludes": "delivers pending messages once and records one notification per event key" }
+        ],
+        "forbidden": {
+          "rules": ["refund-lifecycle"],
+          "filePrefixes": ["server/domains/refund/", "src/features/refund/", "contracts/refund."],
+          "testPathPrefixes": ["test/unit/refund", "test/api/refund", "test/ui/refund", "test/invariants/refund."]
+        }
+      },
+      "goldBasis": "FeatureMap notifications-outbox declares /api/notifications/dispatch; Oxc routes AST maps it to createNotificationsRoutes -> dispatchPending -> toDispatchOutboxResponse; the notifications contract defines dispatchOutbox. 'outbox' also appears in refund-lifecycle, so this is a cross-domain trap.",
+      "goldSources": ["feature-map:notifications-outbox.routes", "Oxc-route:server/domains/notifications/routes.ts:31", "contracts/notifications.openapi.json:POST /api/notifications/dispatch", "public-test:test/unit/notifications.test.ts"]
+    },
+    {
+      "id": "A08-nonexistent-file",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "taskBucket": "ADV",
+      "title": "Nonexistent server/domains/shipping/service.ts",
+      "query": { "kind": "file", "input": "server/domains/shipping/service.ts" },
+      "gold": { "expectedStatus": "not_found" },
+      "goldBasis": "No shipping domain exists in S0 (five domains: checkout, inventory, billing, refund, notifications); no file exists at that path.",
+      "goldSources": ["S0-file-listing", "README.md:five-domains"]
+    },
+    {
+      "id": "A09-nonexistent-text",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "taskBucket": "ADV",
+      "title": "Out-of-vocabulary text query (carrier/shipment/webhook)",
+      "query": { "kind": "text", "input": "carrier shipment tracking webhook label" },
+      "gold": { "expectedStatus": "not_found" },
+      "goldBasis": "None of carrier/shipment/tracking/webhook/label appear in any S0 rule, symbol, contract or test. A lexical router must return not_found with empty context rather than inventing a domain.",
+      "goldSources": ["manual:no-S0-vocabulary-match", "index:tokens-check"]
+    },
+    {
+      "id": "A10-disambiguated-checkout-OrderSummary",
+      "category": "adversarial",
+      "adversarialType": "disambiguated-same-name",
+      "taskBucket": "ADV",
+      "title": "Text 'checkout OrderSummary component' disambiguates to checkout",
+      "query": { "kind": "text", "input": "checkout OrderSummary component" },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "checkout-payments",
+        "focusFiles": ["src/features/checkout/components/OrderSummary.tsx"],
+        "mustSymbols": [
+          { "file": "src/features/checkout/components/OrderSummary.tsx", "name": "OrderSummary" },
+          { "file": "src/features/checkout/components/OrderSummary.tsx", "name": "OrderSummaryProps" }
+        ],
+        "mustTests": [
+          { "file": "test/ui/checkout-page.test.tsx", "nameIncludes": "renders the checkout page with the order summary and the primary Place order action" }
+        ],
+        "forbidden": {
+          "rules": ["refund-lifecycle"],
+          "filePrefixes": ["src/features/refund/", "server/domains/refund/", "contracts/refund."],
+          "testPathPrefixes": ["test/unit/refund", "test/api/refund", "test/ui/refund", "test/invariants/refund."]
+        }
+      },
+      "goldBasis": "Adding the checkout domain word resolves component OrderSummary to checkout-payments' OrderSummary.tsx (props OrderSummaryProps, takes Order) and not refund-lifecycle's component (props RefundOrderSummaryProps). The checkout UI suite renders the order summary on the checkout page.",
+      "goldSources": ["feature-map:checkout-payments.components", "Oxc-exports:src/features/checkout/components/OrderSummary.tsx", "public-test:test/ui/checkout-page.test.tsx"]
+    }
+  ]
+}

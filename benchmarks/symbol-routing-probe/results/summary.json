@@ -1,0 +1,682 @@
+{
+  "schemaVersion": "pev-symbol-routing-probe/v1",
+  "meta": {
+    "schemaVersion": "pev-symbol-routing-probe/v1",
+    "tool": "benchmarks/symbol-routing-probe/evaluate.mjs",
+    "routerVersion": "symbol-routing-probe-router/1",
+    "repo": "benchmarks/midsize-commerce-probe",
+    "sourceDigest": "b3179f9a331529670aa247af2de8d18830e5133f81ba64513ff918476083e7a5",
+    "queriesFile": "queries.json",
+    "queriesSha256": "628f57e7053450190ee8a0279111ef49707fbc48d1920f89b774cff3e5dc86ca",
+    "queryCount": 20,
+    "primaryQueryCount": 10,
+    "adversarialQueryCount": 10,
+    "routerConstants": {
+      "minRuleScore": 3,
+      "ruleDominance": 1.25,
+      "maxTargetSymbols": 14,
+      "maxNonTargetSymbols": 20,
+      "primaryFileCap": 6,
+      "relatedFileCap": 2,
+      "relatedMinQueryScore": 6.5,
+      "primaryMinQueryScore": 4.5,
+      "primaryMinTotal": 5,
+      "relatedMinTotal": 7.5,
+      "hubReferrerThreshold": 25,
+      "maxTests": 10,
+      "maxImportedSymbols": 14
+    },
+    "tokenEstimator": {
+      "name": "ceil(utf8ByteLength / 4)",
+      "unit": "estimated tokens",
+      "warning": "Heuristic estimate only, NOT a tokenizer count; chars are JS UTF-16 code units. Chinese text would need a different estimator; all rendered text here is ASCII/English."
+    },
+    "runtime": {
+      "node": "v26.9.0",
+      "oxcParserVersion": "0.163.0",
+      "coreDist": {
+        "index": "packages/core/dist/index.js",
+        "indexSha256": "3db28ae52e3f80f8afdd90f60b36b16427b1ff1f885b759ac0df5cf3191ec224",
+        "importGraphSha256": "b587f4fffe97994be41060ee043de386832d1bc4cf71829922efe92b5c911c36"
+      }
+    },
+    "workerPilot": {
+      "status": "not_run",
+      "reason": "No worker/LLM calls were made. Completion rate, agent first-location accuracy and real LLM token usage are NOT measured; this probe reports static localization coverage/availability instead."
+    },
+    "staticMetricsOnly": true,
+    "limitations": [
+      "Self-authored 20-query set on one self-built 79-file repo; not held out, small n, same author as router.",
+      "Gold rules/files/contracts/tests derive from the same FeatureMap/OpenAPI/test files the router reads; these are fidelity-to-declared-map metrics, not independent ground truth.",
+      "Symbols are manually annotated as essential; a different annotator could choose a different must set.",
+      "Token figures are byte/4 estimates, not tokenizer counts; compression compares rendered text against plain full-file text.",
+      "No LLM/worker pilot: no completion rate, no first-location-by-agent, no downstream success measurement."
+    ]
+  },
+  "digest": {
+    "contextDigest": "b8760b9fc564908a88af184a6ad17ea2c904f84a56e9dfbe47a15c533df46950",
+    "resultDigest": "5df2095175e43f9b01aa4de52d599949ebafb298a6b6aa14eac4445f33db98c2"
+  },
+  "metrics": {
+    "primary": {
+      "count": 10,
+      "compression": {
+        "ruleFileBaseline": {
+          "totalBaselineEstTokens": 124958,
+          "totalSymbolEstTokens": 27739,
+          "weightedCompressionRatio": 4.505,
+          "weightedSavingsPct": 77.8,
+          "medianCompressionRatio": 4.4845,
+          "meanCompressionRatio": 4.5122,
+          "medianSavingsPct": 77.65,
+          "minRatio": 3.791,
+          "maxRatio": 5.172
+        },
+        "matchedFilesBaseline": {
+          "totalBaselineEstTokens": 162938,
+          "totalSymbolEstTokens": 27739,
+          "weightedCompressionRatio": 5.874,
+          "weightedSavingsPct": 83,
+          "medianCompressionRatio": 5.7935,
+          "meanCompressionRatio": 5.8547,
+          "medianSavingsPct": 82.7,
+          "minRatio": 3.737,
+          "maxRatio": 7.143
+        }
+      },
+      "symbolRecall": {
+        "at5": 0.7774,
+        "at10": 0.9298,
+        "at20": 1
+      },
+      "contractRecallAt10": 1,
+      "testRecallAt10": 1,
+      "importRecall": 1,
+      "goldItemCoverage": 1,
+      "firstFileAt1Rate": 1,
+      "focusFileInTop3Rate": 1,
+      "focusFileRecallAt3": 0.8452,
+      "focusFileRecallAt5": 0.9571,
+      "firstSymbolAt1Rate": 0.8,
+      "firstSymbolInTop3Rate": 1,
+      "noise": {
+        "symbolNoiseRatioMean": 0.5096,
+        "symbolNoiseRatioMedian": 0.4188,
+        "mustPurityMean": 0.2575,
+        "focusSymbolShareMean": 0.5094,
+        "baselineGoldSpanShareMean": 0.1062,
+        "baselineNoiseProxyMean": 0.8938
+      },
+      "usableContextRate": 1,
+      "strictPassRate": 1,
+      "usableQueries": 10,
+      "strictPassQueries": 10
+    },
+    "adversarial": {
+      "count": 10,
+      "passed": 10,
+      "passRate": 1,
+      "byType": {
+        "same-name-file": {
+          "count": 3,
+          "passed": 3,
+          "passRate": 1
+        },
+        "same-name-text": {
+          "count": 1,
+          "passed": 1,
+          "passRate": 1
+        },
+        "test-only": {
+          "count": 1,
+          "passed": 1,
+          "passRate": 1
+        },
+        "cross-domain-route": {
+          "count": 2,
+          "passed": 2,
+          "passRate": 1
+        },
+        "not-found": {
+          "count": 2,
+          "passed": 2,
+          "passRate": 1
+        },
+        "disambiguated-same-name": {
+          "count": 1,
+          "passed": 1,
+          "passRate": 1
+        }
+      },
+      "failures": [],
+      "compressionOnIsolatedQueries": {
+        "totalBaselineEstTokens": 34470,
+        "totalSymbolEstTokens": 8204,
+        "weightedCompressionRatio": 4.202,
+        "weightedSavingsPct": 76.2,
+        "medianCompressionRatio": 3.942,
+        "meanCompressionRatio": 4.2227,
+        "medianSavingsPct": 74.6,
+        "minRatio": 3.649,
+        "maxRatio": 5.077
+      }
+    },
+    "byTaskBucket": {
+      "T1": {
+        "queries": [
+          "P01-T1-checkout-actionbar-padding"
+        ],
+        "symbolRecallAt10Mean": 1,
+        "firstSymbolInTop3Rate": 1
+      },
+      "T2": {
+        "queries": [
+          "P02-T2-inventory-reserve-idempotency",
+          "P10-file-inventory-service-path"
+        ],
+        "symbolRecallAt10Mean": 0.9167,
+        "firstSymbolInTop3Rate": 1
+      },
+      "T3": {
+        "queries": [
+          "P03-T3-paidat-cross-layer"
+        ],
+        "symbolRecallAt10Mean": 1,
+        "firstSymbolInTop3Rate": 1
+      },
+      "T4": {
+        "queries": [
+          "P04-T4-billing-fee-rounding"
+        ],
+        "symbolRecallAt10Mean": 0.75,
+        "firstSymbolInTop3Rate": 1
+      },
+      "T5": {
+        "queries": [
+          "P05-T5-payment-idempotency-and-pending-ui"
+        ],
+        "symbolRecallAt10Mean": 1,
+        "firstSymbolInTop3Rate": 1
+      },
+      "T6": {
+        "queries": [
+          "P06-T6-refund-transaction-boundary",
+          "P07-route-refund-complete",
+          "P08-invariant-refund-transaction-boundary"
+        ],
+        "symbolRecallAt10Mean": 0.9048,
+        "firstSymbolInTop3Rate": 1
+      },
+      "BR6": {
+        "queries": [
+          "P09-notifications-outbox-dedupe"
+        ],
+        "symbolRecallAt10Mean": 1,
+        "firstSymbolInTop3Rate": 1
+      }
+    }
+  },
+  "queryTable": [
+    {
+      "id": "P01-T1-checkout-actionbar-padding",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "T1",
+      "status": "ok",
+      "rule": "checkout-payments",
+      "symbolCount": 17,
+      "symbolEstTokens": 2622,
+      "baselineRuleEstTokens": 13343,
+      "compressionRatio": 5.089,
+      "savingsPct": 80.3,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.8824,
+      "mustSymbolRanks": [
+        1,
+        2
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "P02-T2-inventory-reserve-idempotency",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "T2",
+      "status": "ok",
+      "rule": "inventory-reservations",
+      "symbolCount": 20,
+      "symbolEstTokens": 2771,
+      "baselineRuleEstTokens": 10505,
+      "compressionRatio": 3.791,
+      "savingsPct": 73.6,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.7,
+      "mustSymbolRanks": [
+        4,
+        5,
+        1
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "P03-T3-paidat-cross-layer",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "T3",
+      "status": "ok",
+      "rule": "checkout-payments",
+      "symbolCount": 22,
+      "symbolEstTokens": 2918,
+      "baselineRuleEstTokens": 13343,
+      "compressionRatio": 4.573,
+      "savingsPct": 78.1,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.2273,
+      "mustSymbolRanks": [
+        3,
+        4,
+        5,
+        1
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "P04-T4-billing-fee-rounding",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "T4",
+      "status": "ok",
+      "rule": "billing-invoices",
+      "symbolCount": 17,
+      "symbolEstTokens": 2115,
+      "baselineRuleEstTokens": 9122,
+      "compressionRatio": 4.313,
+      "savingsPct": 76.8,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 0.75,
+      "symbolRecallAt10": 0.75,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.5882,
+      "mustSymbolRanks": [
+        1,
+        3,
+        14,
+        2
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "P05-T5-payment-idempotency-and-pending-ui",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "T5",
+      "status": "ok",
+      "rule": "checkout-payments",
+      "symbolCount": 22,
+      "symbolEstTokens": 2782,
+      "baselineRuleEstTokens": 13343,
+      "compressionRatio": 4.796,
+      "savingsPct": 79.2,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.7273,
+      "mustSymbolRanks": [
+        3,
+        4,
+        1
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "P06-T6-refund-transaction-boundary",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "T6",
+      "status": "ok",
+      "rule": "refund-lifecycle",
+      "symbolCount": 20,
+      "symbolEstTokens": 3350,
+      "baselineRuleEstTokens": 14725,
+      "compressionRatio": 4.396,
+      "savingsPct": 77.2,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 0.42857142857142855,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.4,
+      "mustSymbolRanks": [
+        3,
+        2,
+        8,
+        10,
+        9,
+        5,
+        7
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "P07-route-refund-complete",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "T6",
+      "status": "ok",
+      "rule": "refund-lifecycle",
+      "symbolCount": 16,
+      "symbolEstTokens": 2847,
+      "baselineRuleEstTokens": 14725,
+      "compressionRatio": 5.172,
+      "savingsPct": 80.7,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.4375,
+      "mustSymbolRanks": [
+        1,
+        2,
+        3
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "P08-invariant-refund-transaction-boundary",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "T6",
+      "status": "ok",
+      "rule": "refund-lifecycle",
+      "symbolCount": 20,
+      "symbolEstTokens": 3423,
+      "baselineRuleEstTokens": 14725,
+      "compressionRatio": 4.302,
+      "savingsPct": 76.8,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 0.42857142857142855,
+      "symbolRecallAt10": 0.7142857142857143,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.4,
+      "mustSymbolRanks": [
+        4,
+        3,
+        13,
+        10,
+        9,
+        5,
+        12
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "P09-notifications-outbox-dedupe",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "BR6",
+      "status": "ok",
+      "rule": "notifications-outbox",
+      "symbolCount": 20,
+      "symbolEstTokens": 2707,
+      "baselineRuleEstTokens": 10622,
+      "compressionRatio": 3.924,
+      "savingsPct": 74.5,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 0.75,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.4,
+      "mustSymbolRanks": [
+        4,
+        7,
+        2,
+        1
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "P10-file-inventory-service-path",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "T2",
+      "status": "ok",
+      "rule": "inventory-reservations",
+      "symbolCount": 18,
+      "symbolEstTokens": 2204,
+      "baselineRuleEstTokens": 10505,
+      "compressionRatio": 4.766,
+      "savingsPct": 79,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 0.4166666666666667,
+      "symbolRecallAt10": 0.8333333333333334,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.3333,
+      "mustSymbolRanks": [
+        1,
+        12,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "A01-ambiguous-bare-OrderSummary",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "bucket": "ADV",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "A02-ambiguous-bare-service",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "bucket": "ADV",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "A03-ambiguous-bare-api",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "bucket": "ADV",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "A04-ambiguous-text-OrderSummary-component",
+      "category": "adversarial",
+      "adversarialType": "same-name-text",
+      "bucket": "ADV",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "A05-test-only-refund-invariant-test",
+      "category": "adversarial",
+      "adversarialType": "test-only",
+      "bucket": "ADV",
+      "status": "test_only",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "A06-cross-domain-route-inventory-restocks",
+      "category": "adversarial",
+      "adversarialType": "cross-domain-route",
+      "bucket": "ADV",
+      "status": "ok",
+      "rule": "inventory-reservations",
+      "symbolCount": 18,
+      "symbolEstTokens": 2665,
+      "baselineRuleEstTokens": 10505,
+      "compressionRatio": 3.942,
+      "savingsPct": 74.6,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "A07-cross-domain-route-notifications-dispatch",
+      "category": "adversarial",
+      "adversarialType": "cross-domain-route",
+      "bucket": "ADV",
+      "status": "ok",
+      "rule": "notifications-outbox",
+      "symbolCount": 12,
+      "symbolEstTokens": 2911,
+      "baselineRuleEstTokens": 10622,
+      "compressionRatio": 3.649,
+      "savingsPct": 72.6,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "A08-nonexistent-file",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "bucket": "ADV",
+      "status": "not_found",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "A09-nonexistent-text",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "bucket": "ADV",
+      "status": "not_found",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "A10-disambiguated-checkout-OrderSummary",
+      "category": "adversarial",
+      "adversarialType": "disambiguated-same-name",
+      "bucket": "ADV",
+      "status": "ok",
+      "rule": "checkout-payments",
+      "symbolCount": 17,
+      "symbolEstTokens": 2628,
+      "baselineRuleEstTokens": 13343,
+      "compressionRatio": 5.077,
+      "savingsPct": 80.3,
+      "passed": true,
+      "failedChecks": []
+    }
+  ]
+}
