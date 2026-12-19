@@ -162,10 +162,18 @@ export interface WorkspaceBaselineCoverage {
   reusedFromCacheCount: number;
   /** Files freshly read asynchronously from disk during this capture. */
   readFromDiskCount: number;
+  /** Actual readFile attempts from disk (includes files later rejected as budget_exceeded/binary/too_large/read_error). */
+  diskReadAttempts?: number;
   /** Configured global memory budget (bytes) for WorkspaceBaselineStore. */
   globalMemoryBudgetBytes: number;
+  /** Configured metadata budget (bytes); content and metadata budgets are enforced separately. */
+  globalMetadataBudgetBytes?: number;
   /** Current total retained bytes in WorkspaceBaselineStore after this capture. */
   globalRetainedBytes: number;
+  /** Estimated store-owned path/snapshot metadata bytes (content payload excluded). */
+  metadataEstimatedBytes?: number;
+  /** `globalRetainedBytes + metadataEstimatedBytes` for the whole store at capture time. */
+  accountedMemoryBytes?: number;
   /** True iff no non-ignored workspace file was skipped due to budget, size, symlink, binary, or error. */
   complete: boolean;
   /** Deterministically sorted, bounded list of uncovered entries with explicit skip reasons. */

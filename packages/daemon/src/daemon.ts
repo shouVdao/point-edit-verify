@@ -174,6 +174,9 @@ export class PevDaemon implements DaemonServerController {
       ...(settings.baselineMemoryBudgetBytes !== undefined
         ? { baselineMemoryBudgetBytes: settings.baselineMemoryBudgetBytes }
         : {}),
+      ...(settings.baselineMetadataBudgetBytes !== undefined
+        ? { baselineMetadataBudgetBytes: settings.baselineMetadataBudgetBytes }
+        : {}),
       ...(settings.baselineMaxFileBytes !== undefined
         ? { baselineMaxFileBytes: settings.baselineMaxFileBytes }
         : {}),

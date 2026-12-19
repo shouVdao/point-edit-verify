@@ -97,7 +97,8 @@ describe("v0.3 M1.2-4: Shared/Incremental Async WorkspaceBaselineStore, Global M
     await writeFile(path.join(root, "src", "b.ts"), payloadB, "utf8");
 
     const fs = new NodeFileSystemPort(root);
-    // Global budget = 1,000 bytes (fits ~2 distinct 400B blobs = 800B, NOT 3 distinct 400B blobs = 1,200B!)
+    // Global content budget = 1,000 bytes (fits ~2 distinct 400B blobs = 800B, NOT 3 distinct
+    // 400B blobs = 1,200B). Metadata is bounded by its own separate 64 MiB default budget.
     const store = new WorkspaceBaselineStore({
       projectRoot: root,
       fs,
@@ -116,6 +117,9 @@ describe("v0.3 M1.2-4: Shared/Incremental Async WorkspaceBaselineStore, Global M
     expect(s2.getFile("src/a.ts")).toBe("C".repeat(400));
     expect(s2.getFile("src/b.ts")).toBe(payloadB);
     expect(store.getStats().retainedBytes).toBeLessThanOrEqual(1_000);
+    expect(store.getStats().metadataEstimatedBytes).toBeLessThanOrEqual(
+      store.getStats().maxMetadataBytes
+    );
     expect(store.getStats().totalEvictedSnapshots).toBeGreaterThanOrEqual(1);
 
     // Evicted s1 MUST honestly declare eviction (NEVER silently act as empty/unmodified!)
@@ -155,6 +159,7 @@ describe("v0.3 M1.2-4: Shared/Incremental Async WorkspaceBaselineStore, Global M
     expect(s4.getFile("src/z-priority.ts")).toBe("P".repeat(500));
     expect(store.getStats().retainedBytes).toBeLessThanOrEqual(1_000);
 
+    // LRU touch ordering: touching an older snapshot protects it so the untouched newer snapshot evicts first.
     // LRU touch ordering: touching an older snapshot protects it so the untouched newer snapshot evicts first
     const lruRoot = await makeTempDir("pev-m12-4-lru-touch-");
     await mkdir(path.join(lruRoot, "src"), { recursive: true });
@@ -395,5 +400,214 @@ describe("v0.3 M1.2-4: Shared/Incremental Async WorkspaceBaselineStore, Global M
     expect(
       contractIngest.verification.summaryDimensions?.overallVerdict
     ).toBe("inconclusive");
+  });
+
+  it("pins snapshots against LRU eviction until release and reports budget_exceeded instead of dropping a pinned baseline (F3)", async () => {
+    const root = await makeTempDir("pev-m12-4-pinned-");
+    await mkdir(path.join(root, "src"), { recursive: true });
+    await writeFile(path.join(root, "src", "a.ts"), "A".repeat(400), "utf8");
+    await writeFile(path.join(root, "src", "b.ts"), "B".repeat(400), "utf8");
+
+    const store = new WorkspaceBaselineStore({
+      projectRoot: root,
+      fs: new NodeFileSystemPort(root),
+      maxTotalBytes: 1_000,
+    });
+
+    const pinned = await store.captureSnapshot({
+      priorityFiles: ["src/a.ts"],
+      pinned: true,
+    });
+    expect(pinned.size).toBe(2);
+    expect(pinned.isEvicted).toBe(false);
+    expect(store.getStats().retainedBytes).toBe(800);
+
+    // A later capture needs room for changed a.ts; LRU must NOT evict the pinned active
+    // baseline. It must report the new content as budget_exceeded instead of silently
+    // dropping the active session's snapshot.
+    await writeFile(path.join(root, "src", "a.ts"), "C".repeat(400), "utf8");
+    const later = await store.captureSnapshot({ priorityFiles: ["src/a.ts"] });
+    expect(pinned.isEvicted).toBe(false);
+    expect(pinned.getFile("src/a.ts")).toBe("A".repeat(400));
+    expect(pinned.getFile("src/b.ts")).toBe("B".repeat(400));
+    expect(pinned.coverage.complete).toBe(true);
+    expect(later.isEvicted).toBe(false);
+    expect(later.getFile("src/b.ts")).toBe("B".repeat(400));
+    expect(later.getUncoveredReason("src/a.ts")).toBe("budget_exceeded");
+    expect(later.coverage.complete).toBe(false);
+    expect(store.getStats().activeSnapshotCount).toBe(2);
+    expect(store.getStats().evictedSnapshotCount).toBe(0);
+    expect(store.getStats().totalEvictedSnapshots).toBe(0);
+    expect(store.getStats().retainedBytes).toBeLessThanOrEqual(1_000);
+
+    // Releasing the pin makes it eligible again; a new capture can now reclaim its bytes.
+    pinned.release();
+    expect(pinned.isReleased).toBe(true);
+    expect(store.getStats().activeSnapshotCount).toBe(1);
+    const afterRelease = await store.captureSnapshot({
+      priorityFiles: ["src/a.ts"],
+      pinned: true,
+    });
+    expect(afterRelease.getFile("src/a.ts")).toBe("C".repeat(400));
+    expect(afterRelease.getFile("src/b.ts")).toBe("B".repeat(400));
+    expect(afterRelease.coverage.complete).toBe(true);
+    expect(afterRelease.size).toBe(2);
+    expect(store.getStats().retainedBytes).toBeLessThanOrEqual(1_000);
+    expect(store.getStats().evictedSnapshotCount).toBe(0);
+    expect(later.isReleased).toBe(false);
+  });
+
+  it("commits budget deterministically in sorted path order regardless of I/O concurrency and counts every disk read attempt (F7/F8)", async () => {
+    const root = await makeTempDir("pev-m12-4-deterministic-");
+    await mkdir(path.join(root, "src"), { recursive: true });
+    const fileCount = 40;
+    for (let i = 0; i < fileCount; i += 1) {
+      const byteContent = `${String(i).padStart(3, "0")}-${"x".repeat(96)}`;
+      await writeFile(
+        path.join(root, "src", `f-${String(i).padStart(3, "0")}.ts`),
+        byteContent,
+        "utf8"
+      );
+    }
+
+    const observedSets: string[][] = [];
+    for (const ioConcurrency of [1, 3, 16, 32]) {
+      const store = new WorkspaceBaselineStore({
+        projectRoot: root,
+        fs: new NodeFileSystemPort(root),
+        maxTotalBytes: 500,
+        ioConcurrency,
+      });
+      const snapshot = await store.captureSnapshot();
+      const uncovered = snapshot.coverage.uncoveredFiles
+        .filter((entry) => entry.reason === "budget_exceeded")
+        .map((entry) => entry.path);
+      observedSets.push(uncovered);
+      expect(snapshot.coverage.capturedFileCount).toBe(5);
+      expect(snapshot.coverage.capturedBytes).toBe(500);
+      expect(snapshot.coverage.totalUncoveredCount).toBe(fileCount - 5);
+      // Everything was attempted from disk, but only 5 files fit the content budget.
+      expect(snapshot.coverage.diskReadAttempts).toBe(fileCount);
+      expect(snapshot.coverage.readFromDiskCount).toBe(5);
+      expect(store.getStats().totalDiskReadAttempts).toBe(fileCount);
+      expect(store.getStats().totalDiskReads).toBe(5);
+      expect(store.getStats().retainedBytes).toBe(500);
+      expect(store.getStats().metadataEstimatedBytes).toBeLessThanOrEqual(
+        store.getStats().maxMetadataBytes
+      );
+      const captured = Array.from(snapshot.keys()).sort();
+      expect(captured).toEqual(
+        Array.from({ length: 5 }, (_, i) => `src/f-${String(i).padStart(3, "0")}.ts`)
+      );
+    }
+    // Deterministic exact uncovered set independent of the worker pool size.
+    expect(observedSets.every((set) => JSON.stringify(set) === JSON.stringify(observedSets[0]))).toBe(true);
+    expect(observedSets[0]).toEqual(
+      Array.from({ length: 35 }, (_, i) => `src/f-${String(i + 5).padStart(3, "0")}.ts`)
+    );
+  });
+
+  it("keeps active external verification baselines pinned across later sessions and releases them on TTL prune (F3/F4 wiring)", async () => {
+    const root = await makeTempDir("pev-m12-4-pin-daemon-");
+    await mkdir(path.join(root, "src"), { recursive: true });
+    await writeFile(path.join(root, "src", "a.ts"), "A".repeat(400), "utf8");
+    await writeFile(path.join(root, "src", "b.ts"), "B".repeat(400), "utf8");
+    let nowMs = 1_000_000;
+    const daemon = new PevDaemon({
+      projectRoot: root,
+      baselineMemoryBudgetBytes: 1_000,
+      externalVerifyTtlMs: 10_000,
+      now: () => new Date(nowMs).toISOString(),
+      nowMs: () => nowMs,
+      modes: { headlessContext: true, contractAndTestEvidence: true },
+      bootScriptLoader: async () => "// boot",
+    });
+    activeDaemons.push(daemon);
+    await daemon.start();
+
+    const first = await daemon.beginExternalVerification({
+      watchedFiles: ["src/a.ts"],
+    });
+    // Startup scan is an unpinned shared snapshot; the first external session is pinned.
+    expect(first.baselineCoverage?.complete).toBe(true);
+    expect(first.baselineCoverage?.capturedFileCount).toBe(2);
+    const activeBefore = daemon.getBaselineStoreStats().activeSnapshotCount;
+
+    await writeFile(path.join(root, "src", "a.ts"), "C".repeat(400), "utf8");
+    const second = await daemon.beginExternalVerification({
+      watchedFiles: ["src/a.ts"],
+    });
+    // The changed 400B file cannot displace the pinned active session baseline: it is
+    // honestly reported budget_exceeded, while the first session stays intact.
+    expect(second.baselineCoverage?.uncoveredFiles).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "src/a.ts", reason: "budget_exceeded" }),
+      ])
+    );
+    const stats = daemon.getBaselineStoreStats();
+    expect(stats.retainedBytes).toBeLessThanOrEqual(1_000);
+    expect(stats.metadataEstimatedBytes).toBeLessThanOrEqual(stats.maxMetadataBytes);
+    expect(stats.activeSnapshotCount).toBe(activeBefore);
+    expect(stats.activeSnapshotCount).toBe(2);
+    // Only the unpinned startup baseline may have been evicted; no pinned session snapshot.
+    expect(stats.evictedSnapshotCount).toBe(1);
+
+    // Expire both sessions: VerificationSessionStore.dispose() must release both pins so
+    // the store is emptied (all shared blobs are at most warm) and no pinned ref leaks.
+    nowMs += 20_000;
+    const pruned = daemon.pruneExpiredVerificationSessions();
+    expect(pruned).toContain(first.verificationId);
+    expect(pruned).toContain(second.verificationId);
+    const afterPrune = daemon.getBaselineStoreStats();
+    expect(afterPrune.activeSnapshotCount).toBe(0);
+    expect(afterPrune.referencedBlobCount).toBe(0);
+    expect(afterPrune.metadataEstimatedBytes).toBeLessThanOrEqual(
+      afterPrune.maxMetadataBytes
+    );
+    await daemon.stop();
+    expect(daemon.getBaselineStoreStats().retainedBytes).toBe(0);
+    expect(daemon.getBaselineStoreStats().blobCount).toBe(0);
+  });
+
+  it("bounds estimated snapshot/path metadata with the separate maxMetadataBytes budget and reports budget_exceeded honestly (F6)", async () => {
+    const root = await makeTempDir("pev-m12-4-meta-budget-");
+    await mkdir(path.join(root, "src"), { recursive: true });
+    for (let i = 0; i < 10; i += 1) {
+      await writeFile(
+        path.join(root, "src", `m-${String(i).padStart(2, "0")}.ts`),
+        `export const m${i} = "${"y".repeat(20)}";\n`,
+        "utf8"
+      );
+    }
+    const store = new WorkspaceBaselineStore({
+      projectRoot: root,
+      fs: new NodeFileSystemPort(root),
+      maxTotalBytes: 1_000_000,
+      maxMetadataBytes: 1_000,
+    });
+    const snapshot = await store.captureSnapshot();
+    const stats = store.getStats();
+    // Content is abundant; the metadata budget is the binding constraint. Candidate-path
+    // metadata is reserved before content is spent, so the accounted metadata never exceeds
+    // maxMetadataBytes even while uncovered diagnostics accumulate.
+    expect(stats.maxMetadataBytes).toBe(1_000);
+    expect(stats.metadataEstimatedBytes).toBeLessThanOrEqual(1_000);
+    expect(stats.accountedBytes).toBe(stats.retainedBytes + stats.metadataEstimatedBytes);
+    expect(snapshot.coverage.metadataEstimatedBytes).toBe(stats.metadataEstimatedBytes);
+    expect(snapshot.coverage.accountedMemoryBytes).toBe(stats.accountedBytes);
+    expect(snapshot.coverage.globalMetadataBudgetBytes).toBe(1_000);
+    expect(snapshot.coverage.complete).toBe(false);
+    expect(snapshot.size).toBeGreaterThanOrEqual(1);
+    expect(snapshot.size).toBeLessThan(10);
+    expect(
+      snapshot.coverage.uncoveredFiles.some(
+        (entry) => entry.reason === "budget_exceeded"
+      )
+    ).toBe(true);
+    expect(
+      snapshot.coverage.capturedFileCount + snapshot.coverage.totalUncoveredCount
+    ).toBe(10);
+    store.clear();
+    expect(store.getStats().metadataEstimatedBytes).toBe(0);
   });
 });

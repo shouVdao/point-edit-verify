@@ -36,6 +36,7 @@ export interface DaemonRuntimeOptions {
   allowedClassHelpers: readonly string[];
   maxExternalVerifySessions?: number;
   baselineMemoryBudgetBytes?: number;
+  baselineMetadataBudgetBytes?: number;
   baselineMaxFileBytes?: number;
 }
 
@@ -101,6 +102,9 @@ export function createDaemonRuntime(options: DaemonRuntimeOptions): DaemonRuntim
     fs,
     ...(options.baselineMemoryBudgetBytes !== undefined
       ? { maxTotalBytes: options.baselineMemoryBudgetBytes }
+      : {}),
+    ...(options.baselineMetadataBudgetBytes !== undefined
+      ? { maxMetadataBytes: options.baselineMetadataBudgetBytes }
       : {}),
     ...(options.baselineMaxFileBytes !== undefined
       ? { maxFileBytes: options.baselineMaxFileBytes }

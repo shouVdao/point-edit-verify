@@ -49,8 +49,10 @@ export interface PevDaemonOptions {
   externalVerifyTtlMs?: number;
   /** Maximum concurrent in-memory external verification sessions (default 64). */
   maxExternalVerifySessions?: number;
-  /** Global memory budget in bytes for WorkspaceBaselineStore (default 64 MiB). */
+  /** Global deduplicated-content budget in bytes for WorkspaceBaselineStore (default 64 MiB). */
   baselineMemoryBudgetBytes?: number;
+  /** Metadata-estimate budget in bytes for WorkspaceBaselineStore (default 64 MiB). */
+  baselineMetadataBudgetBytes?: number;
   /** Maximum single-file byte size captured by WorkspaceBaselineStore (default 2 MiB). */
   baselineMaxFileBytes?: number;
   /**
@@ -83,6 +85,7 @@ export interface ResolvedDaemonOptions {
   allowedClassHelpers: readonly string[];
   maxExternalVerifySessions?: number;
   baselineMemoryBudgetBytes?: number;
+  baselineMetadataBudgetBytes?: number;
   baselineMaxFileBytes?: number;
   now: () => string;
   nowMs: () => number;
@@ -156,6 +159,9 @@ export function resolveDaemonOptions(
       : {}),
     ...(options.baselineMemoryBudgetBytes !== undefined
       ? { baselineMemoryBudgetBytes: options.baselineMemoryBudgetBytes }
+      : {}),
+    ...(options.baselineMetadataBudgetBytes !== undefined
+      ? { baselineMetadataBudgetBytes: options.baselineMetadataBudgetBytes }
       : {}),
     ...(options.baselineMaxFileBytes !== undefined
       ? { baselineMaxFileBytes: options.baselineMaxFileBytes }

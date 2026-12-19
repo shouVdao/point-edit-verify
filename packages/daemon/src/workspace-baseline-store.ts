@@ -15,14 +15,92 @@ import {
 import { isProtectedInternalPath } from "./edit-coordinator.js";
 
 export const DEFAULT_BASELINE_MEMORY_BUDGET_BYTES = 64 * 1024 * 1024; // 64 MiB
+export const DEFAULT_BASELINE_METADATA_BUDGET_BYTES = 64 * 1024 * 1024; // 64 MiB
 export const DEFAULT_BASELINE_IO_CONCURRENCY = 16;
 export const MAX_REPORTED_UNCOVERED_FILES = 200;
+
+/**
+ * Accounted-memory estimates used by the metadata budget (F6).
+ *
+ * A JS `Map`/object graph costs far more than the raw file bytes it references. The store
+ * therefore charges deterministic per-item estimates for its own bookkeeping in a separate
+ * `maxMetadataBytes` budget, alongside the deduplicated content budget `maxTotalBytes`:
+ *  - TRACKED_PATH: one Map slot + key string + value reference for a captured or uncovered
+ *    path inside one snapshot (measured overhead was ≈42 B/path at 10k files).
+ *  - PATH_INDEX: one `CachedPathMeta` object + key in the shared incremental stat index.
+ *  - BLOB_OVERHEAD: one `SharedBaselineBlob` object (content payload bytes are counted in
+ *    `retainedBytes` separately).
+ * These are accounting estimates, not a runtime heap measurement: V8 baseline/GC slack is
+ * reported separately by the scale benchmark (heapUsed / RSS).
+ */
+const TRACKED_PATH_ESTIMATE_BYTES = 56;
+const PATH_INDEX_ESTIMATE_BYTES = 160;
+const BLOB_OVERHEAD_ESTIMATE_BYTES = 128;
+
+/**
+ * Uncovered diagnostics are stored as one compact number per path (reason code in the
+ * high digits, optional size in the low digits) instead of a per-path object. This keeps
+ * eviction diagnostics close to the TRACKED_PATH estimate (evicted snapshots used to add
+ * ~10,000 `{path,reason,sizeBytes}` objects each, ≈0.93 MiB/snapshot at 10k files).
+ */
+const UNCOVERED_SIZE_RADIX = 2 ** 40;
+const UNCOVERED_REASON_CODES: readonly BaselineSkipReason[] = [
+  "budget_exceeded",
+  "file_too_large",
+  "binary_file",
+  "symlink_skipped",
+  "protected_path",
+  "ignored_directory",
+  "read_error",
+  "evicted",
+];
+const UNCOVERED_REASON_INDEX: ReadonlyMap<BaselineSkipReason, number> = new Map(
+  UNCOVERED_REASON_CODES.map((reason, index) => [reason, index])
+);
+
+function encodeUncovered(
+  reason: BaselineSkipReason,
+  sizeBytes?: number
+): number {
+  const index = UNCOVERED_REASON_INDEX.get(reason);
+  if (index === undefined) {
+    throw new Error(`Unknown baseline skip reason: ${String(reason)}`);
+  }
+  const sizePart =
+    sizeBytes === undefined
+      ? 0
+      : Math.min(Math.max(0, Math.floor(sizeBytes)), UNCOVERED_SIZE_RADIX - 2) + 1;
+  return index * UNCOVERED_SIZE_RADIX + sizePart;
+}
+
+function decodeUncovered(code: number): {
+  reason: BaselineSkipReason;
+  sizeBytes?: number;
+} {
+  const index = Math.floor(code / UNCOVERED_SIZE_RADIX);
+  const sizePart = code - index * UNCOVERED_SIZE_RADIX;
+  const reason = UNCOVERED_REASON_CODES[index] ?? "read_error";
+  return sizePart === 0
+    ? { reason }
+    : { reason, sizeBytes: sizePart - 1 };
+}
 
 export interface WorkspaceBaselineStoreOptions {
   projectRoot: string;
   fs: NodeFileSystemPort;
-  /** Global total retained content bytes across all snapshots and warm cache (default: 64 MiB). */
+  /**
+   * Global deduplicated content-budget in bytes across snapshots and warm cache
+   * (default: 64 MiB). This covers `retainedBytes` only; store-owned metadata is bounded
+   * separately by `maxMetadataBytes`. Actual V8 heap/RSS is reported separately and is not
+   * a hard real-time memory fence.
+   */
   maxTotalBytes?: number;
+  /**
+   * Budget for the store's estimated path/snapshot/blob bookkeeping metadata (default: 64 MiB).
+   * Exceeding it evicts warm blobs / unpinned snapshots or reports budget_exceeded; it never
+   * silently hides uncovered files.
+   */
+  maxMetadataBytes?: number;
   /** Maximum single file size to capture (default: 2 MiB). */
   maxFileBytes?: number;
   /** Maximum concurrent async file I/O workers per capture (default: 16). */
@@ -42,14 +120,23 @@ export interface CaptureBaselineSnapshotOptions {
 
 export interface WorkspaceBaselineStoreStats {
   maxTotalBytes: number;
+  maxMetadataBytes: number;
+  /** Deduplicated content bytes across live snapshots and the warm cache. */
   retainedBytes: number;
+  /** Deterministic estimate of store-owned path/snapshot/bookkeeping metadata bytes. */
+  metadataEstimatedBytes: number;
+  /** `retainedBytes + metadataEstimatedBytes` (accounting view; budget checks also include in-flight reservations). */
+  accountedBytes: number;
   blobCount: number;
   referencedBlobCount: number;
   warmUnreferencedBlobCount: number;
   activeSnapshotCount: number;
   evictedSnapshotCount: number;
   totalCacheHits: number;
+  /** Committed files whose content came from the in-memory cache (no disk read this capture). */
   totalDiskReads: number;
+  /** Actual disk read attempts, including misses that later ended as budget_exceeded/binary/too_large/read_error. */
+  totalDiskReadAttempts: number;
   totalEvictedSnapshots: number;
   totalEvictedBlobs: number;
 }
@@ -100,11 +187,13 @@ interface InternalSnapshotRecord {
   readonly createdAt: string;
   readonly pinned: boolean;
   entries: Map<string, SharedBaselineBlob>;
-  readonly uncoveredMap: Map<string, BaselineUncoveredEntry>;
+  /** Compact path -> encoded {reason,sizeBytes}; never materialize one object per path. */
+  readonly uncoveredMap: Map<string, number>;
   readonly ignoredDirectories: string[];
   capturedBytes: number;
   reusedFromCacheCount: number;
   readFromDiskCount: number;
+  diskReadAttempts: number;
   evicted: boolean;
   released: boolean;
   lastAccessedSeq: number;
@@ -148,7 +237,7 @@ function isContainedRealpath(
 async function runWithConcurrency<T>(
   items: readonly T[],
   concurrency: number,
-  worker: (item: T) => Promise<void>
+  worker: (item: T, index: number) => Promise<void>
 ): Promise<void> {
   if (items.length === 0) {
     return;
@@ -166,7 +255,7 @@ async function runWithConcurrency<T>(
           if (idx >= items.length) {
             break;
           }
-          await worker(items[idx]!);
+          await worker(items[idx]!, idx);
         }
       })()
     );
@@ -183,6 +272,7 @@ export class WorkspaceBaselineStore {
   private readonly projectRoot: string;
   private readonly fs: NodeFileSystemPort;
   private readonly maxTotalBytes: number;
+  private readonly maxMetadataBytes: number;
   private readonly maxFileBytes: number;
   private readonly ioConcurrency: number;
   private readonly now: () => string;
@@ -195,9 +285,14 @@ export class WorkspaceBaselineStore {
   private readonly snapshots = new Map<string, InternalSnapshotRecord>();
 
   private retainedBytes = 0;
+  /** Deterministic estimate of store-owned path/snapshot metadata (see constants above). */
+  private estimatedMetadataBytes = 0;
+  /** Transient metadata reservation held by in-flight captures (included in every budget check). */
+  private reservedMetadataBytes = 0;
   private accessSeq = 0;
   private totalCacheHits = 0;
   private totalDiskReads = 0;
+  private totalDiskReadAttempts = 0;
   private totalEvictedSnapshots = 0;
   private totalEvictedBlobs = 0;
 
@@ -210,6 +305,12 @@ export class WorkspaceBaselineStore {
       options.maxTotalBytes > 0
         ? Math.floor(options.maxTotalBytes)
         : DEFAULT_BASELINE_MEMORY_BUDGET_BYTES;
+    this.maxMetadataBytes =
+      options.maxMetadataBytes !== undefined &&
+      Number.isFinite(options.maxMetadataBytes) &&
+      options.maxMetadataBytes > 0
+        ? Math.floor(options.maxMetadataBytes)
+        : DEFAULT_BASELINE_METADATA_BUDGET_BYTES;
     this.maxFileBytes =
       options.maxFileBytes !== undefined &&
       Number.isFinite(options.maxFileBytes) &&
@@ -229,10 +330,38 @@ export class WorkspaceBaselineStore {
    * Asynchronously captures an immutable workspace baseline snapshot, reusing unchanged
    * files from the shared content-addressed cache and strictly enforcing `maxTotalBytes`,
    * symlink/junction rejection, protected-path filtering, and uncovered-file transparency.
+   *
+   * I/O (stat / realpath / readFile / hash) is prepared concurrently, but every mutation of
+   * the shared blob pool, path index, coverage counters and budget is committed in a single
+   * deterministic order (priorityFiles first, then sorted discovered paths). Without that
+   * ordering the exact set of `budget_exceeded` paths depended on I/O completion order (F7).
    */
   async captureSnapshot(
     options: CaptureBaselineSnapshotOptions = {}
   ): Promise<WorkspaceBaselineSnapshotRef> {
+    type PreparedFileCapture =
+      | { kind: "skip" }
+      | {
+          kind: "uncovered";
+          relativePath: string;
+          reason: BaselineSkipReason;
+          sizeBytes?: number;
+        }
+      | {
+          kind: "ready";
+          relativePath: string;
+          content: string;
+          hash: string;
+          byteLength: number;
+          realpath: string;
+          dev: number;
+          ino: number;
+          size: number;
+          mtimeMs: number;
+          ctimeMs: number;
+          fromCache: boolean;
+        };
+
     const snapshotId = `snap_${randomBytes(6).toString("hex")}`;
     const createdAt = this.now();
     const pinned = options.pinned === true;
@@ -240,13 +369,32 @@ export class WorkspaceBaselineStore {
 
     const projectRealpath = await realpath(this.projectRoot);
     const capturedEntries = new Map<string, SharedBaselineBlob>();
-    const uncoveredMap = new Map<string, BaselineUncoveredEntry>();
+    const uncoveredMap = new Map<string, number>();
     const ignoredDirs = new Set<string>();
     const seenPaths = new Set<string>();
 
     let capturedBytes = 0;
     let reusedFromCacheCount = 0;
     let readFromDiskCount = 0;
+    let diskReadAttempts = 0;
+    /** Candidate paths still holding a one-path metadata reservation for this capture. */
+    let reservedPathsRemaining = 0;
+
+    /**
+     * Charges the per-path snapshot metadata exactly once. If this path still holds one unit
+     * of the capture's up-front reservation, that reservation is converted into the real
+     * charge (net-zero accounted change) instead of being double-counted.
+     */
+    const chargeTrackedPathMetadata = (): void => {
+      this.estimatedMetadataBytes += TRACKED_PATH_ESTIMATE_BYTES;
+      if (reservedPathsRemaining > 0) {
+        reservedPathsRemaining -= 1;
+        this.reservedMetadataBytes = Math.max(
+          0,
+          this.reservedMetadataBytes - TRACKED_PATH_ESTIMATE_BYTES
+        );
+      }
+    };
 
     const recordUncovered = (
       relPath: string,
@@ -254,30 +402,44 @@ export class WorkspaceBaselineStore {
       sizeBytes?: number
     ): void => {
       if (!uncoveredMap.has(relPath)) {
-        uncoveredMap.set(relPath, {
-          path: relPath,
-          reason,
-          ...(sizeBytes !== undefined ? { sizeBytes } : {}),
-        });
+        uncoveredMap.set(relPath, encodeUncovered(reason, sizeBytes));
+        chargeTrackedPathMetadata();
       }
     };
 
-    const captureSingleFile = async (rawPath: string): Promise<void> => {
+    const uncoveredResult = (
+      relativePath: string,
+      reason: BaselineSkipReason,
+      sizeBytes?: number
+    ): PreparedFileCapture => ({
+      kind: "uncovered",
+      relativePath,
+      reason,
+      ...(sizeBytes !== undefined ? { sizeBytes } : {}),
+    });
+
+    /**
+     * Async preparation phase: ONLY performs I/O and validation, never claims budget or
+     * mutates capturedEntries / counters. The only shared mutations are de-duplicating the
+     * input path list and recording the global read-attempt counter.
+     */
+    const prepareSingleFile = async (
+      rawPath: string
+    ): Promise<PreparedFileCapture> => {
       let normalized: string;
       try {
         normalized = this.fs.normalizeProjectPath(rawPath);
       } catch {
-        return;
+        return { kind: "skip" };
       }
 
       if (seenPaths.has(normalized)) {
-        return;
+        return { kind: "skip" };
       }
       seenPaths.add(normalized);
 
       if (isProtectedInternalPath(normalized)) {
-        recordUncovered(normalized, "protected_path");
-        return;
+        return uncoveredResult(normalized, "protected_path");
       }
 
       const absPath = path.resolve(this.projectRoot, normalized);
@@ -286,18 +448,16 @@ export class WorkspaceBaselineStore {
         lstatInfo = await lstat(absPath);
       } catch (error) {
         if (isMissingPathError(error)) {
-          return;
+          return { kind: "skip" };
         }
-        recordUncovered(normalized, "read_error");
-        return;
+        return uncoveredResult(normalized, "read_error");
       }
 
       if (lstatInfo.isSymbolicLink()) {
-        recordUncovered(normalized, "symlink_skipped");
-        return;
+        return uncoveredResult(normalized, "symlink_skipped");
       }
       if (!lstatInfo.isFile()) {
-        return;
+        return { kind: "skip" };
       }
 
       let targetRealpath: string;
@@ -305,20 +465,17 @@ export class WorkspaceBaselineStore {
         targetRealpath = await realpath(absPath);
       } catch (error) {
         if (isMissingPathError(error)) {
-          return;
+          return { kind: "skip" };
         }
-        recordUncovered(normalized, "read_error");
-        return;
+        return uncoveredResult(normalized, "read_error");
       }
 
       if (!isContainedRealpath(projectRealpath, targetRealpath)) {
-        recordUncovered(normalized, "symlink_skipped");
-        return;
+        return uncoveredResult(normalized, "symlink_skipped");
       }
 
       if (lstatInfo.size > this.maxFileBytes) {
-        recordUncovered(normalized, "file_too_large", lstatInfo.size);
-        return;
+        return uncoveredResult(normalized, "file_too_large", lstatInfo.size);
       }
 
       // Fast incremental cache hit: verify realpath + dev/ino/size/mtimeMs/ctimeMs
@@ -326,17 +483,26 @@ export class WorkspaceBaselineStore {
       if (cachedMeta && sameFileStamp(cachedMeta, targetRealpath, lstatInfo)) {
         const existingBlob = this.blobs.get(cachedMeta.sha256);
         if (existingBlob) {
-          existingBlob.refCount += 1;
-          existingBlob.lastUsedSeq = ++this.accessSeq;
-          capturedEntries.set(normalized, existingBlob);
-          capturedBytes += existingBlob.byteLength;
-          reusedFromCacheCount += 1;
-          this.totalCacheHits += 1;
-          return;
+          return {
+            kind: "ready",
+            relativePath: normalized,
+            content: existingBlob.content,
+            hash: existingBlob.sha256,
+            byteLength: existingBlob.byteLength,
+            realpath: targetRealpath,
+            dev: lstatInfo.dev,
+            ino: lstatInfo.ino,
+            size: lstatInfo.size,
+            mtimeMs: lstatInfo.mtimeMs,
+            ctimeMs: lstatInfo.ctimeMs,
+            fromCache: true,
+          };
         }
       }
 
       // Cache miss: async read from verified realpath and re-stat after read
+      diskReadAttempts += 1;
+      this.totalDiskReadAttempts += 1;
       let buf: Buffer;
       let afterStat: Stats;
       try {
@@ -344,39 +510,81 @@ export class WorkspaceBaselineStore {
         afterStat = await stat(targetRealpath);
       } catch (error) {
         if (isMissingPathError(error)) {
-          return;
+          return { kind: "skip" };
         }
-        recordUncovered(normalized, "read_error");
-        return;
+        return uncoveredResult(normalized, "read_error");
       }
 
       if (buf.byteLength > this.maxFileBytes) {
-        recordUncovered(normalized, "file_too_large", buf.byteLength);
-        return;
+        return uncoveredResult(normalized, "file_too_large", buf.byteLength);
       }
 
       if (buf.includes(0)) {
-        recordUncovered(normalized, "binary_file", buf.byteLength);
-        return;
+        return uncoveredResult(normalized, "binary_file", buf.byteLength);
       }
 
       const content = buf.toString("utf8");
       const hash = sha256(content);
-      const byteLength = buf.byteLength;
+      return {
+        kind: "ready",
+        relativePath: normalized,
+        content,
+        hash,
+        byteLength: buf.byteLength,
+        realpath: targetRealpath,
+        dev: afterStat.dev,
+        ino: afterStat.ino,
+        size: afterStat.size,
+        mtimeMs: afterStat.mtimeMs,
+        ctimeMs: afterStat.ctimeMs,
+        fromCache: false,
+      };
+    };
 
-      // Synchronous atomic commit section (no awaits inside -> safe under concurrent captures)
+    /**
+     * Synchronous commit phase (no awaits inside -> atomic with respect to concurrent
+     * captures). Budget is claimed strictly in the caller's deterministic order.
+     */
+    const commitPrepared = (prepared: PreparedFileCapture): void => {
+      if (prepared.kind === "uncovered") {
+        recordUncovered(
+          prepared.relativePath,
+          prepared.reason,
+          prepared.sizeBytes
+        );
+        return;
+      }
+      if (prepared.kind !== "ready") {
+        return;
+      }
+
+      const normalized = prepared.relativePath;
+      const { hash, byteLength } = prepared;
+      let prevMeta = this.pathIndex.get(normalized);
+      const pathIndexExtra = prevMeta ? 0 : PATH_INDEX_ESTIMATE_BYTES;
       let blob = this.blobs.get(hash);
       if (blob) {
+        if (!this.canAffordMetadata(pathIndexExtra)) {
+          recordUncovered(normalized, "budget_exceeded", byteLength);
+          return;
+        }
         blob.refCount += 1;
         blob.lastUsedSeq = ++this.accessSeq;
       } else {
-        if (!this.ensureBudgetFor(byteLength)) {
+        // Content must fit `maxTotalBytes`; blob-object + possibly-new pathIndex metadata must
+        // fit `maxMetadataBytes` (the snapshot's own per-path metadata is already reserved).
+        if (
+          !this.ensureBudgetFor(
+            byteLength,
+            BLOB_OVERHEAD_ESTIMATE_BYTES + pathIndexExtra
+          )
+        ) {
           recordUncovered(normalized, "budget_exceeded", byteLength);
           return;
         }
         blob = {
           sha256: hash,
-          content,
+          content: prepared.content,
           byteLength,
           refCount: 1,
           lastUsedSeq: ++this.accessSeq,
@@ -384,40 +592,49 @@ export class WorkspaceBaselineStore {
         };
         this.blobs.set(hash, blob);
         this.retainedBytes += byteLength;
+        this.estimatedMetadataBytes += BLOB_OVERHEAD_ESTIMATE_BYTES;
+        // Eviction inside ensureBudgetFor() may have dropped this path's stat meta/blob. Re-read
+        // the authoritative state before charging/updating the path index.
+        prevMeta = this.pathIndex.get(normalized);
       }
 
-      const prevMeta = this.pathIndex.get(normalized);
       if (prevMeta && prevMeta.sha256 !== hash) {
         this.blobs.get(prevMeta.sha256)?.pathKeys.delete(normalized);
       }
       blob.pathKeys.add(normalized);
+      if (!prevMeta) {
+        this.estimatedMetadataBytes += PATH_INDEX_ESTIMATE_BYTES;
+      }
       this.pathIndex.set(normalized, {
-        realpath: targetRealpath,
-        dev: afterStat.dev,
-        ino: afterStat.ino,
-        size: afterStat.size,
-        mtimeMs: afterStat.mtimeMs,
-        ctimeMs: afterStat.ctimeMs,
+        realpath: prepared.realpath,
+        dev: prepared.dev,
+        ino: prepared.ino,
+        size: prepared.size,
+        mtimeMs: prepared.mtimeMs,
+        ctimeMs: prepared.ctimeMs,
         sha256: hash,
       });
 
       capturedEntries.set(normalized, blob);
+      chargeTrackedPathMetadata();
       capturedBytes += byteLength;
-      readFromDiskCount += 1;
-      this.totalDiskReads += 1;
+      if (prepared.fromCache) {
+        reusedFromCacheCount += 1;
+        this.totalCacheHits += 1;
+      } else {
+        readFromDiskCount += 1;
+        this.totalDiskReads += 1;
+      }
     };
 
     try {
-      // 1. Capture priorityFiles FIRST so watchedFiles & contracts get first claim on budget
       const priorityList = options.priorityFiles ?? [];
-      for (const file of priorityList) {
-        await captureSingleFile(file);
-      }
+      const discoveredFiles: string[] = [];
 
-      // 2. Async walk remaining workspace files with strict symlink/junction/ignored-dir guards
+      // 1. Walk first. Discovery only performs readdir/realpath and records directory-level
+      //    uncovered diagnostics; it never claims content budget. Knowing every candidate path
+      //    before the first allocation lets us reserve its metadata inside the same budget.
       if (!priorityOnly) {
-        const discoveredFiles: string[] = [];
-
         const walkDir = async (
           currentAbsDir: string,
           relPrefix: string
@@ -470,20 +687,88 @@ export class WorkspaceBaselineStore {
 
         await walkDir(this.projectRoot, "");
         discoveredFiles.sort();
-
-        await runWithConcurrency(
-          discoveredFiles,
-          this.ioConcurrency,
-          captureSingleFile
-        );
       }
+
+      // 2. Reserve per-path snapshot metadata for every candidate path BEFORE any content is
+      //    committed. Uncovered/budget_exceeded diagnostics recorded later therefore cannot push
+      //    accounted memory past maxTotalBytes; the reservation is released in `finally`.
+      const candidatePaths = new Set<string>();
+      for (const raw of priorityList) {
+        try {
+          candidatePaths.add(this.fs.normalizeProjectPath(raw));
+        } catch {
+          // Invalid/escaping priority paths are skipped by prepareSingleFile (no metadata charged).
+        }
+      }
+      for (const discovered of discoveredFiles) {
+        candidatePaths.add(discovered);
+      }
+      reservedPathsRemaining += candidatePaths.size;
+      this.reservedMetadataBytes +=
+        candidatePaths.size * TRACKED_PATH_ESTIMATE_BYTES;
+
+      // 3. Capture priorityFiles FIRST so watchedFiles & contracts get first claim on budget.
+      //    Priority files are processed in the given order; each one commits before the next prepares.
+      for (const file of priorityList) {
+        commitPrepared(await prepareSingleFile(file));
+      }
+
+      // 4. Concurrent I/O for discovered files with a deterministic ordered commit gate: commit
+      //    index i waits until i-1 has committed. `nextCommitIndex` always belongs to an
+      //    already-started task (workers pick indices in ascending order), so waiting tasks
+      //    cannot deadlock the worker pool.
+      let nextCommitIndex = 0;
+      const turnWaiters = new Map<number, () => void>();
+      const waitForCommitTurn = (index: number): Promise<void> => {
+        if (index === nextCommitIndex) {
+          return Promise.resolve();
+        }
+        return new Promise<void>((resolve) => {
+          turnWaiters.set(index, resolve);
+        });
+      };
+      const releaseCommitTurn = (index: number): void => {
+        if (index !== nextCommitIndex) {
+          return;
+        }
+        nextCommitIndex += 1;
+        const next = turnWaiters.get(nextCommitIndex);
+        if (next) {
+          turnWaiters.delete(nextCommitIndex);
+          next();
+        }
+      };
+
+      await runWithConcurrency(
+        discoveredFiles,
+        this.ioConcurrency,
+        async (file, index) => {
+          const prepared = await prepareSingleFile(file);
+          await waitForCommitTurn(index);
+          try {
+            commitPrepared(prepared);
+          } finally {
+            releaseCommitTurn(index);
+          }
+        }
+      );
     } catch (error) {
       // Atomic rollback of reserved blob refCounts if capture throws mid-flight
       for (const blob of capturedEntries.values()) {
         this.decrementBlobRef(blob);
       }
       capturedEntries.clear();
+      this.recomputeEstimatedMetadataBytes();
       throw error;
+    } finally {
+      if (reservedPathsRemaining > 0) {
+        this.reservedMetadataBytes = Math.max(
+          0,
+          this.reservedMetadataBytes -
+            reservedPathsRemaining * TRACKED_PATH_ESTIMATE_BYTES
+        );
+        reservedPathsRemaining = 0;
+      }
     }
 
     const record: InternalSnapshotRecord = {
@@ -496,6 +781,7 @@ export class WorkspaceBaselineStore {
       capturedBytes,
       reusedFromCacheCount,
       readFromDiskCount,
+      diskReadAttempts,
       evicted: false,
       released: false,
       lastAccessedSeq: ++this.accessSeq,
@@ -527,6 +813,8 @@ export class WorkspaceBaselineStore {
     this.blobs.clear();
     this.pathIndex.clear();
     this.retainedBytes = 0;
+    this.estimatedMetadataBytes = 0;
+    this.reservedMetadataBytes = 0;
   }
 
   getStats(): WorkspaceBaselineStoreStats {
@@ -550,7 +838,10 @@ export class WorkspaceBaselineStore {
     }
     return {
       maxTotalBytes: this.maxTotalBytes,
+      maxMetadataBytes: this.maxMetadataBytes,
       retainedBytes: this.retainedBytes,
+      metadataEstimatedBytes: this.estimatedMetadataBytes,
+      accountedBytes: this.retainedBytes + this.estimatedMetadataBytes,
       blobCount: this.blobs.size,
       referencedBlobCount,
       warmUnreferencedBlobCount,
@@ -558,29 +849,64 @@ export class WorkspaceBaselineStore {
       evictedSnapshotCount,
       totalCacheHits: this.totalCacheHits,
       totalDiskReads: this.totalDiskReads,
+      totalDiskReadAttempts: this.totalDiskReadAttempts,
       totalEvictedSnapshots: this.totalEvictedSnapshots,
       totalEvictedBlobs: this.totalEvictedBlobs,
     };
   }
 
+  private canAffordMetadata(extraMetadataBytes: number): boolean {
+    return (
+      this.estimatedMetadataBytes +
+        this.reservedMetadataBytes +
+        extraMetadataBytes <=
+      this.maxMetadataBytes
+    );
+  }
+
+  private withinContentBudget(neededBytes: number): boolean {
+    return this.retainedBytes + neededBytes <= this.maxTotalBytes;
+  }
+
+  /** Recomputes the estimate from live structures (only used on the rare capture-error rollback path). */
+  private recomputeEstimatedMetadataBytes(): void {
+    let metadata =
+      this.pathIndex.size * PATH_INDEX_ESTIMATE_BYTES +
+      this.blobs.size * BLOB_OVERHEAD_ESTIMATE_BYTES;
+    for (const snap of this.snapshots.values()) {
+      metadata +=
+        (snap.entries.size + snap.uncoveredMap.size) *
+        TRACKED_PATH_ESTIMATE_BYTES;
+    }
+    this.estimatedMetadataBytes = metadata;
+  }
+
   /**
-   * Ensures at least `neededBytes` can be allocated without exceeding `maxTotalBytes`.
+   * Ensures `neededBytes` of NEW content can be allocated inside `maxTotalBytes` AND that
+   * `extraMetadataBytes` (blob/path-index metadata charged alongside this allocation) fits
+   * inside `maxMetadataBytes` together with estimated metadata and in-flight reservations.
    * Eviction order:
    *   1. Unreferenced warm blobs (LRU by lastUsedSeq);
    *   2. Oldest non-pinned, non-evicted snapshots (LRU by lastAccessedSeq).
    * Never evicts in-flight captures or pinned snapshots; returns false immediately if
    * `neededBytes > maxTotalBytes` to prevent thrashing existing snapshots.
    */
-  private ensureBudgetFor(neededBytes: number): boolean {
+  private ensureBudgetFor(
+    neededBytes: number,
+    extraMetadataBytes: number = 0
+  ): boolean {
+    const fits = (): boolean =>
+      this.withinContentBudget(neededBytes) &&
+      this.canAffordMetadata(extraMetadataBytes);
     if (neededBytes > this.maxTotalBytes) {
       return false;
     }
-    if (this.retainedBytes + neededBytes <= this.maxTotalBytes) {
+    if (fits()) {
       return true;
     }
 
     // Step 1: Evict unreferenced warm blobs in LRU order
-    if (this.retainedBytes + neededBytes > this.maxTotalBytes) {
+    if (!fits()) {
       const warmBlobs: SharedBaselineBlob[] = [];
       for (const blob of this.blobs.values()) {
         if (blob.refCount <= 0) {
@@ -589,7 +915,7 @@ export class WorkspaceBaselineStore {
       }
       warmBlobs.sort((a, b) => a.lastUsedSeq - b.lastUsedSeq);
       for (const blob of warmBlobs) {
-        if (this.retainedBytes + neededBytes <= this.maxTotalBytes) {
+        if (fits()) {
           break;
         }
         this.deleteBlobEntry(blob.sha256, blob);
@@ -597,7 +923,7 @@ export class WorkspaceBaselineStore {
     }
 
     // Step 2: Evict oldest non-pinned, non-evicted snapshots in LRU order
-    while (this.retainedBytes + neededBytes > this.maxTotalBytes) {
+    while (!fits()) {
       let oldest: InternalSnapshotRecord | null = null;
       for (const snap of this.snapshots.values()) {
         if (snap.pinned || snap.evicted || snap.released) {
@@ -613,7 +939,7 @@ export class WorkspaceBaselineStore {
       this.evictSnapshotRecord(oldest);
     }
 
-    return this.retainedBytes + neededBytes <= this.maxTotalBytes;
+    return fits();
   }
 
   private evictSnapshotRecord(record: InternalSnapshotRecord): void {
@@ -622,17 +948,26 @@ export class WorkspaceBaselineStore {
     }
     record.evicted = true;
     this.totalEvictedSnapshots += 1;
+    let addedUncoveredEntries = 0;
     for (const [relPath, blob] of record.entries.entries()) {
-      record.uncoveredMap.set(relPath, {
-        path: relPath,
-        reason: "evicted",
-        sizeBytes: blob.byteLength,
-      });
+      if (!record.uncoveredMap.has(relPath)) {
+        record.uncoveredMap.set(
+          relPath,
+          encodeUncovered("evicted", blob.byteLength)
+        );
+        addedUncoveredEntries += 1;
+      }
       this.decrementBlobRef(blob);
       if (blob.refCount <= 0) {
         this.deleteBlobEntry(blob.sha256, blob);
       }
     }
+    this.estimatedMetadataBytes = Math.max(
+      0,
+      this.estimatedMetadataBytes +
+        (addedUncoveredEntries - record.entries.size) *
+          TRACKED_PATH_ESTIMATE_BYTES
+    );
     record.entries.clear();
   }
 
@@ -641,10 +976,18 @@ export class WorkspaceBaselineStore {
       return;
     }
     record.released = true;
+    let releasedPaths = record.entries.size + record.uncoveredMap.size;
     for (const blob of record.entries.values()) {
       this.decrementBlobRef(blob);
     }
     record.entries.clear();
+    record.uncoveredMap.clear();
+    releasedPaths -= record.uncoveredMap.size;
+    this.estimatedMetadataBytes = Math.max(
+      0,
+      this.estimatedMetadataBytes -
+        releasedPaths * TRACKED_PATH_ESTIMATE_BYTES
+    );
     this.snapshots.delete(record.snapshotId);
   }
 
@@ -659,11 +1002,19 @@ export class WorkspaceBaselineStore {
       return;
     }
     this.retainedBytes = Math.max(0, this.retainedBytes - blob.byteLength);
+    this.estimatedMetadataBytes = Math.max(
+      0,
+      this.estimatedMetadataBytes - BLOB_OVERHEAD_ESTIMATE_BYTES
+    );
     this.totalEvictedBlobs += 1;
     for (const relPath of blob.pathKeys) {
       const meta = this.pathIndex.get(relPath);
       if (meta && meta.sha256 === hash) {
         this.pathIndex.delete(relPath);
+        this.estimatedMetadataBytes = Math.max(
+          0,
+          this.estimatedMetadataBytes - PATH_INDEX_ESTIMATE_BYTES
+        );
       }
     }
     blob.pathKeys.clear();
@@ -672,9 +1023,20 @@ export class WorkspaceBaselineStore {
   private buildCoverage(
     record: InternalSnapshotRecord
   ): WorkspaceBaselineCoverage {
-    const allUncovered = Array.from(record.uncoveredMap.values()).sort((a, b) =>
-      a.path.localeCompare(b.path)
-    );
+    const allUncovered: BaselineUncoveredEntry[] = Array.from(
+      record.uncoveredMap.entries()
+    )
+      .map(([uncoveredPath, code]) => {
+        const decoded = decodeUncovered(code);
+        return {
+          path: uncoveredPath,
+          reason: decoded.reason,
+          ...(decoded.sizeBytes !== undefined
+            ? { sizeBytes: decoded.sizeBytes }
+            : {}),
+        };
+      })
+      .sort((a, b) => a.path.localeCompare(b.path));
     const boundedUncovered = allUncovered
       .slice(0, MAX_REPORTED_UNCOVERED_FILES)
       .map((entry) => ({ ...entry }));
@@ -684,8 +1046,12 @@ export class WorkspaceBaselineStore {
       capturedBytes: record.evicted ? 0 : record.capturedBytes,
       reusedFromCacheCount: record.reusedFromCacheCount,
       readFromDiskCount: record.readFromDiskCount,
+      diskReadAttempts: record.diskReadAttempts,
       globalMemoryBudgetBytes: this.maxTotalBytes,
+      globalMetadataBudgetBytes: this.maxMetadataBytes,
       globalRetainedBytes: this.retainedBytes,
+      metadataEstimatedBytes: this.estimatedMetadataBytes,
+      accountedMemoryBytes: this.retainedBytes + this.estimatedMetadataBytes,
       complete: !record.evicted && allUncovered.length === 0,
       uncoveredFiles: boundedUncovered,
       totalUncoveredCount: allUncovered.length,
@@ -750,7 +1116,8 @@ export class WorkspaceBaselineStore {
         if (record.evicted) {
           return "evicted";
         }
-        return record.uncoveredMap.get(relativePath)?.reason;
+        const code = record.uncoveredMap.get(relativePath);
+        return code === undefined ? undefined : decodeUncovered(code).reason;
       },
       getUncoveredPaths(): string[] {
         return Array.from(record.uncoveredMap.keys()).sort();
