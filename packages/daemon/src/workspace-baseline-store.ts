@@ -599,22 +599,35 @@ export class WorkspaceBaselineStore {
         prevMeta = this.pathIndex.get(normalized);
       }
 
-      if (prevMeta && prevMeta.sha256 !== hash) {
-        this.blobs.get(prevMeta.sha256)?.pathKeys.delete(normalized);
+      // Warm cache hits usually re-observe the exact same CachedPathMeta that is already in
+      // pathIndex. Avoid allocating a replacement object and rewriting the map in that case.
+      const metaUnchanged =
+        prevMeta !== undefined &&
+        prevMeta.sha256 === hash &&
+        prevMeta.realpath === prepared.realpath &&
+        prevMeta.dev === prepared.dev &&
+        prevMeta.ino === prepared.ino &&
+        prevMeta.size === prepared.size &&
+        prevMeta.mtimeMs === prepared.mtimeMs &&
+        prevMeta.ctimeMs === prepared.ctimeMs;
+      if (!metaUnchanged) {
+        if (prevMeta && prevMeta.sha256 !== hash) {
+          this.blobs.get(prevMeta.sha256)?.pathKeys.delete(normalized);
+        }
+        blob.pathKeys.add(normalized);
+        if (!prevMeta) {
+          this.estimatedMetadataBytes += PATH_INDEX_ESTIMATE_BYTES;
+        }
+        this.pathIndex.set(normalized, {
+          realpath: prepared.realpath,
+          dev: prepared.dev,
+          ino: prepared.ino,
+          size: prepared.size,
+          mtimeMs: prepared.mtimeMs,
+          ctimeMs: prepared.ctimeMs,
+          sha256: hash,
+        });
       }
-      blob.pathKeys.add(normalized);
-      if (!prevMeta) {
-        this.estimatedMetadataBytes += PATH_INDEX_ESTIMATE_BYTES;
-      }
-      this.pathIndex.set(normalized, {
-        realpath: prepared.realpath,
-        dev: prepared.dev,
-        ino: prepared.ino,
-        size: prepared.size,
-        mtimeMs: prepared.mtimeMs,
-        ctimeMs: prepared.ctimeMs,
-        sha256: hash,
-      });
 
       capturedEntries.set(normalized, blob);
       chargeTrackedPathMetadata();
@@ -635,58 +648,72 @@ export class WorkspaceBaselineStore {
       // 1. Walk first. Discovery only performs readdir/realpath and records directory-level
       //    uncovered diagnostics; it never claims content budget. Knowing every candidate path
       //    before the first allocation lets us reserve its metadata inside the same budget.
+      //    Directory levels are walked with bounded concurrency (readdir + directory realpath
+      //    are independent per directory); file-level lstat/realpath still happens per file in
+      //    prepareSingleFile(). Results are sorted before any budget accounting so ordering is
+      //    identical to the previous fully serial DFS.
       if (!priorityOnly) {
-        const walkDir = async (
-          currentAbsDir: string,
-          relPrefix: string
-        ): Promise<void> => {
-          let entries;
-          try {
-            entries = await readdir(currentAbsDir, { withFileTypes: true });
-          } catch {
-            if (relPrefix.length > 0) {
-              recordUncovered(relPrefix, "read_error");
-            }
-            return;
-          }
-
-          // Deterministic traversal order
-          entries.sort((a, b) => a.name.localeCompare(b.name));
-
-          for (const entry of entries) {
-            const relPath =
-              relPrefix.length > 0 ? `${relPrefix}/${entry.name}` : entry.name;
-            const absPath = path.join(currentAbsDir, entry.name);
-
-            if (entry.isSymbolicLink()) {
-              recordUncovered(relPath, "symlink_skipped");
-              continue;
-            }
-
-            if (entry.isDirectory()) {
-              if (IGNORED_SCAN_DIRS.has(entry.name)) {
-                ignoredDirs.add(entry.name);
-                continue;
-              }
-              let dirRealpath: string;
+        let currentLevel: Array<{ absDir: string; relPrefix: string }> = [
+          { absDir: this.projectRoot, relPrefix: "" },
+        ];
+        while (currentLevel.length > 0) {
+          const nextLevel: Array<{ absDir: string; relPrefix: string }> = [];
+          await runWithConcurrency(
+            currentLevel,
+            this.ioConcurrency,
+            async ({ absDir, relPrefix }) => {
+              let entries;
               try {
-                dirRealpath = await realpath(absPath);
+                entries = await readdir(absDir, { withFileTypes: true });
               } catch {
-                recordUncovered(relPath, "read_error");
-                continue;
+                if (relPrefix.length > 0) {
+                  recordUncovered(relPrefix, "read_error");
+                }
+                return;
               }
-              if (!isContainedRealpath(projectRealpath, dirRealpath)) {
-                recordUncovered(relPath, "symlink_skipped");
-                continue;
-              }
-              await walkDir(absPath, relPath);
-            } else if (entry.isFile()) {
-              discoveredFiles.push(relPath);
-            }
-          }
-        };
 
-        await walkDir(this.projectRoot, "");
+              entries.sort((a, b) => a.name.localeCompare(b.name));
+
+              for (const entry of entries) {
+                const relPath =
+                  relPrefix.length > 0
+                    ? `${relPrefix}/${entry.name}`
+                    : entry.name;
+
+                if (entry.isSymbolicLink()) {
+                  recordUncovered(relPath, "symlink_skipped");
+                  continue;
+                }
+
+                if (entry.isDirectory()) {
+                  if (IGNORED_SCAN_DIRS.has(entry.name)) {
+                    ignoredDirs.add(entry.name);
+                    continue;
+                  }
+                  const childAbsDir = path.join(absDir, entry.name);
+                  let dirRealpath: string;
+                  try {
+                    dirRealpath = await realpath(childAbsDir);
+                  } catch {
+                    recordUncovered(relPath, "read_error");
+                    continue;
+                  }
+                  if (!isContainedRealpath(projectRealpath, dirRealpath)) {
+                    recordUncovered(relPath, "symlink_skipped");
+                    continue;
+                  }
+                  nextLevel.push({
+                    absDir: childAbsDir,
+                    relPrefix: relPath,
+                  });
+                } else if (entry.isFile()) {
+                  discoveredFiles.push(relPath);
+                }
+              }
+            }
+          );
+          currentLevel = nextLevel;
+        }
         discoveredFiles.sort();
       }
 
@@ -714,29 +741,28 @@ export class WorkspaceBaselineStore {
         commitPrepared(await prepareSingleFile(file));
       }
 
-      // 4. Concurrent I/O for discovered files with a deterministic ordered commit gate: commit
-      //    index i waits until i-1 has committed. `nextCommitIndex` always belongs to an
-      //    already-started task (workers pick indices in ascending order), so waiting tasks
-      //    cannot deadlock the worker pool.
+      // 4. Concurrent I/O for discovered files with a deterministic ordered commit. Out-of-order
+      //    preparations wait in a bounded ready buffer (max(2×ioConcurrency, 32) entries, with
+      //    backpressure from capacityWaiters); whichever worker completes a result drains every
+      //    consecutive index from `nextCommitIndex` synchronously in index order. A slow file
+      //    therefore no longer blocks the other workers from feeding libuv (previous
+      //    waitForCommitTurn gate caused head-of-line blocking).
       let nextCommitIndex = 0;
-      const turnWaiters = new Map<number, () => void>();
-      const waitForCommitTurn = (index: number): Promise<void> => {
-        if (index === nextCommitIndex) {
-          return Promise.resolve();
+      const maxBufferedResults = Math.max(this.ioConcurrency * 2, 32);
+      const preparedByIndex = new Map<number, PreparedFileCapture>();
+      const capacityWaiters: Array<() => void> = [];
+      const drainCommitted = (): void => {
+        while (preparedByIndex.has(nextCommitIndex)) {
+          const prepared = preparedByIndex.get(nextCommitIndex)!;
+          preparedByIndex.delete(nextCommitIndex);
+          commitPrepared(prepared);
+          nextCommitIndex += 1;
         }
-        return new Promise<void>((resolve) => {
-          turnWaiters.set(index, resolve);
-        });
-      };
-      const releaseCommitTurn = (index: number): void => {
-        if (index !== nextCommitIndex) {
-          return;
-        }
-        nextCommitIndex += 1;
-        const next = turnWaiters.get(nextCommitIndex);
-        if (next) {
-          turnWaiters.delete(nextCommitIndex);
-          next();
+        while (
+          capacityWaiters.length > 0 &&
+          preparedByIndex.size < maxBufferedResults
+        ) {
+          capacityWaiters.shift()!();
         }
       };
 
@@ -744,15 +770,29 @@ export class WorkspaceBaselineStore {
         discoveredFiles,
         this.ioConcurrency,
         async (file, index) => {
-          const prepared = await prepareSingleFile(file);
-          await waitForCommitTurn(index);
-          try {
-            commitPrepared(prepared);
-          } finally {
-            releaseCommitTurn(index);
+          // Bounded ready buffer: never let completed-but-not-yet-committable results grow
+          // without limit. The next expected index is always allowed to proceed (it may be
+          // the key that unblocks the whole prefix and cannot deadlock behind later indexes).
+          while (
+            index !== nextCommitIndex &&
+            preparedByIndex.size >= maxBufferedResults
+          ) {
+            await new Promise<void>((resolve) => {
+              capacityWaiters.push(resolve);
+            });
           }
+          const prepared = await prepareSingleFile(file);
+          preparedByIndex.set(index, prepared);
+          drainCommitted();
         }
       );
+      // Every prepared result was stored exactly once; drainCommitted() commits all of them in
+      // index order. This guard catches an unexpected gap instead of silently dropping files.
+      if (nextCommitIndex !== discoveredFiles.length) {
+        throw new Error(
+          `Baseline capture commit gap: committed ${nextCommitIndex}/${discoveredFiles.length}`
+        );
+      }
     } catch (error) {
       // Atomic rollback of reserved blob refCounts if capture throws mid-flight
       for (const blob of capturedEntries.values()) {
@@ -1024,11 +1064,17 @@ export class WorkspaceBaselineStore {
   private buildCoverage(
     record: InternalSnapshotRecord
   ): WorkspaceBaselineCoverage {
-    const allUncovered: BaselineUncoveredEntry[] = Array.from(
-      record.uncoveredMap.entries()
-    )
-      .map(([uncoveredPath, code]) => {
-        const decoded = decodeUncovered(code);
+    const sortedUncoveredPaths = Array.from(record.uncoveredMap.keys()).sort(
+      (a, b) => a.localeCompare(b)
+    );
+    // Sorted exact count comes from the map; only the bounded reported sample is decoded into
+    // fresh BaselineUncoveredEntry objects (never allocate 1,808 objects just to report 200).
+    const boundedUncovered: BaselineUncoveredEntry[] = sortedUncoveredPaths
+      .slice(0, MAX_REPORTED_UNCOVERED_FILES)
+      .map((uncoveredPath) => {
+        const decoded = decodeUncovered(
+          record.uncoveredMap.get(uncoveredPath)!
+        );
         return {
           path: uncoveredPath,
           reason: decoded.reason,
@@ -1036,11 +1082,7 @@ export class WorkspaceBaselineStore {
             ? { sizeBytes: decoded.sizeBytes }
             : {}),
         };
-      })
-      .sort((a, b) => a.path.localeCompare(b.path));
-    const boundedUncovered = allUncovered
-      .slice(0, MAX_REPORTED_UNCOVERED_FILES)
-      .map((entry) => ({ ...entry }));
+      });
     return {
       snapshotId: record.snapshotId,
       capturedFileCount: record.evicted ? 0 : record.entries.size,
@@ -1053,9 +1095,9 @@ export class WorkspaceBaselineStore {
       globalRetainedBytes: this.retainedBytes,
       metadataEstimatedBytes: this.estimatedMetadataBytes,
       accountedMemoryBytes: this.retainedBytes + this.estimatedMetadataBytes,
-      complete: !record.evicted && allUncovered.length === 0,
+      complete: !record.evicted && sortedUncoveredPaths.length === 0,
       uncoveredFiles: boundedUncovered,
-      totalUncoveredCount: allUncovered.length,
+      totalUncoveredCount: sortedUncoveredPaths.length,
       ignoredDirectories: [...record.ignoredDirectories],
     };
   }

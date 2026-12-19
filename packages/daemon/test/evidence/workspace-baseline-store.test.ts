@@ -569,6 +569,44 @@ describe("v0.3 M1.2-4: Shared/Incremental Async WorkspaceBaselineStore, Global M
     expect(daemon.getBaselineStoreStats().blobCount).toBe(0);
   });
 
+  it("walks nested directories concurrently with identical deterministic coverage across ioConcurrency (F5)", async () => {
+    const root = await makeTempDir("pev-m12-4-concurrent-walk-");
+    for (let d = 0; d < 4; d += 1) {
+      const dir = path.join(root, "pkgs", `d${d}`);
+      await mkdir(dir, { recursive: true });
+      for (let f = 0; f < 10; f += 1) {
+        await writeFile(
+          path.join(dir, `f${f}.ts`),
+          `${String(d).padStart(2, "0")}-${String(f).padStart(2, "0")}-${"z".repeat(94)}`,
+          "utf8"
+        );
+      }
+    }
+    const abstract = async (ioConcurrency: number) => {
+      const store = new WorkspaceBaselineStore({
+        projectRoot: root,
+        fs: new NodeFileSystemPort(root),
+        maxTotalBytes: 500, // exactly 5 x 100B files
+        ioConcurrency,
+      });
+      const snapshot = await store.captureSnapshot();
+      expect(snapshot.coverage.capturedFileCount).toBe(5);
+      expect(snapshot.coverage.totalUncoveredCount).toBe(35);
+      return {
+        captured: Array.from(snapshot.keys()).sort(),
+        uncovered: snapshot
+          .getUncoveredPaths()
+          .map((p) => `${p}:${snapshot.getUncoveredReason(p)}`),
+      };
+    };
+    const serial = await abstract(1);
+    const parallel = await abstract(16);
+    expect(parallel).toEqual(serial);
+    expect(serial.captured).toEqual(
+      Array.from({ length: 5 }, (_, i) => `pkgs/d0/f${i}.ts`)
+    );
+  });
+
   it("bounds estimated snapshot/path metadata with the separate maxMetadataBytes budget and reports budget_exceeded honestly (F6)", async () => {
     const root = await makeTempDir("pev-m12-4-meta-budget-");
     await mkdir(path.join(root, "src"), { recursive: true });
