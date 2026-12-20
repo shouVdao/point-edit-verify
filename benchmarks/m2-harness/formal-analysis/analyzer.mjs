@@ -860,11 +860,11 @@ function evaluateTier(tier, tierRuns, maintenance, config, seedOffset) {
       fpA.totalEffective,
       config.fpCiZOneSided95
     );
-    if (fpB.trueCountOrNull > fpA.trueCountOrNull) {
+    if (fpB.rateOrNull > fpA.rateOrNull + 1e-12) {
       fpStatus = "fail";
-      fpReason = `FP_B (${fpB.trueCountOrNull}) > FP_A (${fpA.trueCountOrNull}).`;
+      fpReason = `FP_B (${fpB.trueCountOrNull}/${fpB.totalEffective}) > FP_A (${fpA.trueCountOrNull}/${fpA.totalEffective}).`;
     } else if (
-      fpB.trueCountOrNull <= fpA.trueCountOrNull &&
+      fpB.rateOrNull <= fpA.rateOrNull + 1e-12 &&
       prodFpB.trueCountOrNull === 0 &&
       fpCiUpper !== null &&
       fpCiUpper <= config.fpNonInferiorityMargin &&
@@ -977,26 +977,30 @@ function evaluateTier(tier, tierRuns, maintenance, config, seedOffset) {
     config,
   });
 
-  // --- Correctness guard ---
+  // --- Correctness guard (normative spec §4.4: success_B < success_A - 0.10 => fail) ---
   const succA = summarizeBooleanField(runsA.map((r) => r.taskSuccess));
   const succB = summarizeBooleanField(runsB.map((r) => r.taskSuccess));
   const t3CompA = byTask.T3.A.crossLayerCompleteness;
   const t3CompB = byTask.T3.B.crossLayerCompleteness;
   let correctnessStatus = "inconclusive";
   let correctnessReason = "";
-  if (succA.adjudicable && succB.adjudicable && t3CompA.adjudicable && t3CompB.adjudicable) {
-    if (
-      succB.rateOrNull >= succA.rateOrNull - config.correctnessGuardMargin &&
-      t3CompB.meanOrNull >= t3CompA.meanOrNull
-    ) {
+  if (succA.adjudicable && succB.adjudicable) {
+    const minAllowedSuccessB = succA.rateOrNull - config.correctnessGuardMargin;
+    if (succB.rateOrNull + 1e-12 < minAllowedSuccessB) {
+      correctnessStatus = "fail";
+      correctnessReason = `Success rate fell below guard (success_B=${succB.rateOrNull.toFixed(4)} < success_A - ${config.correctnessGuardMargin} = ${minAllowedSuccessB.toFixed(4)}).`;
+    } else if (!t3CompA.adjudicable || !t3CompB.adjudicable) {
+      correctnessStatus = "inconclusive";
+      correctnessReason = "Missing T3 crossLayerCompleteness observations.";
+    } else if (t3CompB.meanOrNull + 1e-12 < t3CompA.meanOrNull) {
+      correctnessStatus = "inconclusive";
+      correctnessReason = `T3 crossLayerCompleteness fell below Arm A (B=${t3CompB.meanOrNull.toFixed(4)} < A=${t3CompA.meanOrNull.toFixed(4)}).`;
+    } else {
       correctnessStatus = "pass";
       correctnessReason = "Success rate guard and T3 completeness satisfied.";
-    } else {
-      correctnessStatus = "inconclusive";
-      correctnessReason = "Success rate or T3 completeness fell below guard.";
     }
   } else {
-    correctnessReason = "Missing taskSuccess or T3 crossLayerCompleteness observations.";
+    correctnessReason = "Missing taskSuccess observations.";
   }
 
   return {

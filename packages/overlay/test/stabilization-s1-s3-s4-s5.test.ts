@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ChangeVerifier } from "@pev/core";
 import type {
   HmrBridgeEvent,
+  ObservationSequence,
   PendingExternalVerificationSession,
   RuntimeBaseline,
   RuntimeObservation,
@@ -44,6 +46,7 @@ function flushMicrotasks(turns = 10): Promise<void> {
 const cleanups: Array<() => void> = [];
 
 afterEach(() => {
+  vi.useRealTimers();
   while (cleanups.length > 0) {
     cleanups.pop()!();
   }
@@ -480,5 +483,411 @@ describe("v0.3 Stabilization S1, S3, S4, S5 (Overlay ExternalSessionObserver)", 
     expect(state?.pendingCount).toBe(0);
     expect(state?.permanentFailure).toBeDefined();
     expect(state?.permanentFailure?.attempts).toBe(3);
+  });
+
+  it("S5: prunes expired queued observations after pendingDeliveryTtlMs, marks permanentFailure, and accepts subsequent fresh rounds", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-19T10:00:00.000Z"));
+
+    const pending: PendingExternalVerificationSession[] = [];
+    let shouldFailObserve = true;
+    const submittedObservations: RuntimeObservation[] = [];
+
+    const { fetchMock } = createControllableMockDaemon({
+      getPendingSessions: () => pending.map((s) => ({ ...s })),
+      onBaselineUploaded: (baseline) => {
+        const hit = pending.find((s) => s.verificationId === baseline.changeId);
+        if (hit) hit.baselineStatus = "ready";
+      },
+      onObserve: (_changeId, observation) => {
+        submittedObservations.push(observation);
+        if (shouldFailObserve) {
+          return jsonResponse({ ok: false, error: "Temporary 503" }, 503);
+        }
+        return undefined;
+      },
+    });
+
+    const apiClient = new PevApiClient({ fetchImpl: fetchMock });
+    await apiClient.bootstrap();
+    const runtimeObserver = new RuntimeObserver({ win: window, doc: document });
+    runtimeObserver.start();
+    cleanups.push(() => runtimeObserver.destroy());
+
+    const observer = new ExternalSessionObserver({
+      apiClient,
+      runtimeObserver,
+      runtimeErrorDebounceMs: 0,
+      maxDeliveryRetries: 5,
+      pendingDeliveryTtlMs: 1_000,
+    });
+    cleanups.push(() => observer.dispose());
+
+    pending.push({
+      verificationId: "ext_s5_ttl",
+      watchedFiles: ["src/Widget.tsx"],
+      tabId: runtimeObserver.tabId,
+      baselineStatus: "pending_browser",
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    await observer.syncFromHeartbeat(pending);
+
+    // Round 1 fails transiently and stays queued awaiting retry
+    const snap1 = runtimeObserver.captureSnapshot(["/src/Widget.tsx"]);
+    observer.handleHmrEvent(
+      {
+        kind: "after_update",
+        timestamp: new Date().toISOString(),
+        files: ["/src/Widget.tsx?t=1"],
+      },
+      snap1
+    );
+    await flushMicrotasks();
+
+    expect(submittedObservations).toHaveLength(1);
+    expect(observer.getSessionDeliveryState("ext_s5_ttl")?.pendingCount).toBe(1);
+    expect(
+      observer.getSessionDeliveryState("ext_s5_ttl")?.permanentFailure
+    ).toBeUndefined();
+
+    // Advance past pendingDeliveryTtlMs (1_000ms) and recover transport
+    vi.advanceTimersByTime(1_500);
+    shouldFailObserve = false;
+    await observer.syncFromHeartbeat(pending);
+    await flushMicrotasks();
+
+    // Expired observation MUST be pruned before drain and NEVER resent
+    expect(submittedObservations).toHaveLength(1);
+    const expiredState = observer.getSessionDeliveryState("ext_s5_ttl");
+    expect(expiredState?.pendingCount).toBe(0);
+    expect(expiredState?.permanentFailure).toBeDefined();
+    expect(expiredState?.permanentFailure?.sequence).toEqual({
+      documentGeneration: 1,
+      updateRound: 1,
+      eventSeq: 0,
+    });
+    expect(expiredState?.permanentFailure?.attempts).toBe(1);
+
+    // Fresh round 2 still delivers normally with monotonic sequence (1, 2, 0)
+    const snap2 = runtimeObserver.captureSnapshot(["/src/Widget.tsx"]);
+    observer.handleHmrEvent(
+      {
+        kind: "after_update",
+        timestamp: new Date().toISOString(),
+        files: ["/src/Widget.tsx?t=2"],
+      },
+      snap2
+    );
+    await flushMicrotasks();
+
+    expect(submittedObservations).toHaveLength(2);
+    expect(submittedObservations[1]!.sequence).toEqual({
+      documentGeneration: 1,
+      updateRound: 2,
+      eventSeq: 0,
+    });
+    expect(
+      observer.getSessionDeliveryState("ext_s5_ttl")?.lastConfirmedSequence
+    ).toEqual({
+      documentGeneration: 1,
+      updateRound: 2,
+      eventSeq: 0,
+    });
+  });
+
+  it("S5: evicts the oldest unconfirmed snapshot when maxPendingDeliveriesPerSession is exceeded and drains remaining rounds in monotonic order", async () => {
+    const pending: PendingExternalVerificationSession[] = [];
+    let shouldFailObserve = true;
+    const acceptedSequences: ObservationSequence[] = [];
+
+    const { fetchMock } = createControllableMockDaemon({
+      getPendingSessions: () => pending.map((s) => ({ ...s })),
+      onBaselineUploaded: (baseline) => {
+        const hit = pending.find((s) => s.verificationId === baseline.changeId);
+        if (hit) hit.baselineStatus = "ready";
+      },
+      onObserve: (_changeId, observation) => {
+        if (shouldFailObserve) {
+          return jsonResponse({ ok: false, error: "Temporary 503" }, 503);
+        }
+        if (observation.sequence) {
+          acceptedSequences.push(observation.sequence);
+        }
+        return undefined;
+      },
+    });
+
+    const apiClient = new PevApiClient({ fetchImpl: fetchMock });
+    await apiClient.bootstrap();
+    const runtimeObserver = new RuntimeObserver({ win: window, doc: document });
+    runtimeObserver.start();
+    cleanups.push(() => runtimeObserver.destroy());
+
+    const observer = new ExternalSessionObserver({
+      apiClient,
+      runtimeObserver,
+      runtimeErrorDebounceMs: 0,
+      maxDeliveryRetries: 5,
+      maxPendingDeliveriesPerSession: 2,
+    });
+    cleanups.push(() => observer.dispose());
+
+    pending.push({
+      verificationId: "ext_s5_cap",
+      watchedFiles: ["src/Widget.tsx"],
+      tabId: runtimeObserver.tabId,
+      baselineStatus: "pending_browser",
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    await observer.syncFromHeartbeat(pending);
+
+    // Enqueue 3 rounds while transport returns 503 -> queue cap=2 evicts oldest (1, 1, 0)
+    for (let round = 1; round <= 3; round += 1) {
+      const snap = runtimeObserver.captureSnapshot(["/src/Widget.tsx"]);
+      observer.handleHmrEvent(
+        {
+          kind: "after_update",
+          timestamp: new Date().toISOString(),
+          files: [`/src/Widget.tsx?t=${round}`],
+        },
+        snap
+      );
+      await flushMicrotasks();
+    }
+
+    const evictedState = observer.getSessionDeliveryState("ext_s5_cap");
+    expect(evictedState?.pendingCount).toBe(2);
+    expect(evictedState?.permanentFailure).toBeDefined();
+    expect(evictedState?.permanentFailure?.sequence).toEqual({
+      documentGeneration: 1,
+      updateRound: 1,
+      eventSeq: 0,
+    });
+    expect(evictedState?.permanentFailure?.reason).toMatch(/capacity exceeded/i);
+
+    // Recover transport -> only (1, 2, 0) and (1, 3, 0) drain in strict monotonic order
+    shouldFailObserve = false;
+    await observer.syncFromHeartbeat(pending);
+    await flushMicrotasks();
+
+    expect(acceptedSequences).toEqual([
+      { documentGeneration: 1, updateRound: 2, eventSeq: 0 },
+      { documentGeneration: 1, updateRound: 3, eventSeq: 0 },
+    ]);
+    const finalState = observer.getSessionDeliveryState("ext_s5_cap");
+    expect(finalState?.pendingCount).toBe(0);
+    expect(finalState?.lastConfirmedSequence).toEqual({
+      documentGeneration: 1,
+      updateRound: 3,
+      eventSeq: 0,
+    });
+  });
+
+  it("S5 + S1 combined: serializes in-flight retry behind single-flight drain and prevents late/out-of-order retried snapshots from overwriting newer regression or recovery", async () => {
+    const pending: PendingExternalVerificationSession[] = [];
+    const verifier = new ChangeVerifier();
+
+    // Stateful S1 monotonic receiver mirroring VerificationSessionStore.trySetObservation
+    let highestSeq: ObservationSequence | null = null;
+    let latestAcceptedObs: RuntimeObservation | null = null;
+    const compareSeq = (a: ObservationSequence, b: ObservationSequence): number =>
+      a.documentGeneration !== b.documentGeneration
+        ? a.documentGeneration - b.documentGeneration
+        : a.updateRound !== b.updateRound
+          ? a.updateRound - b.updateRound
+          : a.eventSeq - b.eventSeq;
+
+    const deliverToMonotonicReceiver = (
+      changeId: string,
+      obs: RuntimeObservation
+    ): { accepted: boolean; evidence: VerificationEvidence } => {
+      if (obs.sequence && highestSeq && compareSeq(obs.sequence, highestSeq) <= 0) {
+        const evidence = verifier.evaluate({
+          changeId,
+          connectedTabIds: [obs.tabId],
+          targetTabId: obs.tabId,
+          origin: "external_agent",
+          observation: latestAcceptedObs!,
+        });
+        return { accepted: false, evidence };
+      }
+      if (obs.sequence) {
+        highestSeq = { ...obs.sequence };
+      }
+      latestAcceptedObs = structuredClone(obs);
+      const evidence = verifier.evaluate({
+        changeId,
+        connectedTabIds: [obs.tabId],
+        targetTabId: obs.tabId,
+        origin: "external_agent",
+        observation: latestAcceptedObs,
+      });
+      return { accepted: true, evidence };
+    };
+
+    let releaseFirstAttempt!: (res: Response) => void;
+    const firstAttemptPromise = new Promise<Response>((resolve) => {
+      releaseFirstAttempt = resolve;
+    });
+
+    const wireAttempts: RuntimeObservation[] = [];
+    const acceptedEvaluations: Array<{
+      seq: ObservationSequence;
+      status: VerificationEvidence["status"];
+    }> = [];
+
+    const { fetchMock } = createControllableMockDaemon({
+      getPendingSessions: () => pending.map((s) => ({ ...s })),
+      onBaselineUploaded: (baseline) => {
+        verifier.captureBaseline(baseline);
+        const hit = pending.find((s) => s.verificationId === baseline.changeId);
+        if (hit) hit.baselineStatus = "ready";
+      },
+      onObserve: async (changeId, observation, attempt) => {
+        wireAttempts.push(structuredClone(observation));
+        if (attempt === 1) {
+          // Hold attempt 1 in flight so an async runtime error queues while attempt 1 is pending
+          return firstAttemptPromise;
+        }
+        const { evidence } = deliverToMonotonicReceiver(changeId, observation);
+        if (observation.sequence) {
+          acceptedEvaluations.push({
+            seq: { ...observation.sequence },
+            status: evidence.status,
+          });
+        }
+        return jsonResponse({ ok: true, evidence });
+      },
+    });
+
+    const apiClient = new PevApiClient({ fetchImpl: fetchMock });
+    await apiClient.bootstrap();
+
+    let observer!: ExternalSessionObserver;
+    const runtimeObserver = new RuntimeObserver({
+      win: window,
+      doc: document,
+      callbacks: {
+        onRuntimeError: (ev) => observer.handleRuntimeError(ev),
+      },
+    });
+    runtimeObserver.start();
+    cleanups.push(() => runtimeObserver.destroy());
+
+    observer = new ExternalSessionObserver({
+      apiClient,
+      runtimeObserver,
+      runtimeErrorDebounceMs: 0,
+      maxDeliveryRetries: 4,
+    });
+    cleanups.push(() => observer.dispose());
+
+    pending.push({
+      verificationId: "ext_s5_s1_combo",
+      watchedFiles: ["src/Widget.tsx"],
+      tabId: runtimeObserver.tabId,
+      baselineStatus: "pending_browser",
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    await observer.syncFromHeartbeat(pending);
+
+    // 1. Round 1 clean after_update (1, 1, 0) starts in flight and is held by network
+    const snap1 = runtimeObserver.captureSnapshot(["/src/Widget.tsx"]);
+    observer.handleHmrEvent(
+      {
+        kind: "after_update",
+        timestamp: new Date().toISOString(),
+        files: ["/src/Widget.tsx?t=1"],
+      },
+      snap1
+    );
+    await flushMicrotasks();
+    expect(wireAttempts).toHaveLength(1);
+    expect(wireAttempts[0]!.sequence).toEqual({
+      documentGeneration: 1,
+      updateRound: 1,
+      eventSeq: 0,
+    });
+
+    // 2. While (1, 1, 0) is still in flight, async uncaught_exception triggers (1, 1, 1).
+    //    Single-flight serialization MUST keep (1, 1, 1) queued without firing a concurrent POST!
+    window.dispatchEvent(
+      new ErrorEvent("error", {
+        message: "Async render boom in Widget.tsx",
+        filename: "/src/Widget.tsx",
+        lineno: 19,
+      })
+    );
+    await flushMicrotasks();
+    expect(wireAttempts).toHaveLength(1);
+    expect(
+      observer.getSessionDeliveryState("ext_s5_s1_combo")?.pendingCount
+    ).toBe(2);
+
+    // 3. Attempt 1 fails with transient 503 -> both frozen snapshots remain queued
+    releaseFirstAttempt(jsonResponse({ ok: false, error: "Temporary 503" }, 503));
+    await flushMicrotasks();
+    expect(
+      observer.getSessionDeliveryState("ext_s5_s1_combo")?.pendingCount
+    ).toBe(2);
+
+    // 4. Transport recovers -> heartbeat retries exact frozen (1, 1, 0) then drains (1, 1, 1)
+    await observer.syncFromHeartbeat(pending);
+    await flushMicrotasks();
+
+    expect(wireAttempts).toHaveLength(3);
+    expect(wireAttempts[1]).toEqual(wireAttempts[0]); // Frozen snapshot preserved across retry
+    expect(wireAttempts[2]!.sequence).toEqual({
+      documentGeneration: 1,
+      updateRound: 1,
+      eventSeq: 1,
+    });
+    expect(acceptedEvaluations).toEqual([
+      {
+        seq: { documentGeneration: 1, updateRound: 1, eventSeq: 0 },
+        status: "checks_passed",
+      },
+      {
+        seq: { documentGeneration: 1, updateRound: 1, eventSeq: 1 },
+        status: "regression_detected",
+      },
+    ]);
+
+    // 5. Out-of-order delayed network duplicate of clean (1, 1, 0) arrives AFTER (1, 1, 1):
+    //    S1 monotonic guard MUST reject it so regression_detected is NOT overwritten!
+    const delayedStaleClean = deliverToMonotonicReceiver(
+      "ext_s5_s1_combo",
+      wireAttempts[0]!
+    );
+    expect(delayedStaleClean.accepted).toBe(false);
+    expect(delayedStaleClean.evidence.status).toBe("regression_detected");
+
+    // 6. Round 2 genuine fix (1, 2, 0) recovers cleanly, and a late retry of (1, 1, 1)
+    //    arriving AFTER recovery MUST NOT overwrite checks_passed!
+    const snap2 = runtimeObserver.captureSnapshot(["/src/Widget.tsx"]);
+    observer.handleHmrEvent(
+      {
+        kind: "after_update",
+        timestamp: new Date().toISOString(),
+        files: ["/src/Widget.tsx?t=2"],
+      },
+      snap2
+    );
+    await flushMicrotasks();
+
+    expect(acceptedEvaluations[acceptedEvaluations.length - 1]).toEqual({
+      seq: { documentGeneration: 1, updateRound: 2, eventSeq: 0 },
+      status: "checks_passed",
+    });
+
+    const lateOldError = deliverToMonotonicReceiver(
+      "ext_s5_s1_combo",
+      wireAttempts[2]!
+    );
+    expect(lateOldError.accepted).toBe(false);
+    expect(lateOldError.evidence.status).toBe("checks_passed");
   });
 });

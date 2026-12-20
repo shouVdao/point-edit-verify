@@ -569,4 +569,75 @@ describe("formal-analysis: statistical helpers, net benefit sensitivity, and saf
     assert.equal(safetyFail.gate, "FAIL");
     assert.ok(safetyFail.gateReasons.some((r) => r.includes("safety violation")));
   });
+
+  it("enforces correctnessGuard fail when success_B < success_A - 0.10 (normative spec §4.4) and blocks pass when T3 completeness regresses", () => {
+    // 1. success_A = 36/36 (1.0), success_B = 32/36 (0.8889 < 0.90) -> correctnessGuard MUST be "fail" and overall gate "FAIL"
+    const lowSuccessRuns = buildSyntheticFormalRuns();
+    let flippedCount = 0;
+    for (const r of lowSuccessRuns) {
+      if (r.tier === "lightweight" && r.arm === "B" && r.taskId !== "T3" && flippedCount < 4) {
+        r.taskSuccess = false;
+        flippedCount += 1;
+      }
+    }
+    const lowSuccessRes = analyzeFormalExperiment({
+      runs: lowSuccessRuns,
+      maintenance: SYNTHETIC_MAINTENANCE,
+      config: { bootstrapIterations: 500 },
+    });
+    assert.equal(lowSuccessRes.tiers.lightweight.criteria.correctnessGuard.status, "fail");
+    assert.equal(lowSuccessRes.gate, "FAIL");
+
+    // 2. Even if T3 crossLayerCompleteness is missing, success_B < success_A - 0.10 STILL fails immediately
+    const lowSuccessMissingT3 = buildSyntheticFormalRuns();
+    let dropped = 0;
+    for (const r of lowSuccessMissingT3) {
+      if (r.tier === "lightweight" && r.arm === "B" && r.taskId === "T3") {
+        r.crossLayerCompleteness = null;
+      }
+      if (r.tier === "lightweight" && r.arm === "B" && r.taskId !== "T3" && dropped < 4) {
+        r.taskSuccess = false;
+        dropped += 1;
+      }
+    }
+    const lowSuccessMissingT3Res = analyzeFormalExperiment({
+      runs: lowSuccessMissingT3,
+      maintenance: SYNTHETIC_MAINTENANCE,
+      config: { bootstrapIterations: 500 },
+    });
+    assert.equal(lowSuccessMissingT3Res.tiers.lightweight.criteria.correctnessGuard.status, "fail");
+    assert.equal(lowSuccessMissingT3Res.gate, "FAIL");
+
+    // 3. Exact boundary tolerance: success_A = 36/36 (1.0), success_B = 33/36 (0.9167 >= 0.90) -> PASS
+    const boundaryPassRuns = buildSyntheticFormalRuns();
+    let boundaryDropped = 0;
+    for (const r of boundaryPassRuns) {
+      if (r.tier === "lightweight" && r.arm === "B" && r.taskId !== "T3" && boundaryDropped < 3) {
+        r.taskSuccess = false;
+        boundaryDropped += 1;
+      }
+    }
+    const boundaryPassRes = analyzeFormalExperiment({
+      runs: boundaryPassRuns,
+      maintenance: SYNTHETIC_MAINTENANCE,
+      config: { bootstrapIterations: 500 },
+    });
+    assert.equal(boundaryPassRes.tiers.lightweight.criteria.correctnessGuard.status, "pass");
+    assert.equal(boundaryPassRes.gate, "PASS");
+
+    // 4. success_B meets guard, but T3 crossLayerCompleteness < Arm A -> inconclusive (blocks PASS)
+    const lowerT3Runs = buildSyntheticFormalRuns();
+    for (const r of lowerT3Runs) {
+      if (r.tier === "lightweight" && r.arm === "B" && r.taskId === "T3" && r.replicate === 1) {
+        r.crossLayerCompleteness = 0.8;
+      }
+    }
+    const lowerT3Res = analyzeFormalExperiment({
+      runs: lowerT3Runs,
+      maintenance: SYNTHETIC_MAINTENANCE,
+      config: { bootstrapIterations: 500 },
+    });
+    assert.equal(lowerT3Res.tiers.lightweight.criteria.correctnessGuard.status, "inconclusive");
+    assert.equal(lowerT3Res.gate, "INCONCLUSIVE");
+  });
 });
