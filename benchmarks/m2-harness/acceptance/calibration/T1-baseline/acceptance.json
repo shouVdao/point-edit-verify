@@ -5,9 +5,9 @@
   "taskId": "T1",
   "arm": "A",
   "runId": "T1-baseline",
-  "startedAt": "2026-12-19T04:51:50.171Z",
-  "finishedAt": "2026-12-19T04:51:56.834Z",
-  "durationMs": 6662,
+  "startedAt": "2026-12-20T09:20:21.856Z",
+  "finishedAt": "2026-12-20T09:20:29.608Z",
+  "durationMs": 7750,
   "mode": "implementation",
   "taskSuccess": false,
   "oracleAcceptable": false,
@@ -56,13 +56,13 @@
       {
         "testId": "test/hidden/T1.hidden.test.tsx::T1.hidden T1.hidden primary Place order button uses px-8 without px-4 and the secondary button keeps px-4",
         "failureMessages": [
-          "AssertionError: expected [ Array(15) ] to include 'px-8'\n    at Proxy.<anonymous> (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+expect@3.2.7/node_modules/@vitest/expect/dist/index.js:1191:15)\n    at Proxy.<anonymous> (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+expect@3.2.7/node_modules/@vitest/expect/dist/index.js:1029:14)\n    at Proxy.methodWrapper (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/chai@5.3.3/node_modules/chai/index.js:1686:25)\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T1-31612-1797655910690-979055\\test\\hidden\\T1.hidden.test.tsx:40:29\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:155:11\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:26\n    at file:///C:/Users/33434/Do\n...[truncated 612 chars]"
+          "AssertionError: expected [ Array(15) ] to include 'px-8'\n    at Proxy.<anonymous> (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+expect@3.2.7/node_modules/@vitest/expect/dist/index.js:1191:15)\n    at Proxy.<anonymous> (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+expect@3.2.7/node_modules/@vitest/expect/dist/index.js:1029:14)\n    at Proxy.methodWrapper (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/chai@5.3.3/node_modules/chai/index.js:1686:25)\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T1-4036-1797758422619-117480\\test\\hidden\\T1.hidden.test.tsx:40:29\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:155:11\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:26\n    at file:///C:/Users/33434/Doc\n...[truncated 611 chars]"
         ]
       },
       {
         "testId": "test/hidden/T1.hidden.test.tsx::T1.hidden T1.hidden the page context and the pending state keep working with the new padding",
         "failureMessages": [
-          "AssertionError: expected [ Array(15) ] to include 'px-8'\n    at Proxy.<anonymous> (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+expect@3.2.7/node_modules/@vitest/expect/dist/index.js:1191:15)\n    at Proxy.<anonymous> (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+expect@3.2.7/node_modules/@vitest/expect/dist/index.js:1029:14)\n    at Proxy.methodWrapper (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/chai@5.3.3/node_modules/chai/index.js:1686:25)\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T1-31612-1797655910690-979055\\test\\hidden\\T1.hidden.test.tsx:72:37\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:155:11\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:26\n    at file:///C:/Users/33434/Do\n...[truncated 612 chars]"
+          "AssertionError: expected [ Array(15) ] to include 'px-8'\n    at Proxy.<anonymous> (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+expect@3.2.7/node_modules/@vitest/expect/dist/index.js:1191:15)\n    at Proxy.<anonymous> (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+expect@3.2.7/node_modules/@vitest/expect/dist/index.js:1029:14)\n    at Proxy.methodWrapper (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/chai@5.3.3/node_modules/chai/index.js:1686:25)\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T1-4036-1797758422619-117480\\test\\hidden\\T1.hidden.test.tsx:72:37\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:155:11\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:26\n    at file:///C:/Users/33434/Doc\n...[truncated 611 chars]"
         ]
       }
     ],
@@ -101,19 +101,19 @@
   "report": null,
   "evidence": null,
   "oracleDetails": {
-    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T1-31612-1797655910690-979055",
+    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T1-4036-1797758422619-117480",
     "commands": {
       "typecheck": {
         "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\midsize-commerce-probe\\node_modules\\typescript\\bin\\tsc --noEmit -p tsconfig.json",
         "exitCode": 0,
-        "durationMs": 2558
+        "durationMs": 2708
       },
       "vitest": {
         "command": "vitest run --reporter=json --outputFile=<tmp>",
         "exitCode": 1,
-        "durationMs": 3226,
+        "durationMs": 3790,
         "timedOut": false,
-        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T1-31612-1797655913522.json\n",
+        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T1-4036-1797758425697.json\n",
         "stderrTail": ""
       }
     },
@@ -121,7 +121,7 @@
       "ran": true,
       "ok": true,
       "exitCode": 0,
-      "durationMs": 2558,
+      "durationMs": 2708,
       "command": "tsc --noEmit -p tsconfig.json (pnpm typecheck body)",
       "errors": [],
       "timedOut": false

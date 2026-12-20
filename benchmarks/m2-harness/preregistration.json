@@ -5,7 +5,7 @@
   "note": "No valid LLM benchmark run has occurred in this environment. P0 harness calibration (no LLM) is complete; P1/P2/formal are not executed. G2 pilot results are exploratory only and never gate.",
   "specVersion": "v0.3-m2-1",
   "harnessVersion": "v0.3-m2-2b",
-  "frozenAt": "2026-12-19T04:49:38.527Z",
+  "frozenAt": "2026-12-20T09:23:51.212Z",
   "authorityOrder": [
     "docs/pev-architecture-v0.3.md red lines + M2 hard gates",
     "docs/v0.3-m2-benchmark-spec.md (M2-1 normative spec)",
@@ -75,7 +75,7 @@
       "manifest": "benchmarks/m2-harness/acceptance/calibration/calibration-manifest.json",
       "scoreFile": "benchmarks/m2-harness/acceptance/calibration/score.json",
       "summary": {
-        "generatedAt": "2026-12-19T04:49:38.176Z",
+        "generatedAt": "2026-12-20T09:23:36.924Z",
         "runs": 22,
         "calibrationPassed": 22,
         "calibrationTotal": 22,
@@ -863,7 +863,7 @@
     "acceptance": {
       "accept.mjs": {
         "path": "benchmarks/m2-harness/acceptance/accept.mjs",
-        "sha256": "afe0698f7be3a89f30e5408c466b888aba4ec5422718fe9080fd1fb6a246cadd"
+        "sha256": "31ea297b28d757dde28bd865416bd3567120bf573a511c6590927706e7e06e54"
       },
       "lib.mjs": {
         "path": "benchmarks/m2-harness/acceptance/lib.mjs",
@@ -895,7 +895,7 @@
       },
       "preflight.mjs": {
         "path": "benchmarks/m2-harness/preflight.mjs",
-        "sha256": "ca361ab44afb2ee8a6b6bc996c884a15a2987e0437e5b677ca400483b9aea0b9"
+        "sha256": "2ac36ca9b376e365f090bf04437b2fe0b95604ff0abe5d570d380a16325e9e0b"
       }
     },
     "t4Evidence": {
@@ -931,7 +931,7 @@
       },
       "arm-b/README.md": {
         "path": "benchmarks/m2-harness/overlays/arm-b/README.md",
-        "sha256": "2d1dafaf55a657d7e952fbe09277c46a80cda449be1e134db88744df07b96880"
+        "sha256": "ba0857f38cf3402109a8ecfe66e2f456184c0a30f0d23508b7438f000c55014a"
       }
     }
   },

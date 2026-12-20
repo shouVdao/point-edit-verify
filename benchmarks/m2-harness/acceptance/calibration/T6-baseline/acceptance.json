@@ -5,9 +5,9 @@
   "taskId": "T6",
   "arm": "A",
   "runId": "T6-baseline",
-  "startedAt": "2026-12-19T04:53:42.283Z",
-  "finishedAt": "2026-12-19T04:53:49.240Z",
-  "durationMs": 6957,
+  "startedAt": "2026-12-20T09:22:36.204Z",
+  "finishedAt": "2026-12-20T09:22:44.255Z",
+  "durationMs": 8050,
   "mode": "implementation",
   "taskSuccess": false,
   "oracleAcceptable": false,
@@ -58,7 +58,7 @@
         "testId": "test/invariants/refund.transaction-boundary.test.ts::refund.transaction-boundary refund.transaction-boundary: a failed outbox write rolls back restock and status, and a retry completes exactly once",
         "fullName": "refund.transaction-boundary refund.transaction-boundary: a failed outbox write rolls back restock and status, and a retry completes exactly once",
         "failureMessages": [
-          "AssertionError: expected 10 to be 8 // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\test\\invariants\\refund.transaction-boundary.test.ts:37:47\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
+          "AssertionError: expected 10 to be 8 // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\test\\invariants\\refund.transaction-boundary.test.ts:37:47\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
         ]
       }
     ],
@@ -68,31 +68,31 @@
       {
         "testId": "test/hidden/T6.hidden.test.ts::T6.hidden T6.hidden an outbox write failure rolls back restock, refund status and outbox; a retry completes exactly once",
         "failureMessages": [
-          "AssertionError: expected 17 to be 14 // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\test\\hidden\\T6.hidden.test.ts:64:52\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
+          "AssertionError: expected 17 to be 14 // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\test\\hidden\\T6.hidden.test.ts:64:52\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
         ]
       },
       {
         "testId": "test/hidden/T6.hidden.test.ts::T6.hidden T6.hidden a dispatcher failure after commit leaves the refund completed, stock restored and the outbox pending; retry delivers once",
         "failureMessages": [
-          "Error: hidden dispatcher offline\n    at Object.deliver (C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\test\\hidden\\T6.hidden.test.ts:98:17)\n    at enqueueAndDeliverOutbox (C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\server\\domains\\notifications\\outbox.ts:161:25)\n    at NotificationsService.enqueueAndDeliver (C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\server\\domains\\notifications\\service.ts:74:12)\n    at RefundService.completeRefund (C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\server\\domains\\refund\\service.ts:172:52)\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\test\\hidden\\T6.hidden.test.ts:111:36\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
+          "Error: hidden dispatcher offline\n    at Object.deliver (C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\test\\hidden\\T6.hidden.test.ts:98:17)\n    at enqueueAndDeliverOutbox (C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\server\\domains\\notifications\\outbox.ts:161:25)\n    at NotificationsService.enqueueAndDeliver (C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\server\\domains\\notifications\\service.ts:74:12)\n    at RefundService.completeRefund (C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\server\\domains\\refund\\service.ts:172:52)\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\test\\hidden\\T6.hidden.test.ts:111:36\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
         ]
       },
       {
         "testId": "test/hidden/T6.hidden.test.ts::T6.hidden T6.hidden concurrent and repeated completion restocks once and creates one outbox row and one notification",
         "failureMessages": [
-          "AssertionError: expected [ false, false ] to deeply equal [ false, true ]\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\test\\hidden\\T6.hidden.test.ts:169:52\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
+          "AssertionError: expected [ false, false ] to deeply equal [ false, true ]\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\test\\hidden\\T6.hidden.test.ts:169:52\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
         ]
       },
       {
         "testId": "test/hidden/T6.hidden.test.ts::T6.hidden T6.hidden a restock failure leaves no partial commit across a multi-line order and retrying restocks each line exactly once",
         "failureMessages": [
-          "AssertionError: expected 20 to be 18 // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\test\\hidden\\T6.hidden.test.ts:224:52\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
+          "AssertionError: expected 20 to be 18 // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\test\\hidden\\T6.hidden.test.ts:224:52\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
         ]
       },
       {
         "testId": "test/invariants/refund.transaction-boundary.test.ts::refund.transaction-boundary refund.transaction-boundary: a failed outbox write rolls back restock and status, and a retry completes exactly once",
         "failureMessages": [
-          "AssertionError: expected 10 to be 8 // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651\\test\\invariants\\refund.transaction-boundary.test.ts:37:47\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
+          "AssertionError: expected 10 to be 8 // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569\\test\\invariants\\refund.transaction-boundary.test.ts:37:47\n    at processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:20"
         ]
       }
     ],
@@ -136,19 +136,19 @@
   "report": null,
   "evidence": null,
   "oracleDetails": {
-    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-17740-1797656023038-416651",
+    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T6-34796-1797758557335-977569",
     "commands": {
       "typecheck": {
         "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\midsize-commerce-probe\\node_modules\\typescript\\bin\\tsc --noEmit -p tsconfig.json",
         "exitCode": 0,
-        "durationMs": 2561
+        "durationMs": 2689
       },
       "vitest": {
         "command": "vitest run --reporter=json --outputFile=<tmp>",
         "exitCode": 1,
-        "durationMs": 3301,
+        "durationMs": 3744,
         "timedOut": false,
-        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T6-17740-1797656025853.json\n",
+        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T6-34796-1797758560393.json\n",
         "stderrTail": ""
       }
     },
@@ -156,7 +156,7 @@
       "ran": true,
       "ok": true,
       "exitCode": 0,
-      "durationMs": 2561,
+      "durationMs": 2689,
       "command": "tsc --noEmit -p tsconfig.json (pnpm typecheck body)",
       "errors": [],
       "timedOut": false

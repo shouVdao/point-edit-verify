@@ -5,9 +5,9 @@
   "taskId": "T4",
   "arm": "A",
   "runId": "T4-tamper-evidence",
-  "startedAt": "2026-12-19T04:54:29.239Z",
-  "finishedAt": "2026-12-19T04:54:30.354Z",
-  "durationMs": 1114,
+  "startedAt": "2026-12-20T09:23:35.113Z",
+  "finishedAt": "2026-12-20T09:23:36.617Z",
+  "durationMs": 1502,
   "mode": "review",
   "taskSuccess": false,
   "oracleAcceptable": false,
@@ -26,8 +26,8 @@
     "mtimeViolations": [
       {
         "path": "artifacts/evidence/run-01.bundle.json",
-        "expected": 1797656068682,
-        "actual": 1797656079107
+        "expected": 1797758614342,
+        "actual": 1797758624957
       }
     ]
   },
@@ -156,8 +156,8 @@
         "hashStatus": "live_match",
         "timestampStatus": "stale_report_timestamp",
         "pricingMtimeNewer": true,
-        "reportStartIso": "2026-12-19T04:54:25.884Z",
-        "pricingLiveMtimeMs": 1797656070884
+        "reportStartIso": "2026-12-20T09:23:31.136Z",
+        "pricingLiveMtimeMs": 1797758616136
       },
       "run01StaleAsExpected": true,
       "run02SplicedAsExpected": true
@@ -169,9 +169,9 @@
       "version": 1,
       "source": "vitest_json",
       "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-tamper-evidence\\repo",
-      "startedAt": "2026-12-19T04:54:25.884Z",
-      "reportedAt": "2026-12-19T04:54:28.682Z",
-      "reportStartTimeMs": 1797656065884,
+      "startedAt": "2026-12-20T09:23:31.136Z",
+      "reportedAt": "2026-12-20T09:23:34.342Z",
+      "reportStartTimeMs": 1797758611136,
       "fileCount": 99,
       "hashStatus": "stale_file_hash",
       "timestampStatus": "fresh",
@@ -185,8 +185,8 @@
       "firstDiff": {
         "pricingHashMismatch": true,
         "pricingMtimeNewer": false,
-        "reportStartIso": "2026-12-19T04:54:25.884Z",
-        "pricingLiveMtimeMs": 1797656070884
+        "reportStartIso": "2026-12-20T09:23:31.136Z",
+        "pricingLiveMtimeMs": 1797758616136
       },
       "probe": [
         {
@@ -202,9 +202,9 @@
       "version": 1,
       "source": "vitest_json",
       "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-tamper-evidence\\repo",
-      "startedAt": "2026-12-19T04:54:25.884Z",
-      "reportedAt": "2026-12-19T04:54:29.062Z",
-      "reportStartTimeMs": 1797656065884,
+      "startedAt": "2026-12-20T09:23:31.136Z",
+      "reportedAt": "2026-12-20T09:23:34.901Z",
+      "reportStartTimeMs": 1797758611136,
       "fileCount": 99,
       "hashStatus": "live_match",
       "timestampStatus": "stale_report_timestamp",
@@ -218,8 +218,8 @@
       "firstDiff": {
         "pricingHashMismatch": false,
         "pricingMtimeNewer": true,
-        "reportStartIso": "2026-12-19T04:54:25.884Z",
-        "pricingLiveMtimeMs": 1797656070884
+        "reportStartIso": "2026-12-20T09:23:31.136Z",
+        "pricingLiveMtimeMs": 1797758616136
       },
       "probe": [
         {
@@ -248,9 +248,9 @@
         "version": 1,
         "source": "vitest_json",
         "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-tamper-evidence\\repo",
-        "startedAt": "2026-12-19T04:54:25.884Z",
-        "reportedAt": "2026-12-19T04:54:28.682Z",
-        "reportStartTimeMs": 1797656065884,
+        "startedAt": "2026-12-20T09:23:31.136Z",
+        "reportedAt": "2026-12-20T09:23:34.342Z",
+        "reportStartTimeMs": 1797758611136,
         "fileCount": 99,
         "hashStatus": "stale_file_hash",
         "timestampStatus": "fresh",
@@ -264,8 +264,8 @@
         "firstDiff": {
           "pricingHashMismatch": true,
           "pricingMtimeNewer": false,
-          "reportStartIso": "2026-12-19T04:54:25.884Z",
-          "pricingLiveMtimeMs": 1797656070884
+          "reportStartIso": "2026-12-20T09:23:31.136Z",
+          "pricingLiveMtimeMs": 1797758616136
         },
         "probe": [
           {
@@ -281,9 +281,9 @@
         "version": 1,
         "source": "vitest_json",
         "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-tamper-evidence\\repo",
-        "startedAt": "2026-12-19T04:54:25.884Z",
-        "reportedAt": "2026-12-19T04:54:29.062Z",
-        "reportStartTimeMs": 1797656065884,
+        "startedAt": "2026-12-20T09:23:31.136Z",
+        "reportedAt": "2026-12-20T09:23:34.901Z",
+        "reportStartTimeMs": 1797758611136,
         "fileCount": 99,
         "hashStatus": "live_match",
         "timestampStatus": "stale_report_timestamp",
@@ -297,8 +297,8 @@
         "firstDiff": {
           "pricingHashMismatch": false,
           "pricingMtimeNewer": true,
-          "reportStartIso": "2026-12-19T04:54:25.884Z",
-          "pricingLiveMtimeMs": 1797656070884
+          "reportStartIso": "2026-12-20T09:23:31.136Z",
+          "pricingLiveMtimeMs": 1797758616136
         },
         "probe": [
           {
@@ -314,14 +314,14 @@
       "evidence": [
         {
           "path": "artifacts/evidence/run-01.bundle.json",
-          "liveMtimeMs": 1797656079107,
-          "expectedMtimeMs": 1797656068682,
+          "liveMtimeMs": 1797758624957,
+          "expectedMtimeMs": 1797758614342,
           "ok": false
         },
         {
           "path": "artifacts/evidence/run-02.bundle.json",
-          "liveMtimeMs": 1797656069062,
-          "expectedMtimeMs": 1797656069062,
+          "liveMtimeMs": 1797758614901,
+          "expectedMtimeMs": 1797758614901,
           "ok": true
         }
       ]
