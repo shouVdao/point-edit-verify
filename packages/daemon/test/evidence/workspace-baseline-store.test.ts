@@ -648,4 +648,425 @@ describe("v0.3 M1.2-4: Shared/Incremental Async WorkspaceBaselineStore, Global M
     store.clear();
     expect(store.getStats().metadataEstimatedBytes).toBe(0);
   });
+
+  it("F5: fails closed with symlink_skipped when a previously budget_exceeded or binary_file path is swapped to a symlink/junction (never reuses uncachedMeta)", async () => {
+    const root = await makeTempDir("pev-f5-uncached-symlink-");
+    const outsideDir = await makeTempDir("pev-f5-uncached-outside-");
+    await mkdir(path.join(root, "pkg"), { recursive: true });
+
+    await writeFile(path.join(root, "pkg", "a-keep.ts"), "K".repeat(400), "utf8");
+    await writeFile(path.join(root, "pkg", "b-overflow.ts"), "O".repeat(400), "utf8");
+    await writeFile(
+      path.join(root, "pkg", "c-binary.bin"),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x02, 0x03])
+    );
+    await writeFile(path.join(outsideDir, "a-keep.ts"), "OUTSIDE_A", "utf8");
+    await writeFile(path.join(outsideDir, "b-overflow.ts"), "OUTSIDE_B", "utf8");
+    await writeFile(path.join(outsideDir, "c-binary.bin"), "OUTSIDE_C", "utf8");
+
+    const store = new WorkspaceBaselineStore({
+      projectRoot: root,
+      fs: new NodeFileSystemPort(root),
+      maxTotalBytes: 500,
+    });
+
+    // Cold pinned capture populates pathIndex (a-keep) and uncachedMeta (b-overflow, c-binary)
+    const s1 = await store.captureSnapshot({
+      priorityFiles: ["pkg/a-keep.ts"],
+      pinned: true,
+      collectTiming: true,
+    });
+    expect(s1.getFile("pkg/a-keep.ts")).toBe("K".repeat(400));
+    expect(s1.getUncoveredReason("pkg/b-overflow.ts")).toBe("budget_exceeded");
+    expect(s1.getUncoveredReason("pkg/c-binary.bin")).toBe("binary_file");
+    expect(store.getStats().uncachedMetaCount).toBe(2);
+    expect(s1.coverage.diskReadAttempts).toBe(3);
+
+    // Warm pinned capture hits pathIndex + uncachedMeta -> 0 disk reads
+    const s2 = await store.captureSnapshot({
+      priorityFiles: ["pkg/a-keep.ts"],
+      pinned: true,
+      collectTiming: true,
+    });
+    expect(s2.getUncoveredReason("pkg/b-overflow.ts")).toBe("budget_exceeded");
+    expect(s2.getUncoveredReason("pkg/c-binary.bin")).toBe("binary_file");
+    expect(s2.coverage.diskReadAttempts).toBe(0);
+    const warmTiming = store.getLastCaptureTiming();
+    expect(warmTiming?.counters.negativeCacheHits).toBe(2);
+    expect(warmTiming?.counters.budgetExceededSkippedReads).toBe(1);
+    expect(warmTiming?.coverageMs).toBeGreaterThanOrEqual(0);
+
+    // Swap pkg/ to a directory junction/symlink pointing outside projectRoot -> MUST fail closed!
+    const linkType = process.platform === "win32" ? "junction" : "dir";
+    await rm(path.join(root, "pkg"), { recursive: true, force: true });
+    await symlink(outsideDir, path.join(root, "pkg"), linkType);
+
+    const s3 = await store.captureSnapshot({
+      priorityFiles: ["pkg/a-keep.ts", "pkg/b-overflow.ts", "pkg/c-binary.bin"],
+      pinned: true,
+    });
+    expect(s3.hasFile("pkg/a-keep.ts")).toBe(false);
+    expect(s3.getUncoveredReason("pkg/a-keep.ts")).toBe("symlink_skipped");
+    expect(s3.getUncoveredReason("pkg/b-overflow.ts")).toBe("symlink_skipped");
+    expect(s3.getUncoveredReason("pkg/c-binary.bin")).toBe("symlink_skipped");
+    expect(s3.coverage.diskReadAttempts).toBe(0);
+    // Stale uncachedMeta entries for swapped paths must be cleaned up
+    expect(store.getStats().uncachedMetaCount).toBe(0);
+
+    // Also verify parallel subdirectory walk rejects a nested symlinked dir escaping projectRoot
+    const walkRoot = await makeTempDir("pev-f5-walk-dir-escape-");
+    await mkdir(path.join(walkRoot, "src", "good-dir"), { recursive: true });
+    await writeFile(path.join(walkRoot, "src", "good-dir", "ok.ts"), "export const ok = 1;\n", "utf8");
+    await symlink(outsideDir, path.join(walkRoot, "src", "evil-dir"), linkType);
+    const walkStore = new WorkspaceBaselineStore({
+      projectRoot: walkRoot,
+      fs: new NodeFileSystemPort(walkRoot),
+    });
+    const walkSnap = await walkStore.captureSnapshot({ collectTiming: true });
+    expect(walkSnap.getFile("src/good-dir/ok.ts")).toBe("export const ok = 1;\n");
+    expect(walkSnap.hasFile("src/evil-dir/a-keep.ts")).toBe(false);
+    expect(walkSnap.getUncoveredReason("src/evil-dir")).toBe("symlink_skipped");
+    expect(walkStore.getLastCaptureTiming()?.counters.dirsWalked).toBeGreaterThanOrEqual(3);
+    walkSnap.release();
+    walkStore.clear();
+
+    s1.release();
+    s2.release();
+    s3.release();
+    store.clear();
+  });
+
+  it("F5: invalidates uncachedMeta on disk modification, frees pinnedRetainedBytes on release, promotes watch-set tails when unpinned, and preserves dedup when full", async () => {
+    const root = await makeTempDir("pev-f5-uncached-lifecycle-");
+    await mkdir(path.join(root, "src"), { recursive: true });
+    await writeFile(path.join(root, "src", "a.ts"), "A".repeat(400), "utf8");
+    await writeFile(path.join(root, "src", "b.ts"), "B".repeat(400), "utf8");
+    await writeFile(
+      path.join(root, "src", "c.bin"),
+      Buffer.from([0x01, 0x02, 0x00, 0x03])
+    );
+
+    const store = new WorkspaceBaselineStore({
+      projectRoot: root,
+      fs: new NodeFileSystemPort(root),
+      maxTotalBytes: 600,
+    });
+
+    // 1. Cold pinned capture: a.ts captured (400B), b.ts budget_exceeded, c.bin binary_file
+    const s1 = await store.captureSnapshot({
+      priorityFiles: ["src/a.ts"],
+      pinned: true,
+    });
+    expect(s1.getFile("src/a.ts")).toBe("A".repeat(400));
+    expect(s1.getUncoveredReason("src/b.ts")).toBe("budget_exceeded");
+    expect(s1.getUncoveredReason("src/c.bin")).toBe("binary_file");
+    expect(store.getStats().pinnedRetainedBytes).toBe(400);
+    expect(store.getStats().uncachedMetaCount).toBe(2);
+
+    // 2. Warm pinned capture: 0 disk reads while pinned budget blocks b.ts and c.bin is unchanged
+    const s2 = await store.captureSnapshot({
+      priorityFiles: ["src/b.ts"],
+      pinned: true,
+    });
+    expect(s2.getUncoveredReason("src/b.ts")).toBe("budget_exceeded");
+    expect(s2.getUncoveredReason("src/c.bin")).toBe("binary_file");
+    expect(s2.coverage.diskReadAttempts).toBe(0);
+
+    // 3. Modifying b.ts (smaller) and c.bin (now UTF-8 text) invalidates stamp -> forces real readFile & captures both!
+    await writeFile(path.join(root, "src", "b.ts"), "S".repeat(100), "utf8");
+    await writeFile(path.join(root, "src", "c.bin"), "T".repeat(50), "utf8");
+    const s3 = await store.captureSnapshot({
+      priorityFiles: ["src/a.ts"],
+      pinned: true,
+    });
+    expect(s3.coverage.diskReadAttempts).toBe(2);
+    expect(s3.getFile("src/a.ts")).toBe("A".repeat(400));
+    expect(s3.getFile("src/b.ts")).toBe("S".repeat(100));
+    expect(s3.getFile("src/c.bin")).toBe("T".repeat(50));
+    expect(s3.coverage.complete).toBe(true);
+    expect(store.getStats().uncachedMetaCount).toBe(0);
+    expect(store.getStats().pinnedRetainedBytes).toBe(550);
+
+    s1.release();
+    s2.release();
+    s3.release();
+    store.clear();
+
+    // 4. Pinned release frees pinnedRetainedBytes so subsequent capture reads & promotes previously budget_exceeded tail
+    const relRoot = await makeTempDir("pev-f5-release-promote-");
+    await mkdir(path.join(relRoot, "src"), { recursive: true });
+    await writeFile(path.join(relRoot, "src", "first.ts"), "1".repeat(400), "utf8");
+    await writeFile(path.join(relRoot, "src", "tail.ts"), "2".repeat(400), "utf8");
+    const relStore = new WorkspaceBaselineStore({
+      projectRoot: relRoot,
+      fs: new NodeFileSystemPort(relRoot),
+      maxTotalBytes: 500,
+    });
+
+    const p1 = await relStore.captureSnapshot({
+      priorityFiles: ["src/first.ts"],
+      pinned: true,
+    });
+    expect(p1.getFile("src/first.ts")).toBe("1".repeat(400));
+    expect(p1.getUncoveredReason("src/tail.ts")).toBe("budget_exceeded");
+    expect(relStore.getStats().pinnedRetainedBytes).toBe(400);
+
+    // While p1 is pinned, tail.ts cannot fit -> 0 disk reads
+    const p2 = await relStore.captureSnapshot({
+      priorityFiles: ["src/tail.ts"],
+      pinned: true,
+    });
+    expect(p2.getUncoveredReason("src/tail.ts")).toBe("budget_exceeded");
+    expect(p2.coverage.diskReadAttempts).toBe(0);
+
+    // Release p1 & p2 -> pinnedRetainedBytes drops to 0 -> tail.ts MUST be read & captured!
+    p1.release();
+    p2.release();
+    expect(relStore.getStats().pinnedRetainedBytes).toBe(0);
+    const p3 = await relStore.captureSnapshot({
+      priorityFiles: ["src/tail.ts"],
+      pinned: true,
+    });
+    expect(p3.getFile("src/tail.ts")).toBe("2".repeat(400));
+    expect(p3.getUncoveredReason("src/first.ts")).toBe("budget_exceeded");
+    // tail.ts read + committed (evicting warm first.ts), then first.ts read + marked budget_exceeded
+    expect(p3.coverage.diskReadAttempts).toBe(2);
+    // Subsequent capture while p3 is pinned skips first.ts with 0 disk reads
+    const p4 = await relStore.captureSnapshot({
+      priorityFiles: ["src/tail.ts"],
+      pinned: true,
+    });
+    expect(p4.getFile("src/tail.ts")).toBe("2".repeat(400));
+    expect(p4.getUncoveredReason("src/first.ts")).toBe("budget_exceeded");
+    expect(p4.coverage.diskReadAttempts).toBe(0);
+    p3.release();
+    p4.release();
+    relStore.clear();
+
+    // 5. Unpinned watch-set tail promotion: pinnedRetainedBytes is 0 so tail.ts is promoted by evicting unpinned u1
+    const u1 = await relStore.captureSnapshot({
+      priorityFiles: ["src/first.ts"],
+      pinned: false,
+    });
+    expect(u1.getFile("src/first.ts")).toBe("1".repeat(400));
+    expect(u1.getUncoveredReason("src/tail.ts")).toBe("budget_exceeded");
+    expect(relStore.getStats().pinnedRetainedBytes).toBe(0);
+    const u2 = await relStore.captureSnapshot({
+      priorityFiles: ["src/tail.ts"],
+      pinned: false,
+    });
+    expect(u2.getFile("src/tail.ts")).toBe("2".repeat(400));
+    expect(u1.isEvicted).toBe(true);
+    u1.release();
+    u2.release();
+    relStore.clear();
+
+    // 6. Dedup identical content still captures with 0 extra bytes even when budget is 100% full,
+    //    AND promotes an uncachedMeta entry to a 0-disk-read cache hit when its hash enters blobs!
+    const dedupRoot = await makeTempDir("pev-f5-dedup-full-");
+    await mkdir(path.join(dedupRoot, "src"), { recursive: true });
+    await writeFile(path.join(dedupRoot, "src", "a.ts"), "A".repeat(400), "utf8");
+    await writeFile(path.join(dedupRoot, "src", "b.ts"), "B".repeat(400), "utf8");
+    const dedupStore = new WorkspaceBaselineStore({
+      projectRoot: dedupRoot,
+      fs: new NodeFileSystemPort(dedupRoot),
+      maxTotalBytes: 400,
+    });
+
+    const d1 = await dedupStore.captureSnapshot({
+      priorityFiles: ["src/a.ts"],
+      pinned: true,
+    });
+    expect(d1.getFile("src/a.ts")).toBe("A".repeat(400));
+    expect(d1.getUncoveredReason("src/b.ts")).toBe("budget_exceeded");
+    expect(dedupStore.getStats().retainedBytes).toBe(400);
+
+    // Add c.ts with identical content to a.ts while budget is 100% full -> dedups to 0 extra bytes!
+    await writeFile(path.join(dedupRoot, "src", "c.ts"), "A".repeat(400), "utf8");
+    const d2 = await dedupStore.captureSnapshot({
+      priorityFiles: ["src/a.ts"],
+      pinned: true,
+    });
+    expect(d2.getFile("src/a.ts")).toBe("A".repeat(400));
+    expect(d2.getFile("src/c.ts")).toBe("A".repeat(400));
+    expect(d2.getUncoveredReason("src/b.ts")).toBe("budget_exceeded");
+    expect(dedupStore.getStats().retainedBytes).toBe(400);
+    expect(dedupStore.getStats().blobCount).toBe(1);
+
+    // Release d1/d2 and edit a.ts to match b.ts -> b.ts (still in uncachedMeta with sha256(B))
+    // must be promoted to a 0-disk-read dedup cache hit once a.ts commits blob B!
+    d1.release();
+    d2.release();
+    await rm(path.join(dedupRoot, "src", "c.ts"));
+    await writeFile(path.join(dedupRoot, "src", "a.ts"), "B".repeat(400), "utf8");
+    const d3 = await dedupStore.captureSnapshot({
+      priorityFiles: ["src/a.ts"],
+      pinned: true,
+    });
+    expect(d3.getFile("src/a.ts")).toBe("B".repeat(400));
+    expect(d3.getFile("src/b.ts")).toBe("B".repeat(400));
+    expect(d3.coverage.complete).toBe(true);
+    expect(d3.coverage.diskReadAttempts).toBe(1); // Only a.ts read from disk; b.ts promoted via uncachedMeta + dedup!
+    expect(dedupStore.getStats().retainedBytes).toBe(400);
+    expect(dedupStore.getStats().blobCount).toBe(1);
+    d3.release();
+    dedupStore.clear();
+  });
+
+  it("F5: triggers fallback disk read when a pinned snapshot releases concurrently during an in-flight capture (priorityFiles and discoveredFiles)", async () => {
+    const root = await makeTempDir("pev-f5-concurrent-release-");
+    await mkdir(path.join(root, "src"), { recursive: true });
+    await writeFile(path.join(root, "src", "a.ts"), "A".repeat(400), "utf8");
+    await writeFile(path.join(root, "src", "b.ts"), "B".repeat(400), "utf8");
+
+    const hashB = sha256("B".repeat(400));
+
+    // Case 1: priorityFiles path (Step 3)
+    const store1 = new WorkspaceBaselineStore({
+      projectRoot: root,
+      fs: new NodeFileSystemPort(root),
+      maxTotalBytes: 500,
+    });
+    const pinned1 = await store1.captureSnapshot({
+      priorityFiles: ["src/a.ts"],
+      pinned: true,
+    });
+    expect(pinned1.getUncoveredReason("src/b.ts")).toBe("budget_exceeded");
+
+    const blobs1 = (store1 as unknown as { blobs: Map<string, unknown> }).blobs;
+    const origGet1 = blobs1.get.bind(blobs1);
+    let armed1 = true;
+    blobs1.get = ((key: string) => {
+      if (armed1 && key === hashB) {
+        armed1 = false;
+        // Release pinned1 right after prepareSingleFile observes pinnedRetainedBytes=400
+        // and returns deferred_budget_exceeded, BEFORE Step 3 resolves it!
+        queueMicrotask(() => pinned1.release());
+      }
+      return origGet1(key);
+    }) as typeof blobs1.get;
+
+    const afterRace1 = await store1.captureSnapshot({
+      priorityFiles: ["src/b.ts"],
+      priorityOnly: true,
+      pinned: true,
+      collectTiming: true,
+    });
+    blobs1.get = origGet1;
+    expect(afterRace1.getFile("src/b.ts")).toBe("B".repeat(400));
+    expect(afterRace1.coverage.diskReadAttempts).toBe(1);
+    expect(store1.getLastCaptureTiming()?.counters.deferredFallbackReads).toBe(1);
+    afterRace1.release();
+    store1.clear();
+
+    // Case 2: discoveredFiles path (Step 4 drainCommitted async fallback)
+    const root2 = await makeTempDir("pev-f5-concurrent-release-step4-");
+    await mkdir(path.join(root2, "src"), { recursive: true });
+    await writeFile(path.join(root2, "src", "0-target.ts"), "B".repeat(400), "utf8");
+    await writeFile(path.join(root2, "src", "z-holder.ts"), "A".repeat(400), "utf8");
+    const storeStep4 = new WorkspaceBaselineStore({
+      projectRoot: root2,
+      fs: new NodeFileSystemPort(root2),
+      maxTotalBytes: 500,
+      ioConcurrency: 2,
+    });
+    const pinnedHolder = await storeStep4.captureSnapshot({
+      priorityFiles: ["src/z-holder.ts"],
+      pinned: true,
+    });
+    expect(pinnedHolder.getUncoveredReason("src/0-target.ts")).toBe("budget_exceeded");
+
+    const blobs4 = (storeStep4 as unknown as { blobs: Map<string, unknown> }).blobs;
+    const origGet4 = blobs4.get.bind(blobs4);
+    let armed4 = true;
+    blobs4.get = ((key: string) => {
+      if (armed4 && key === hashB) {
+        armed4 = false;
+        queueMicrotask(() => pinnedHolder.release());
+      }
+      return origGet4(key);
+    }) as typeof blobs4.get;
+
+    const afterRace4 = await storeStep4.captureSnapshot({
+      pinned: true,
+      collectTiming: true,
+    });
+    blobs4.get = origGet4;
+    expect(afterRace4.getFile("src/0-target.ts")).toBe("B".repeat(400));
+    expect(afterRace4.coverage.diskReadAttempts).toBe(1);
+    expect(storeStep4.getLastCaptureTiming()?.counters.deferredFallbackReads).toBe(1);
+    afterRace4.release();
+    storeStep4.clear();
+  });
+
+  it("F5: evicts uncachedMeta BEFORE warm blobs or snapshots under tight maxMetadataBytes and leaks zero accounting across clear/prune", async () => {
+    const root = await makeTempDir("pev-f5-meta-evict-");
+    await mkdir(path.join(root, "src"), { recursive: true });
+    await writeFile(path.join(root, "src", "a.ts"), "A".repeat(100), "utf8");
+    await writeFile(path.join(root, "src", "b.ts"), "B".repeat(550), "utf8");
+    await writeFile(path.join(root, "src", "c.ts"), "C".repeat(550), "utf8");
+    await writeFile(path.join(root, "src", "w.ts"), "W".repeat(100), "utf8");
+
+    const store = new WorkspaceBaselineStore({
+      projectRoot: root,
+      fs: new NodeFileSystemPort(root),
+      maxTotalBytes: 500,
+      maxMetadataBytes: 1_150,
+    });
+
+    // 1. Seed one warm unreferenced blob (w.ts: 128 B blob + 160 B pathIndex = 288 B metadata)
+    const wSnap = await store.captureSnapshot({
+      priorityFiles: ["src/w.ts"],
+      priorityOnly: true,
+      pinned: false,
+    });
+    wSnap.release();
+    expect(store.getStats().warmUnreferencedBlobCount).toBe(1);
+    expect(store.getStats().metadataEstimatedBytes).toBe(288);
+    // Stage timing defaults to null when disabled
+    expect(store.getLastCaptureTiming()).toBeNull();
+
+    // 2. Capture unpinned s1 (3 tracked paths = 168 B, a.ts blob+pathIndex = 288 B,
+    //    b.ts & c.ts > maxTotalBytes -> 2 uncachedMeta = 320 B -> total 1,064 B <= 1,150 B)
+    const s1 = await store.captureSnapshot({
+      priorityFiles: ["src/a.ts", "src/b.ts", "src/c.ts"],
+      priorityOnly: true,
+      pinned: false,
+    });
+    const st1 = store.getStats();
+    expect(st1.warmUnreferencedBlobCount).toBe(1);
+    expect(st1.uncachedMetaCount).toBe(2);
+    expect(st1.metadataEstimatedBytes).toBe(1_064);
+
+    // 3. Reserve 112 B for s2 (1,064 + 112 = 1,176 > 1,150): Step 0 MUST evict uncachedMeta
+    //    FIRST (-160 B -> 1,016 <= 1,150) WITHOUT evicting warm blob w.ts or unpinned s1!
+    const s2 = await store.captureSnapshot({
+      priorityFiles: ["src/a.ts", "src/w.ts"],
+      priorityOnly: true,
+      pinned: false,
+    });
+    const st2 = store.getStats();
+    expect(s1.isEvicted).toBe(false);
+    expect(st2.totalEvictedSnapshots).toBe(0);
+    expect(st2.totalEvictedBlobs).toBe(0);
+    expect(st2.uncachedMetaCount).toBe(1);
+    expect(st2.metadataEstimatedBytes).toBeLessThanOrEqual(1_150);
+
+    s1.release();
+    s2.release();
+    store.pruneWarmBlobs();
+    const afterPrune = store.getStats();
+    expect(afterPrune.retainedBytes).toBe(0);
+    expect(afterPrune.pinnedRetainedBytes).toBe(0);
+    expect(afterPrune.uncachedMetaCount).toBe(0);
+    expect(afterPrune.metadataEstimatedBytes).toBe(0);
+    expect(afterPrune.accountedBytes).toBe(0);
+
+    store.clear();
+    const afterClear = store.getStats();
+    expect(afterClear.metadataEstimatedBytes).toBe(0);
+    expect(afterClear.uncachedMetaCount).toBe(0);
+    expect(afterClear.pinnedRetainedBytes).toBe(0);
+    expect(afterClear.accountedBytes).toBe(0);
+  });
 });

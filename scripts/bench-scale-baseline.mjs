@@ -64,9 +64,10 @@ const BUDGET_SKIP_NORMAL_FILE_BYTES = 4096;
 const DEDUP_FILE_COUNT = 500;
 const MAX_REPORTED_UNCOVERED = 200; // packages/daemon/src/workspace-baseline-store.ts
 const TWO_MIB = 2 * 1024 * 1024;
-// Mirror of the accounted-metadata constants in packages/daemon/src/workspace-baseline-store.ts (F6).
+// Mirror of the accounted-metadata constants in packages/daemon/src/workspace-baseline-store.ts (F6/F5).
 const TRACKED_PATH_ESTIMATE_BYTES = 56;
 const PATH_INDEX_ESTIMATE_BYTES = 160;
+const UNCACHED_META_ESTIMATE_BYTES = 160;
 const BLOB_OVERHEAD_ESTIMATE_BYTES = 128;
 const DEFAULT_BASELINE_METADATA_BUDGET_BYTES = 64 * 1024 * 1024;
 
@@ -94,6 +95,7 @@ Options:
   --skip-budget            Skip the small-budget / uncovered-reason scenario.
   --skip-dedup             Skip the identical-content dedup probe.
   --skip-watch-probe       Skip the cross-session watch-set-change probe (needs 10000).
+  --stage-breakdown        Enable per-stage timing breakdown inside WorkspaceBaselineStore.
   --simulate-failure=<s>   Test hook: "after-fixtures" | "after-first-sample".
   --keep-temp              Keep the generated temp workspace (debugging only).
   --help                   Show this help.
@@ -131,6 +133,7 @@ function parseArgs(argv) {
     skipBudget: false,
     skipDedup: false,
     skipWatchProbe: false,
+    stageBreakdown: false,
     simulateFailure: null,
     keepTemp: false,
     help: false,
@@ -145,6 +148,7 @@ function parseArgs(argv) {
     ["--skip-budget", ["skipBudget", true]],
     ["--skip-dedup", ["skipDedup", true]],
     ["--skip-watch-probe", ["skipWatchProbe", true]],
+    ["--stage-breakdown", ["stageBreakdown", true]],
     ["--keep-temp", ["keepTemp", true]],
     ["--help", ["help", true]],
     ["-h", ["help", true]],
@@ -327,6 +331,7 @@ function gatherEnvironment(resolvedOpts, daemonModule) {
     heapSizeLimitBytes: v8.getHeapStatistics().heap_size_limit,
     execArgv: [...process.execArgv],
     nodeOptions: process.env.NODE_OPTIONS ?? null,
+    uvThreadpoolSize: process.env.UV_THREADPOOL_SIZE ?? null,
     daemonPackageVersion: pkgJson.version,
     daemonModulePath: DAEMON_DIST_ENTRY,
     defaultBaselineMemoryBudgetBytes: daemonModule.DEFAULT_BASELINE_MEMORY_BUDGET_BYTES,
@@ -603,7 +608,7 @@ async function runLagMonitorSelfTest(state) {
  * Runs one timed sample: fresh PevDaemon, `sessions` sequential real external-session
  * creations, heap/lag monitoring, post-GC measurement, daemon.stop(), cleanup measurement.
  */
-async function runSessionSample({ state, fixture, sessions, watchLists, daemonOptions = {}, repeat, gcAvailable, fullUncovered = false }) {
+async function runSessionSample({ state, fixture, sessions, watchLists, daemonOptions = {}, repeat, gcAvailable, fullUncovered = false, stageBreakdown = false }) {
   checkAbort(state);
   if (gcAvailable) await collectGarbage();
   const before = process.memoryUsage();
@@ -611,6 +616,9 @@ async function runSessionSample({ state, fixture, sessions, watchLists, daemonOp
   const initStart = performance.now();
   const daemon = new PevDaemonCtor({ projectRoot: fixture.root, ...daemonOptions });
   const daemonInitMs = performance.now() - initStart;
+  if (stageBreakdown && typeof daemon.baselineStore?.setCollectStageTiming === "function") {
+    daemon.baselineStore.setCollectStageTiming(true);
+  }
   const monitor = createLagMonitor(LAG_INTERVAL_MS);
   let boundaryHeapPeak = before.heapUsed;
   let boundaryRssPeak = before.rss;
@@ -641,6 +649,10 @@ async function runSessionSample({ state, fixture, sessions, watchLists, daemonOp
       boundaryRssPeak = Math.max(boundaryRssPeak, mem.rss);
       externalPeak = Math.max(externalPeak, mem.external);
       const st = daemon.getBaselineStoreStats();
+      const stageTiming =
+        stageBreakdown && typeof daemon.baselineStore?.getLastCaptureTiming === "function"
+          ? structuredClone(daemon.baselineStore.getLastCaptureTiming())
+          : null;
       maxRetainedObserved = Math.max(maxRetainedObserved, st.retainedBytes);
       if (st.retainedBytes > st.maxTotalBytes) {
         budgetViolations.push({ at: `after-session-${i + 1}`, retainedBytes: st.retainedBytes, maxTotalBytes: st.maxTotalBytes });
@@ -679,6 +691,7 @@ async function runSessionSample({ state, fixture, sessions, watchLists, daemonOp
         storeBlobCountAfter: st.blobCount,
         storeActiveSnapshotCountAfter: st.activeSnapshotCount,
         storeEvictedSnapshotCountAfter: st.evictedSnapshotCount,
+        ...(stageTiming ? { stageTiming } : {}),
       });
     }
     batchMs = performance.now() - tStart;
@@ -866,9 +879,14 @@ function analyzeMatrixCell(cell, { budgetBytes, fileBytes, defaultBudgetBytes })
   // Active external verification snapshots are pinned (F3/F4): later sessions never evict
   // them, even when content/metadata budget is saturated. They share content-addressed blobs.
   const evictedExpected = 0;
+  // Uncovered budget_exceeded files are cached in `uncachedMeta` (shared across sessions,
+  // 160 B/path, bounded by maxMetadataBytes) so warm sessions skip redundant disk reads
+  // while still running live per-file lstat + realpath containment checks (F5).
+  const uncachedMetaBytes = uncoveredExpected * UNCACHED_META_ESTIMATE_BYTES;
   const metadataExpected =
     cell.sessions * cell.size * TRACKED_PATH_ESTIMATE_BYTES +
-    coveredExpected * (PATH_INDEX_ESTIMATE_BYTES + BLOB_OVERHEAD_ESTIMATE_BYTES);
+    coveredExpected * (PATH_INDEX_ESTIMATE_BYTES + BLOB_OVERHEAD_ESTIMATE_BYTES) +
+    uncachedMetaBytes;
   const expected = {
     capturedFileCountPerSession: coveredExpected,
     capturedBytesPerSession: coveredExpected * fileBytes,
@@ -882,7 +900,7 @@ function analyzeMatrixCell(cell, { budgetBytes, fileBytes, defaultBudgetBytes })
     totalEvictedSnapshots: evictedExpected,
     totalCacheHits: (cell.sessions - 1) * coveredExpected,
     totalDiskReads: coveredExpected,
-    totalDiskReadAttempts: coveredExpected + cell.sessions * uncoveredExpected,
+    totalDiskReadAttempts: cell.size,
     totalEvictedBlobs: 0,
     metadataEstimatedBytes: metadataExpected,
     accountedBytes: coveredExpected * fileBytes + metadataExpected,
@@ -928,13 +946,13 @@ function analyzeMatrixCell(cell, { budgetBytes, fileBytes, defaultBudgetBytes })
       const exp = isFirst ? expected.firstSession : expected.laterSessions;
       if (session.reusedFromCacheCount !== exp.reusedFromCacheCount) note(sample.repeat, `session[${session.index}].reusedFromCacheCount`, exp.reusedFromCacheCount, session.reusedFromCacheCount);
       if (session.readFromDiskCount !== exp.readFromDiskCount) note(sample.repeat, `session[${session.index}].readFromDiskCount`, exp.readFromDiskCount, session.readFromDiskCount);
-      const expectedAttempts = isFirst ? cell.size : uncoveredExpected;
+      const expectedAttempts = isFirst ? cell.size : 0;
       if (session.diskReadAttempts !== expectedAttempts) note(sample.repeat, `session[${session.index}].diskReadAttempts`, expectedAttempts, session.diskReadAttempts);
       if (session.storeRetainedBytesAfter !== expected.storeRetainedBytes) note(sample.repeat, `session[${session.index}].storeRetainedBytesAfter`, expected.storeRetainedBytes, session.storeRetainedBytesAfter);
-      const expectedMetaAfter = session.index * cell.size * TRACKED_PATH_ESTIMATE_BYTES + coveredExpected * (PATH_INDEX_ESTIMATE_BYTES + BLOB_OVERHEAD_ESTIMATE_BYTES);
+      const expectedMetaAfter = session.index * cell.size * TRACKED_PATH_ESTIMATE_BYTES + coveredExpected * (PATH_INDEX_ESTIMATE_BYTES + BLOB_OVERHEAD_ESTIMATE_BYTES) + uncachedMetaBytes;
       if (session.storeMetadataEstimatedBytesAfter !== expectedMetaAfter) note(sample.repeat, `session[${session.index}].storeMetadataEstimatedBytesAfter`, expectedMetaAfter, session.storeMetadataEstimatedBytesAfter);
       if (session.storeAccountedBytesAfter !== expected.storeRetainedBytes + expectedMetaAfter) note(sample.repeat, `session[${session.index}].storeAccountedBytesAfter`, expected.storeRetainedBytes + expectedMetaAfter, session.storeAccountedBytesAfter);
-      const expectedAttemptsAfter = cell.size + (session.index - 1) * uncoveredExpected;
+      const expectedAttemptsAfter = cell.size;
       if (session.storeTotalDiskReadAttemptsAfter !== expectedAttemptsAfter) note(sample.repeat, `session[${session.index}].storeTotalDiskReadAttemptsAfter`, expectedAttemptsAfter, session.storeTotalDiskReadAttemptsAfter);
     }
     const compareStore = [
@@ -989,11 +1007,13 @@ function analyzeBudgetSkip(samples, fixture, defaultMaxFileBytes) {
   // deterministic (priority order, then sorted discovered paths) regardless of I/O timing or
   // ioConcurrency, so the EXACT exceeded set is asserted (no safety window any more).
   const expectedCapturedNormal = Math.floor(fixture.budgetBytes / fixture.normalFileBytes);
+  const expectedUncachedMetaEntries = (BUDGET_SKIP_NORMAL_FILES - expectedCapturedNormal) + 1; // 18 budget_exceeded + 1 binary_file
   const expectedTrackedPaths =
     BUDGET_SKIP_NORMAL_FILES + 2 + 1 + (fixture.symlinkProbe.created ? 1 : 0);
   const expectedMetadata =
     expectedTrackedPaths * TRACKED_PATH_ESTIMATE_BYTES +
-    expectedCapturedNormal * (PATH_INDEX_ESTIMATE_BYTES + BLOB_OVERHEAD_ESTIMATE_BYTES);
+    expectedCapturedNormal * (PATH_INDEX_ESTIMATE_BYTES + BLOB_OVERHEAD_ESTIMATE_BYTES) +
+    expectedUncachedMetaEntries * UNCACHED_META_ESTIMATE_BYTES;
   const boundaryWindow = {
     minNormalIndex: expectedCapturedNormal - 1,
     maxNormalIndex: BUDGET_SKIP_NORMAL_FILES - 2,
@@ -1151,24 +1171,25 @@ function analyzeDedup(samples, fixture) {
 }
 
 function analyzeWatchSetProbe(replicas) {
+  const uncachedMetaBytes = 1808 * UNCACHED_META_ESTIMATE_BYTES;
   const stepsExpected = [
     {
       step: 1,
       watchLabel: "first3",
-      coverage: { capturedFileCount: 8192, capturedBytes: 67108864, totalUncoveredCount: 1808, complete: false, reusedFromCacheCount: 0, readFromDiskCount: 8192, diskReadAttempts: 10000, metadataEstimatedBytes: 2919296, accountedMemoryBytes: 70028160 },
-      store: { retainedBytes: 67108864, metadataEstimatedBytes: 2919296, accountedBytes: 70028160, totalCacheHits: 0, totalDiskReads: 8192, totalDiskReadAttempts: 10000, activeSnapshotCount: 1, evictedSnapshotCount: 0, totalEvictedSnapshots: 0, totalEvictedBlobs: 0 },
+      coverage: { capturedFileCount: 8192, capturedBytes: 67108864, totalUncoveredCount: 1808, complete: false, reusedFromCacheCount: 0, readFromDiskCount: 8192, diskReadAttempts: 10000, metadataEstimatedBytes: 2919296 + uncachedMetaBytes, accountedMemoryBytes: 70028160 + uncachedMetaBytes },
+      store: { retainedBytes: 67108864, metadataEstimatedBytes: 2919296 + uncachedMetaBytes, accountedBytes: 70028160 + uncachedMetaBytes, totalCacheHits: 0, totalDiskReads: 8192, totalDiskReadAttempts: 10000, activeSnapshotCount: 1, evictedSnapshotCount: 0, totalEvictedSnapshots: 0, totalEvictedBlobs: 0 },
     },
     {
       step: 2,
       watchLabel: "first3+tail",
-      coverage: { capturedFileCount: 8192, capturedBytes: 67108864, totalUncoveredCount: 1808, complete: false, reusedFromCacheCount: 8192, readFromDiskCount: 0, diskReadAttempts: 1808, metadataEstimatedBytes: 3479296, accountedMemoryBytes: 70588160 },
-      store: { retainedBytes: 67108864, metadataEstimatedBytes: 3479296, accountedBytes: 70588160, totalCacheHits: 8192, totalDiskReads: 8192, totalDiskReadAttempts: 11808, activeSnapshotCount: 2, evictedSnapshotCount: 0, totalEvictedSnapshots: 0, totalEvictedBlobs: 0 },
+      coverage: { capturedFileCount: 8192, capturedBytes: 67108864, totalUncoveredCount: 1808, complete: false, reusedFromCacheCount: 8192, readFromDiskCount: 0, diskReadAttempts: 0, metadataEstimatedBytes: 3479296 + uncachedMetaBytes, accountedMemoryBytes: 70588160 + uncachedMetaBytes },
+      store: { retainedBytes: 67108864, metadataEstimatedBytes: 3479296 + uncachedMetaBytes, accountedBytes: 70588160 + uncachedMetaBytes, totalCacheHits: 8192, totalDiskReads: 8192, totalDiskReadAttempts: 10000, activeSnapshotCount: 2, evictedSnapshotCount: 0, totalEvictedSnapshots: 0, totalEvictedBlobs: 0 },
     },
     {
       step: 3,
       watchLabel: "first3+tail",
-      coverage: { capturedFileCount: 8192, capturedBytes: 67108864, totalUncoveredCount: 1808, complete: false, reusedFromCacheCount: 8192, readFromDiskCount: 0, diskReadAttempts: 1808, metadataEstimatedBytes: 4039296, accountedMemoryBytes: 71148160 },
-      store: { retainedBytes: 67108864, metadataEstimatedBytes: 4039296, accountedBytes: 71148160, totalCacheHits: 16384, totalDiskReads: 8192, totalDiskReadAttempts: 13616, activeSnapshotCount: 3, evictedSnapshotCount: 0, totalEvictedSnapshots: 0, totalEvictedBlobs: 0 },
+      coverage: { capturedFileCount: 8192, capturedBytes: 67108864, totalUncoveredCount: 1808, complete: false, reusedFromCacheCount: 8192, readFromDiskCount: 0, diskReadAttempts: 0, metadataEstimatedBytes: 4039296 + uncachedMetaBytes, accountedMemoryBytes: 71148160 + uncachedMetaBytes },
+      store: { retainedBytes: 67108864, metadataEstimatedBytes: 4039296 + uncachedMetaBytes, accountedBytes: 71148160 + uncachedMetaBytes, totalCacheHits: 16384, totalDiskReads: 8192, totalDiskReadAttempts: 10000, activeSnapshotCount: 3, evictedSnapshotCount: 0, totalEvictedSnapshots: 0, totalEvictedBlobs: 0 },
     },
   ];
   const mismatches = [];
@@ -1192,10 +1213,32 @@ function analyzeWatchSetProbe(replicas) {
   return {
     id: "watchSetChange:pinned-snapshots-no-cache-thrash",
     ok: mismatches.length === 0,
-    expected: { description: "Steps share the same 10000-file fixture at the default 64 MiB content budget. All three active external session snapshots are pinned, so the changed watch list neither evicts a baseline nor drops/re-reads the 8,189 shared blobs: every later step reuses all 8,192 covered files and only the 1,808 uncovered files (including the new tail file that cannot fit) are re-read/attempted.", steps: stepsExpected },
+    expected: { description: "Steps share the same 10000-file fixture at the default 64 MiB content budget. All three active external session snapshots are pinned, so the changed watch list neither evicts a baseline nor drops/re-reads the 8,189 shared blobs: every later step reuses all 8,192 covered files and short-circuits all 1,808 pinned-budget-exceeded files via uncachedMeta after live lstat+realpath containment verification (0 warm disk reads).", steps: stepsExpected },
     observed: replicas.map((r) => ({ repeat: r.repeat, steps: r.steps.map((s) => ({ step: s.step, watchLabel: s.watchLabel, ms: s.ms, coverage: s.coverage, store: s.store })) })),
     mismatchCount: mismatches.length,
     mismatches: mismatches.slice(0, 30),
+  };
+}
+
+function summarizeStageTimings(list) {
+  if (!list || list.length === 0) return null;
+  const pick = (fn) => summarize(list.map(fn), 2);
+  return {
+    count: list.length,
+    totalMs: pick((t) => t.totalMs),
+    projectRealpathMs: pick((t) => t.projectRealpathMs),
+    walkMs: pick((t) => t.walkMs),
+    metadataReserveMs: pick((t) => t.metadataReserveMs),
+    priorityFilesMs: pick((t) => t.priorityFilesMs),
+    prepareTotalMs: pick((t) => t.prepareTotalMs),
+    workerLstatCumMs: pick((t) => t.workerCumulative.lstatMs),
+    workerRealpathCumMs: pick((t) => t.workerCumulative.realpathMs),
+    workerReadAndHashCumMs: pick((t) => t.workerCumulative.readAndHashMs),
+    workerCommittedReadCumMs: pick((t) => t.workerCumulative.committedOrCacheMissReadMs),
+    workerBudgetExceededReadCumMs: pick((t) => t.workerCumulative.budgetExceededOrSkipReadMs),
+    workerCommitCumMs: pick((t) => t.workerCumulative.commitMs),
+    coverageMs: pick((t) => t.coverageMs),
+    sampleCounters: list[list.length - 1].counters,
   };
 }
 
@@ -1204,6 +1247,8 @@ function computeCellSummary(cell) {
   const perSession = cell.raw.flatMap((s) => s.sessionMs);
   const coldFirst = cell.raw.map((s) => s.sessionMs[0]);
   const warm = cell.raw.flatMap((s) => s.sessionMs.slice(1));
+  const coldTimings = cell.raw.map((s) => s.sessions[0]?.stageTiming).filter(Boolean);
+  const warmTimings = cell.raw.flatMap((s) => s.sessions.slice(1).map((r) => r.stageTiming).filter(Boolean));
   const heapPeaks = cell.raw.map((s) => s.memory.heapPeakSampledBytes);
   const rssPeaks = cell.raw.map((s) => s.memory.rssPeakSampledBytes);
   const retainedHeapValues = cell.raw.map((s) => s.memory.heapRetainedDeltaBytes).filter((v) => v !== null);
@@ -1238,6 +1283,14 @@ function computeCellSummary(cell) {
       totalOver50MsTicks: sampleLag.reduce((acc, l) => acc + l.over50Ms, 0),
       totalOver100MsTicks: sampleLag.reduce((acc, l) => acc + l.over100Ms, 0),
     },
+    ...(coldTimings.length > 0 || warmTimings.length > 0
+      ? {
+          stageTiming: {
+            cold: summarizeStageTimings(coldTimings),
+            warm: summarizeStageTimings(warmTimings),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1324,6 +1377,7 @@ async function main() {
     defaultMaxExternalVerifySessionsFromModule: DEFAULT_MAX_EXTERNAL_VERIFY_SESSIONS,
     lagIntervalMs: LAG_INTERVAL_MS,
     warmup: opts.warmup,
+    stageBreakdown: opts.stageBreakdown,
     watchSetChangeProbe: runWatchSetProbe,
     budgetSkipScenario: opts.skipBudget
       ? null
@@ -1405,6 +1459,7 @@ async function main() {
             watchLists: Array.from({ length: sessions }, () => spreadWatch(size)),
             repeat: r + 1,
             gcAvailable,
+            stageBreakdown: opts.stageBreakdown,
           });
           cell.raw.push(sample);
           progress(
@@ -1675,7 +1730,7 @@ function buildMarkdownSummary(results) {
   lines.push("# PEV v0.3 M1.2-7 — scale micro-benchmark (script summary)");
   lines.push("");
   lines.push(`- Run: \`${results.run.id}\` (${results.run.mode}), completed ${results.run.finishedAtIso}, wall incl. cleanup ${results.run.durationMsIncludingCleanup} ms`);
-  lines.push(`- Environment: ${env.osType} ${env.osRelease} (${env.osVersion}); Node ${env.nodeVersion} (V8 ${env.v8Version}); ${env.cpuModel} × ${env.logicalCpuCount}; RAM ${(env.totalMemoryBytes / 1073741824).toFixed(1)} GiB; gc=${env.gcAvailable}; TZ ${env.timeZone}`);
+  lines.push(`- Environment: ${env.osType} ${env.osRelease} (${env.osVersion}); Node ${env.nodeVersion} (V8 ${env.v8Version}); ${env.cpuModel} × ${env.logicalCpuCount}; RAM ${(env.totalMemoryBytes / 1073741824).toFixed(1)} GiB; UV_THREADPOOL_SIZE=${env.uvThreadpoolSize ?? "default(4)"}; gc=${env.gcAvailable}; TZ ${env.timeZone}`);
   lines.push(`- Code: HEAD ${env.git.head ?? "unknown"}${env.git.dirty ? " (worktree dirty at run time)" : ""}; measured dist entry \`${path.relative(REPO_ROOT, DAEMON_DIST_ENTRY)}\``);
   lines.push(`- Matrix: sizes [${cfg.sizes}] × sessions [${cfg.sessions}], unique ${cfg.matrixFileBytes} B files, default content budget ${cfg.defaultBudgetBytesFromModule} B (${mib(cfg.defaultBudgetBytesFromModule)} MiB), metadata budget ${cfg.defaultMetadataBudgetBytesFromModule} B (${mib(cfg.defaultMetadataBudgetBytesFromModule)} MiB), repeats ${cfg.repeats} (heavy cells size×sessions ≥ ${cfg.heavyThreshold}: ${cfg.heavyRepeats}); lag monitor ${cfg.lagIntervalMs} ms.`);
   lines.push(`- Hard checks: ${results.summary.hardChecksPassed ? "PASS" : "FAIL"} (${results.checks.length} checks); expectation checks: ${results.summary.expectationChecks - results.summary.expectationFailures.length}/${results.summary.expectationChecks} matched.`);
@@ -1693,6 +1748,26 @@ function buildMarkdownSummary(results) {
   lines.push("");
   lines.push(`Lag-monitor self-test: idle p50 ${results.lagMonitorSelfTest.idle.p50Ms} ms / max ${results.lagMonitorSelfTest.idle.maxMs} ms (OS timer-resolution floor); deliberate ${results.lagMonitorSelfTest.busyWaitMs} ms busy-wait -> max lag ${results.lagMonitorSelfTest.busy.maxMs} ms (detected=${results.lagMonitorSelfTest.detected}).`);
   lines.push("");
+
+  const timedCells = results.results.matrix.filter((c) => c.summary?.stageTiming);
+  if (timedCells.length > 0) {
+    lines.push("## Stage-timing breakdown (p50 ms; worker columns are cumulative across concurrent workers)");
+    lines.push("");
+    lines.push("| cell | phase | total | walk | reserve | prepare | lstat(cum) | realpath(cum) | read+hash(cum) | budgetExceedRead(cum) | commit(cum) | coverage | negHits | skippedReads |");
+    lines.push("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+    for (const cell of timedCells) {
+      for (const [phase, st] of [
+        ["cold", cell.summary.stageTiming.cold],
+        ["warm", cell.summary.stageTiming.warm],
+      ]) {
+        if (!st) continue;
+        lines.push(
+          `| ${cell.size}×${cell.sessions} | ${phase} | ${fmtNum(st.totalMs.p50)} | ${fmtNum(st.walkMs.p50)} | ${fmtNum(st.metadataReserveMs.p50)} | ${fmtNum(st.prepareTotalMs.p50)} | ${fmtNum(st.workerLstatCumMs.p50)} | ${fmtNum(st.workerRealpathCumMs.p50)} | ${fmtNum(st.workerReadAndHashCumMs.p50)} | ${fmtNum(st.workerBudgetExceededReadCumMs.p50)} | ${fmtNum(st.workerCommitCumMs.p50)} | ${fmtNum(st.coverageMs.p50, 2)} | ${st.sampleCounters.negativeCacheHits} | ${st.sampleCounters.budgetExceededSkippedReads} |`
+        );
+      }
+    }
+    lines.push("");
+  }
 
   lines.push("## Budget transparency / small-budget scenario");
   lines.push("");
