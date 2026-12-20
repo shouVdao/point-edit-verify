@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { Readable, Writable } from "node:stream";
@@ -703,10 +704,78 @@ export async function runCli(
   }
 }
 
-const isMainModule =
-  process.argv[1] !== undefined &&
-  path.resolve(process.argv[1]) ===
-    path.resolve(fileURLToPath(import.meta.url));
+export interface DirectCliInvocationOptions {
+  platform?: NodeJS.Platform;
+  realpath?: (filePath: string) => string;
+  cwd?: string;
+}
+
+function defaultRealpathSync(filePath: string): string {
+  try {
+    return realpathSync.native(filePath);
+  } catch {
+    return realpathSync(filePath);
+  }
+}
+
+function resolveCanonicalCliPath(
+  targetPath: string,
+  options: {
+    realpath: (filePath: string) => string;
+    platform: NodeJS.Platform;
+    cwd?: string;
+  }
+): string {
+  const fallbackResolved =
+    options.cwd !== undefined
+      ? path.resolve(options.cwd, targetPath)
+      : path.resolve(targetPath);
+  const realpathInput =
+    options.cwd !== undefined ? fallbackResolved : targetPath;
+
+  let canonical: string;
+  try {
+    canonical = path.resolve(options.realpath(realpathInput));
+  } catch {
+    canonical = fallbackResolved;
+  }
+
+  return options.platform === "win32" ? canonical.toLowerCase() : canonical;
+}
+
+export function isDirectCliInvocation(
+  argv1: string | undefined,
+  moduleUrl: string,
+  options: DirectCliInvocationOptions = {}
+): boolean {
+  if (!argv1) {
+    return false;
+  }
+
+  let modulePath: string;
+  try {
+    modulePath = fileURLToPath(moduleUrl);
+  } catch {
+    return false;
+  }
+
+  const platform = options.platform ?? process.platform;
+  const realpath = options.realpath ?? defaultRealpathSync;
+
+  const resolvedArgv = resolveCanonicalCliPath(argv1, {
+    realpath,
+    platform,
+    ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
+  });
+  const resolvedModule = resolveCanonicalCliPath(modulePath, {
+    realpath,
+    platform,
+  });
+
+  return resolvedArgv === resolvedModule;
+}
+
+const isMainModule = isDirectCliInvocation(process.argv[1], import.meta.url);
 
 if (isMainModule) {
   void runCli(process.argv.slice(2))

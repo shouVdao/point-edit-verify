@@ -21,6 +21,7 @@
 - `/__pev/boot.js` 必须通过前置 Connect 中间件直接从 Daemon 透传（不进 Vite 业务模块图），而 `/__pev/hmr-bridge.js` 必须作为虚拟模块 `\0virtual:pev/hmr-bridge` 进入模块图才能订阅 Vite 6/7/8 HMR；两者不可合并，否则业务编译失败时 Crash Rescue 会失效。
 - `@pev/overlay` 依赖构建产物 `dist/boot.js`，改动 overlay 后必须运行完整构建（`tsc -b && node scripts/bundle-boot.mjs`）再跑端到端测试。
 - M1.2-6 的真实浏览器 E2E 运行的是 `dist/boot.js` 而非 `src`：改了 `packages/overlay/src/external-session-observer.ts` / `runtime-observer.ts` / `overlay-session-sync.ts` 后，务必先 `pnpm --filter @pev/overlay build`（或 `pnpm build`）再跑示例 E2E；真实浏览器找不到时可通过 `PEV_BROWSER_EXECUTABLE` 指定 Chrome/Edge/Chromium 可执行文件，严禁把测试改成静默 skip 或伪造 observation。
+- `packages/daemon/src/cli.ts` 的直接调用判定（`isDirectCliInvocation`）必须对 `process.argv[1]` 与 `import.meta.url` 做 `realpathSync` 规范化（Windows 下忽略盘符/路径大小写），否则经 pnpm 符号链接/目录联接执行 `pev` 时会静默空退出（回归见 `packages/daemon/test/cli-entrypoint-symlink.test.ts`）。
 
 ## 3. 验收与回归验证命令
 
