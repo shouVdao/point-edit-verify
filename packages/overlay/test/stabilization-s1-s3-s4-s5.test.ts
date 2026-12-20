@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChangeVerifier } from "@pev/core";
+import { PEV_LOC_ATTR, encodePevLoc } from "@pev/core/loc";
 import type {
   HmrBridgeEvent,
+  ObservationDeliveryFailure,
   ObservationSequence,
   PendingExternalVerificationSession,
   RuntimeBaseline,
@@ -17,8 +19,12 @@ import {
   PevApiClient,
   PevOverlayApp,
   RuntimeObserver,
+  collectDomLocFileHashes,
   type FetchLike,
+  type TabHeartbeatRequest,
 } from "../src/index.js";
+import { renderVerificationSection } from "../src/overlay-drawer-sections.js";
+import { OverlayState } from "../src/overlay-state.js";
 
 const TEST_ORIGIN = ["http:", "", "127.0.0.1:5173"].join("/");
 
@@ -482,7 +488,17 @@ describe("v0.3 Stabilization S1, S3, S4, S5 (Overlay ExternalSessionObserver)", 
     const state = observer.getSessionDeliveryState("ext_s5_retry");
     expect(state?.pendingCount).toBe(0);
     expect(state?.permanentFailure).toBeDefined();
+    expect(state?.permanentFailure?.verificationId).toBe("ext_s5_retry");
+    expect(state?.permanentFailure?.kind).toBe("retries_exhausted");
     expect(state?.permanentFailure?.attempts).toBe(3);
+
+    const unreported = observer.getUnreportedDeliveryFailures();
+    expect(unreported).toHaveLength(1);
+    expect(unreported[0]?.kind).toBe("retries_exhausted");
+    expect(unreported[0]?.verificationId).toBe("ext_s5_retry");
+    observer.markDeliveryFailuresReported(unreported);
+    expect(observer.getUnreportedDeliveryFailures()).toHaveLength(0);
+    expect(observer.getActiveDeliveryFailures()).toHaveLength(1);
   });
 
   it("S5: prunes expired queued observations after pendingDeliveryTtlMs, marks permanentFailure, and accepts subsequent fresh rounds", async () => {
@@ -562,14 +578,17 @@ describe("v0.3 Stabilization S1, S3, S4, S5 (Overlay ExternalSessionObserver)", 
     const expiredState = observer.getSessionDeliveryState("ext_s5_ttl");
     expect(expiredState?.pendingCount).toBe(0);
     expect(expiredState?.permanentFailure).toBeDefined();
+    expect(expiredState?.permanentFailure?.verificationId).toBe("ext_s5_ttl");
+    expect(expiredState?.permanentFailure?.kind).toBe("ttl_expired");
     expect(expiredState?.permanentFailure?.sequence).toEqual({
       documentGeneration: 1,
       updateRound: 1,
       eventSeq: 0,
     });
     expect(expiredState?.permanentFailure?.attempts).toBe(1);
+    expect(observer.getUnreportedDeliveryFailures()).toHaveLength(1);
 
-    // Fresh round 2 still delivers normally with monotonic sequence (1, 2, 0)
+    // Fresh round 2 still delivers normally with monotonic sequence (1, 2, 0) and clears permanentFailure
     const snap2 = runtimeObserver.captureSnapshot(["/src/Widget.tsx"]);
     observer.handleHmrEvent(
       {
@@ -594,6 +613,10 @@ describe("v0.3 Stabilization S1, S3, S4, S5 (Overlay ExternalSessionObserver)", 
       updateRound: 2,
       eventSeq: 0,
     });
+    expect(
+      observer.getSessionDeliveryState("ext_s5_ttl")?.permanentFailure
+    ).toBeUndefined();
+    expect(observer.getActiveDeliveryFailures()).toHaveLength(0);
   });
 
   it("S5: evicts the oldest unconfirmed snapshot when maxPendingDeliveriesPerSession is exceeded and drains remaining rounds in monotonic order", async () => {
@@ -660,12 +683,15 @@ describe("v0.3 Stabilization S1, S3, S4, S5 (Overlay ExternalSessionObserver)", 
     const evictedState = observer.getSessionDeliveryState("ext_s5_cap");
     expect(evictedState?.pendingCount).toBe(2);
     expect(evictedState?.permanentFailure).toBeDefined();
+    expect(evictedState?.permanentFailure?.verificationId).toBe("ext_s5_cap");
+    expect(evictedState?.permanentFailure?.kind).toBe("queue_capacity_evicted");
     expect(evictedState?.permanentFailure?.sequence).toEqual({
       documentGeneration: 1,
       updateRound: 1,
       eventSeq: 0,
     });
     expect(evictedState?.permanentFailure?.reason).toMatch(/capacity exceeded/i);
+    expect(observer.getUnreportedDeliveryFailures()).toHaveLength(1);
 
     // Recover transport -> only (1, 2, 0) and (1, 3, 0) drain in strict monotonic order
     shouldFailObserve = false;
@@ -683,6 +709,8 @@ describe("v0.3 Stabilization S1, S3, S4, S5 (Overlay ExternalSessionObserver)", 
       updateRound: 3,
       eventSeq: 0,
     });
+    expect(finalState?.permanentFailure).toBeUndefined();
+    expect(observer.getActiveDeliveryFailures()).toHaveLength(0);
   });
 
   it("S5 + S1 combined: serializes in-flight retry behind single-flight drain and prevents late/out-of-order retried snapshots from overwriting newer regression or recovery", async () => {
@@ -889,5 +917,520 @@ describe("v0.3 Stabilization S1, S3, S4, S5 (Overlay ExternalSessionObserver)", 
     );
     expect(lateOldError.accepted).toBe(false);
     expect(lateOldError.evidence.status).toBe("checks_passed");
+  });
+
+  it("S2: keeps round-1 appliedFileHashes frozen at H1 across retry even after round-2 arrives with H2, and preserves round hashes on async error follow-ups", async () => {
+    const H1 = "a".repeat(64);
+    const H2 = "b".repeat(64);
+    const pending: PendingExternalVerificationSession[] = [];
+    let shouldFailObserve = true;
+    const delivered: RuntimeObservation[] = [];
+
+    const { fetchMock } = createControllableMockDaemon({
+      getPendingSessions: () => pending.map((s) => ({ ...s })),
+      onBaselineUploaded: (baseline) => {
+        const hit = pending.find((s) => s.verificationId === baseline.changeId);
+        if (hit) hit.baselineStatus = "ready";
+      },
+      onObserve: (_changeId, observation) => {
+        if (shouldFailObserve) {
+          return jsonResponse({ ok: false, error: "Temporary 503" }, 503);
+        }
+        delivered.push(structuredClone(observation));
+        return undefined;
+      },
+    });
+
+    const apiClient = new PevApiClient({ fetchImpl: fetchMock });
+    await apiClient.bootstrap();
+
+    let observer!: ExternalSessionObserver;
+    const runtimeObserver = new RuntimeObserver({
+      win: window,
+      doc: document,
+      callbacks: {
+        onRuntimeError: (ev) => observer.handleRuntimeError(ev),
+      },
+    });
+    runtimeObserver.start();
+    cleanups.push(() => runtimeObserver.destroy());
+
+    observer = new ExternalSessionObserver({
+      apiClient,
+      runtimeObserver,
+      runtimeErrorDebounceMs: 0,
+      maxDeliveryRetries: 5,
+    });
+    cleanups.push(() => observer.dispose());
+
+    pending.push({
+      verificationId: "ext_s2_frozen",
+      watchedFiles: ["src/Widget.tsx"],
+      tabId: runtimeObserver.tabId,
+      baselineStatus: "pending_browser",
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    await observer.syncFromHeartbeat(pending);
+
+    // Render DOM at H1 and fire round 1 (transiently fails with 503)
+    const widgetEl = document.createElement("button");
+    widgetEl.setAttribute(
+      PEV_LOC_ATTR,
+      encodePevLoc({
+        v: 1,
+        id: "src/Widget.tsx:button:0:20",
+        fw: "react",
+        f: "src/Widget.tsx",
+        h: H1,
+        r: [0, 20],
+        fp: "jsx=button|idx=0",
+      })
+    );
+    document.body.appendChild(widgetEl);
+
+    const mutableRound1Hashes: Record<string, string> = {
+      "src/Widget.tsx": H1.toUpperCase(),
+    };
+    const snap1 = runtimeObserver.captureSnapshot(["/src/Widget.tsx"]);
+    observer.handleHmrEvent(
+      {
+        kind: "after_update",
+        timestamp: new Date().toISOString(),
+        files: ["/src/Widget.tsx?t=1"],
+        fileHashes: mutableRound1Hashes,
+      },
+      snap1
+    );
+    await flushMicrotasks();
+
+    // Mutate caller object AND update DOM to H2 AND enqueue round 2 with H2 while round 1 is queued
+    mutableRound1Hashes["src/Widget.tsx"] = H2;
+    widgetEl.setAttribute(
+      PEV_LOC_ATTR,
+      encodePevLoc({
+        v: 1,
+        id: "src/Widget.tsx:button:0:20",
+        fw: "react",
+        f: "src/Widget.tsx",
+        h: H2,
+        r: [0, 20],
+        fp: "jsx=button|idx=0",
+      })
+    );
+    const snap2 = runtimeObserver.captureSnapshot(["/src/Widget.tsx"]);
+    observer.handleHmrEvent(
+      {
+        kind: "after_update",
+        timestamp: new Date().toISOString(),
+        files: ["/src/Widget.tsx?t=2"],
+        fileHashes: { "src/Widget.tsx": H2 },
+      },
+      snap2
+    );
+    await flushMicrotasks();
+
+    // Recover transport -> round 1 MUST still carry frozen H1, round 2 carries H2
+    shouldFailObserve = false;
+    await observer.syncFromHeartbeat(pending);
+    await flushMicrotasks();
+
+    expect(delivered).toHaveLength(2);
+    expect(delivered[0]!.sequence).toEqual({
+      documentGeneration: 1,
+      updateRound: 1,
+      eventSeq: 0,
+    });
+    expect(delivered[0]!.appliedFileHashes).toEqual({
+      "src/Widget.tsx": H1,
+    });
+    expect(delivered[1]!.sequence).toEqual({
+      documentGeneration: 1,
+      updateRound: 2,
+      eventSeq: 0,
+    });
+    expect(delivered[1]!.appliedFileHashes).toEqual({
+      "src/Widget.tsx": H2,
+    });
+
+    // Async runtime error follow-up in round 2 MUST preserve H2 even if DOM disappears
+    document.body.innerHTML = "";
+    window.dispatchEvent(
+      new ErrorEvent("error", {
+        message: "Post-round-2 async error",
+        filename: "/src/Widget.tsx",
+        lineno: 42,
+      })
+    );
+    await flushMicrotasks();
+
+    expect(delivered).toHaveLength(3);
+    expect(delivered[2]!.sequence).toEqual({
+      documentGeneration: 1,
+      updateRound: 2,
+      eventSeq: 1,
+    });
+    expect(delivered[2]!.appliedFileHashes).toEqual({
+      "src/Widget.tsx": H2,
+    });
+  });
+
+  it("S2 + S3: pure-browser [data-pev-loc] fallback populates only exact matched files, rejects mixed hashes, takes post-reload precedence on targeted reloads, and NEVER populates arbitrary hashes on wildcard '*' reloads", async () => {
+    const H_A_PRE = "1".repeat(64);
+    const H_A_POST = "2".repeat(64);
+    const H_B = "3".repeat(64);
+    const H_SUFFIX_TRAP = "4".repeat(64);
+    const H_MIXED_1 = "5".repeat(64);
+    const H_MIXED_2 = "6".repeat(64);
+
+    const mountLocEl = (file: string, hash: string, idx = 0): HTMLElement => {
+      const el = document.createElement("div");
+      el.setAttribute(
+        PEV_LOC_ATTR,
+        encodePevLoc({
+          v: 1,
+          id: `${file}:div:${idx}:${idx + 10}`,
+          fw: "react",
+          f: file,
+          h: hash,
+          r: [idx, idx + 10],
+          fp: `jsx=div|idx=${idx}`,
+        })
+      );
+      document.body.appendChild(el);
+      return el;
+    };
+
+    // 1. Direct unit checks on collectDomLocFileHashes
+    mountLocEl("src/A.tsx", H_A_POST, 0);
+    mountLocEl("src/nested/src/A.tsx", H_SUFFIX_TRAP, 1);
+    mountLocEl("src/B.tsx", H_B, 2);
+    mountLocEl("src/Mixed.tsx", H_MIXED_1, 3);
+    mountLocEl("src/Mixed.tsx", H_MIXED_2, 4);
+
+    // Exact match only: includes src/A.tsx, excludes unrelated src/B.tsx and suffix trap
+    expect(collectDomLocFileHashes(document, ["/src/A.tsx?t=99"])).toEqual({
+      "src/A.tsx": H_A_POST,
+    });
+    // Conflicting hashes for src/Mixed.tsx MUST be omitted rather than lying
+    expect(collectDomLocFileHashes(document, ["src/Mixed.tsx"])).toEqual({});
+    // Wildcard "*" and empty list MUST return empty map
+    expect(collectDomLocFileHashes(document, ["*"])).toEqual({});
+    expect(collectDomLocFileHashes(document, ["/src/A.tsx", "*"])).toEqual({});
+    expect(collectDomLocFileHashes(document, [])).toEqual({});
+
+    // 1b. buildExternalObservation DOM fallback runs ONLY on appliedFiles when updateApplied=true (never compile_error)
+    const directObserver = new RuntimeObserver({ win: window, doc: document });
+    const afterUpdateObs = directObserver.buildExternalObservation({
+      changeId: "ext_dom_fallback",
+      updateApplied: true,
+      appliedFiles: ["/src/A.tsx?t=5"],
+    });
+    expect(afterUpdateObs.appliedFileHashes).toEqual({
+      "src/A.tsx": H_A_POST,
+    });
+    const compileErrObs = directObserver.buildExternalObservation({
+      changeId: "ext_dom_fallback",
+      updateApplied: false,
+      appliedFiles: ["/src/A.tsx"],
+    });
+    expect(compileErrObs.appliedFileHashes).toBeUndefined();
+
+    // 2. Targeted full reload: post-reload DOM hash takes precedence over pre-reload marker hash
+    const pending: PendingExternalVerificationSession[] = [];
+    const { fetchMock, calls } = createControllableMockDaemon({
+      getPendingSessions: () => pending.map((s) => ({ ...s })),
+      onBaselineUploaded: (baseline) => {
+        const hit = pending.find((s) => s.verificationId === baseline.changeId);
+        if (hit) hit.baselineStatus = "ready";
+      },
+    });
+
+    const app1 = new PevOverlayApp({
+      win: window,
+      doc: document,
+      fetchImpl: fetchMock,
+      heartbeatIntervalMs: 0,
+    });
+    cleanups.push(() => app1.destroy());
+    app1.mount();
+    await app1.ready();
+
+    pending.push({
+      verificationId: "ext_s2_reload",
+      watchedFiles: ["src/A.tsx"],
+      tabId: app1.tabId,
+      baselineStatus: "pending_browser",
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    await app1.syncHeartbeatNow();
+    await flushMicrotasks();
+
+    document.dispatchEvent(
+      new CustomEvent(PEV_HMR_EVENT_NAME, {
+        detail: {
+          kind: "before_full_reload",
+          timestamp: new Date().toISOString(),
+          files: ["/src/A.tsx"],
+          fileHashes: { "src/A.tsx": H_A_PRE },
+        } satisfies HmrBridgeEvent,
+      })
+    );
+    window.dispatchEvent(new Event("pagehide"));
+    await flushMicrotasks();
+    app1.destroy();
+
+    // New document has fresh DOM for src/A.tsx (H_A_POST) + unrelated src/B.tsx (H_B)
+    const app2 = new PevOverlayApp({
+      win: window,
+      doc: document,
+      fetchImpl: fetchMock,
+      heartbeatIntervalMs: 0,
+    });
+    cleanups.push(() => app2.destroy());
+    app2.mount();
+    await app2.ready();
+    await flushMicrotasks(12);
+
+    const targetedObsCalls = calls.filter(
+      (c) =>
+        c.url === "/__pev/api/verify/observe" &&
+        (c.body as { changeId: string }).changeId === "ext_s2_reload"
+    );
+    expect(targetedObsCalls).toHaveLength(1);
+    const targetedObs = (
+      targetedObsCalls[0]!.body as { observation: RuntimeObservation }
+    ).observation;
+    expect(targetedObs.crossedFullReload).toBe(true);
+    expect(targetedObs.appliedFileHashes).toEqual({
+      "src/A.tsx": H_A_POST,
+    });
+
+    // 3. Wildcard "*" full reload MUST NOT attach any arbitrary DOM hashes (preserves S3 full_reload_unattributed)
+    document.dispatchEvent(
+      new CustomEvent(PEV_HMR_EVENT_NAME, {
+        detail: {
+          kind: "before_full_reload",
+          timestamp: new Date().toISOString(),
+          files: ["*"],
+        } satisfies HmrBridgeEvent,
+      })
+    );
+    window.dispatchEvent(new Event("pagehide"));
+    await flushMicrotasks();
+    app2.destroy();
+
+    pending.length = 0;
+    pending.push({
+      verificationId: "ext_s3_wildcard_reload",
+      watchedFiles: ["src/A.tsx"],
+      tabId: app2.tabId,
+      baselineStatus: "pending_browser",
+      createdAt: new Date(Date.now() - 5_000).toISOString(),
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+
+    const app3 = new PevOverlayApp({
+      win: window,
+      doc: document,
+      fetchImpl: fetchMock,
+      heartbeatIntervalMs: 0,
+    });
+    cleanups.push(() => app3.destroy());
+    app3.mount();
+    await app3.ready();
+    await flushMicrotasks(12);
+
+    const wildcardObsCalls = calls.filter(
+      (c) =>
+        c.url === "/__pev/api/verify/observe" &&
+        (c.body as { changeId: string }).changeId === "ext_s3_wildcard_reload"
+    );
+    expect(wildcardObsCalls).toHaveLength(1);
+    const wildcardObs = (
+      wildcardObsCalls[0]!.body as { observation: RuntimeObservation }
+    ).observation;
+    expect(wildcardObs.crossedFullReload).toBe(true);
+    expect(wildcardObs.appliedFiles).toEqual(["*"]);
+    expect(wildcardObs.appliedFileHashes).toBeUndefined();
+  });
+
+  it("S5 end-to-end: OverlaySessionSync piggybacks permanent deliveryFailures onto heartbeatTab, marks reported on success, renders [data-pev-alert='delivery-failure'] even when verification is null, and clears on recovery", async () => {
+    const pending: PendingExternalVerificationSession[] = [];
+    let shouldFailObserve = true;
+    const { fetchMock, calls } = createControllableMockDaemon({
+      getPendingSessions: () => pending.map((s) => ({ ...s })),
+      onBaselineUploaded: (baseline) => {
+        const hit = pending.find((s) => s.verificationId === baseline.changeId);
+        if (hit) hit.baselineStatus = "ready";
+      },
+      onObserve: () => {
+        if (shouldFailObserve) {
+          return jsonResponse({ ok: false, message: "Daemon busy 503" }, 503);
+        }
+        return undefined;
+      },
+    });
+
+    const app = new PevOverlayApp({
+      win: window,
+      doc: document,
+      fetchImpl: fetchMock,
+      heartbeatIntervalMs: 0,
+    });
+    cleanups.push(() => app.destroy());
+    app.mount();
+    await app.ready();
+
+    pending.push({
+      verificationId: "ext_s5_ui_sync",
+      watchedFiles: ["src/Widget.tsx"],
+      tabId: app.tabId,
+      baselineStatus: "pending_browser",
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    });
+    await app.syncHeartbeatNow();
+    await flushMicrotasks();
+
+    // Attempt 1 via after_update, then 3 retries via heartbeat -> hits default cap (4)
+    document.dispatchEvent(
+      new CustomEvent(PEV_HMR_EVENT_NAME, {
+        detail: {
+          kind: "after_update",
+          timestamp: new Date().toISOString(),
+          files: ["/src/Widget.tsx?t=1"],
+        } satisfies HmrBridgeEvent,
+      })
+    );
+    await flushMicrotasks();
+    await app.syncHeartbeatNow(); // attempt 2
+    await flushMicrotasks();
+    await app.syncHeartbeatNow(); // attempt 3
+    await flushMicrotasks();
+    await app.syncHeartbeatNow(); // attempt 4 -> permanentFailure -> follow-up heartbeat reports it
+    await flushMicrotasks(16);
+
+    // 1. Daemon received deliveryFailures on the Cookie+CSRF heartbeat channel
+    const heartbeatsWithFailures = calls.filter(
+      (c) =>
+        c.url === "/__pev/api/tabs/heartbeat" &&
+        Array.isArray((c.body as TabHeartbeatRequest).deliveryFailures)
+    );
+    expect(heartbeatsWithFailures).toHaveLength(1);
+    const reportedFailures = (
+      heartbeatsWithFailures[0]!.body as TabHeartbeatRequest
+    ).deliveryFailures!;
+    expect(reportedFailures).toHaveLength(1);
+    expect(reportedFailures[0]).toMatchObject({
+      verificationId: "ext_s5_ui_sync",
+      kind: "retries_exhausted",
+      sequence: { documentGeneration: 1, updateRound: 1, eventSeq: 0 },
+      attempts: 4,
+    });
+    expect(reportedFailures[0]!.reason).toContain("Daemon busy 503");
+
+    // 2. Subsequent heartbeat MUST NOT re-send already-reported failure
+    await app.syncHeartbeatNow();
+    await flushMicrotasks();
+    const heartbeatsWithFailuresAfter = calls.filter(
+      (c) =>
+        c.url === "/__pev/api/tabs/heartbeat" &&
+        (c.body as TabHeartbeatRequest).deliveryFailures !== undefined
+    );
+    expect(heartbeatsWithFailuresAfter).toHaveLength(1);
+
+    // 3. Overlay drawer renders [data-pev-alert="delivery-failure"] even though fast-path verification is null
+    expect(app.getVerification()).toBeNull();
+    const shadow = app.getShadowRoot()!;
+    const alertEl = shadow.querySelector('[data-pev-alert="delivery-failure"]');
+    expect(alertEl).not.toBeNull();
+    expect(alertEl!.textContent).toContain("ext_s5_ui_sync");
+    expect(alertEl!.textContent).toContain("retries_exhausted");
+    expect(alertEl!.textContent).toContain("(1,1,0)");
+    expect(alertEl!.textContent).toContain("4");
+    expect(alertEl!.textContent).toContain("Daemon busy 503");
+
+    // 4. Recovery via newer sequenced round (1, 2, 0) clears the permanentFailure & removes the alert
+    shouldFailObserve = false;
+    document.dispatchEvent(
+      new CustomEvent(PEV_HMR_EVENT_NAME, {
+        detail: {
+          kind: "after_update",
+          timestamp: new Date().toISOString(),
+          files: ["/src/Widget.tsx?t=2"],
+        } satisfies HmrBridgeEvent,
+      })
+    );
+    await flushMicrotasks(12);
+
+    expect(
+      shadow.querySelector('[data-pev-alert="delivery-failure"]')
+    ).toBeNull();
+  });
+
+  it("S5 UI: renderVerificationSection renders [data-pev-alert='delivery-failure'] for both VerificationEvidence.deliveryFailure and OverlayState.externalDeliveryFailures with deduplication", () => {
+    const failure: ObservationDeliveryFailure = {
+      verificationId: "ext_ui_1",
+      kind: "ttl_expired",
+      sequence: { documentGeneration: 2, updateRound: 3, eventSeq: 1 },
+      attempts: 2,
+      reason: "Pending observation expired before Daemon confirmation.",
+      failedAt: "2026-12-20T10:00:00.000Z",
+    };
+
+    const noopActions = {
+      commitEdit: vi.fn(),
+      performUndo: vi.fn(),
+      clearActivePreview: vi.fn(),
+      renderDrawer: vi.fn(),
+    };
+
+    // Case 1: verification is null, externalDeliveryFailures has failure
+    const stateNullVerification = new OverlayState();
+    stateNullVerification.externalDeliveryFailures = [failure];
+    const sectionNull = renderVerificationSection({
+      doc: document,
+      state: stateNullVerification,
+      actions: noopActions,
+    });
+    const alertNull = sectionNull.querySelector(
+      '[data-pev-alert="delivery-failure"]'
+    );
+    expect(alertNull).not.toBeNull();
+    expect(alertNull!.textContent).toContain("ext_ui_1");
+    expect(alertNull!.textContent).toContain("ttl_expired");
+    expect(alertNull!.textContent).toContain("(2,3,1)");
+    expect(alertNull!.textContent).toContain("2");
+    expect(alertNull!.textContent).toContain("expired");
+
+    // Case 2: verification.deliveryFailure present AND duplicated in externalDeliveryFailures -> deduplicated
+    const stateWithVerification = new OverlayState();
+    stateWithVerification.verification = {
+      changeId: "ext_ui_1",
+      status: "inconclusive",
+      crossedFullReload: false,
+      newErrors: [],
+      suspectedLayoutAnomalies: [],
+      summary: "Observation delivery failed.",
+      observedAt: "2026-12-20T10:00:00.000Z",
+      deliveryFailure: { ...failure },
+    };
+    stateWithVerification.externalDeliveryFailures = [{ ...failure }];
+    const sectionBoth = renderVerificationSection({
+      doc: document,
+      state: stateWithVerification,
+      actions: noopActions,
+    });
+    const alertBoth = sectionBoth.querySelector(
+      '[data-pev-alert="delivery-failure"]'
+    );
+    expect(alertBoth).not.toBeNull();
+    // Heading + 1 deduplicated item row = 2 children
+    expect(alertBoth!.children).toHaveLength(2);
+    expect(alertBoth!.textContent).toContain("ext_ui_1");
+    expect(alertBoth!.textContent).toContain("ttl_expired");
+    expect(alertBoth!.textContent).toContain("(2,3,1)");
   });
 });

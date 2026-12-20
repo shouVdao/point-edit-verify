@@ -15,6 +15,7 @@ import {
 import {
   captureTestBrowserBaseline,
   createM1TestHarness,
+  readTestFileHashes,
   seedCheckoutRepo,
 } from "../fixtures/m1-checkout-harness.js";
 
@@ -209,6 +210,9 @@ describe("v0.3 M1.2-3: Centralized VerificationSessionStore lifecycle, zero-leak
       observedAt: new Date(clockMs + 1_000).toISOString(),
       updateApplied: true,
       appliedFiles: ["/src/features/checkout/PayButton.tsx?t=1"],
+      appliedFileHashes: readTestFileHashes(root, [
+        "src/features/checkout/PayButton.tsx",
+      ]),
       crossedFullReload: false,
       events: [],
     });
@@ -270,6 +274,9 @@ describe("v0.3 M1.2-3: Centralized VerificationSessionStore lifecycle, zero-leak
       observedAt: new Date(clockMs + 3_000).toISOString(),
       updateApplied: true,
       appliedFiles: ["/src/features/checkout/PayButton.tsx?t=2"],
+      appliedFileHashes: readTestFileHashes(root, [
+        "src/features/checkout/PayButton.tsx",
+      ]),
       crossedFullReload: false,
       events: [],
     });
@@ -302,6 +309,7 @@ describe("v0.3 M1.2-3: Centralized VerificationSessionStore lifecycle, zero-leak
       observedAt: new Date(clockMs + 4_000).toISOString(),
       updateApplied: true,
       appliedFiles: ["/src/features/checkout/PayButton.tsx?t=3"],
+      appliedFileHashes: { "src/features/checkout/PayButton.tsx": v2Hash },
       crossedFullReload: false,
       events: [],
     });

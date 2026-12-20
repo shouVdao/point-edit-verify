@@ -2,6 +2,7 @@
  * Drawer section builders. Each function returns a detached DOM section built
  * from the shared overlay state; mutations go through the injected actions.
  */
+import type { ObservationDeliveryFailure } from "@pev/protocol";
 import {
   CHECKS_PASSED_HONESTY_NOTICE,
   HANDOFF_AGENT_MESSAGE,
@@ -12,6 +13,80 @@ import {
   type OverlayDrawerContext,
 } from "./overlay-state.js";
 import { renderEditorsSection } from "./overlay-editors-section.js";
+
+function collectVerificationDeliveryFailures(
+  ctx: OverlayDrawerContext
+): ObservationDeliveryFailure[] {
+  const failures: ObservationDeliveryFailure[] = [];
+  const seen = new Set<string>();
+  const add = (
+    failure: ObservationDeliveryFailure,
+    fallbackId?: string
+  ): void => {
+    const verificationId = failure.verificationId ?? fallbackId;
+    const key = [
+      verificationId ?? "",
+      failure.kind,
+      failure.sequence.documentGeneration,
+      failure.sequence.updateRound,
+      failure.sequence.eventSeq,
+      failure.attempts,
+      failure.failedAt,
+      failure.reason,
+    ].join("|");
+    if (seen.has(key)) {
+      return;
+    }
+    seen.add(key);
+    failures.push({
+      ...(verificationId !== undefined ? { verificationId } : {}),
+      kind: failure.kind,
+      sequence: { ...failure.sequence },
+      attempts: failure.attempts,
+      reason: failure.reason,
+      failedAt: failure.failedAt,
+    });
+  };
+
+  if (ctx.state.verification?.deliveryFailure) {
+    add(ctx.state.verification.deliveryFailure, ctx.state.verification.changeId);
+  }
+  for (const failure of ctx.state.externalDeliveryFailures) {
+    add(failure);
+  }
+  return failures;
+}
+
+function renderDeliveryFailureAlert(
+  doc: Document,
+  failures: readonly ObservationDeliveryFailure[]
+): HTMLElement {
+  const alert = doc.createElement("div");
+  alert.className = "alert";
+  alert.dataset.kind = "warning";
+  alert.dataset.pevAlert = "delivery-failure";
+
+  const heading = doc.createElement("div");
+  heading.style.fontWeight = "700";
+  heading.textContent =
+    failures.length === 1
+      ? "Observation delivery permanently failed"
+      : `Observation delivery permanently failed (${failures.length})`;
+  alert.appendChild(heading);
+
+  for (const failure of failures) {
+    const item = doc.createElement("div");
+    item.className = "mono";
+    item.style.marginTop = "4px";
+    item.style.color = "#fde68a";
+    const id = failure.verificationId ?? "unknown";
+    const seq = `(${failure.sequence.documentGeneration},${failure.sequence.updateRound},${failure.sequence.eventSeq})`;
+    item.textContent = `${id} • ${failure.kind} • seq=${seq} • attempts=${failure.attempts} — ${failure.reason}`;
+    alert.appendChild(item);
+  }
+
+  return alert;
+}
 
 /**
  * Builds every drawer section for the current overlay state in render order.
@@ -310,6 +385,11 @@ export function renderVerificationSection(ctx: OverlayDrawerContext): HTMLElemen
   title.className = "card-title";
   title.textContent = "Runtime Verification Evidence";
   card.appendChild(title);
+
+  const deliveryFailures = collectVerificationDeliveryFailures(ctx);
+  if (deliveryFailures.length > 0) {
+    card.appendChild(renderDeliveryFailureAlert(ctx.doc, deliveryFailures));
+  }
 
   if (!ctx.state.verification) {
     const empty = ctx.doc.createElement("div");

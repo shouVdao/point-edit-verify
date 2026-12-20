@@ -1,5 +1,6 @@
 import type {
   EditOperationPayload,
+  ObservationDeliveryFailure,
   SelectionSnapshot,
   StaticImpactReport,
   TransactionJournalEntry,
@@ -150,6 +151,7 @@ export class OverlayState {
   // Active transaction / verification / journal state (oldest-first journal to match FileJournalStore.list())
   activeChangeId: string | null = null;
   verification: VerificationEvidence | null = null;
+  externalDeliveryFailures: ObservationDeliveryFailure[] = [];
   journalEntries: TransactionJournalEntry[] = [];
   editError: OverlayEditError | null = null;
   undoAlert: OverlayUndoAlert | null = null;

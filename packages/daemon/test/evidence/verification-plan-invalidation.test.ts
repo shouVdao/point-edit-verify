@@ -26,6 +26,7 @@ import {
   createM1TestHarness,
   makeVitestJson,
   parseToolPayload,
+  readTestFileHashes,
   seedCheckoutRepo,
 } from "../fixtures/m1-checkout-harness.js";
 
@@ -321,6 +322,9 @@ describe("v0.3 M1.1-5 (P0-4): Upfront FeatureMap Invariant Registration, Verific
       observedAt: new Date(clockMs + 1_000).toISOString(),
       updateApplied: true,
       appliedFiles: ["/src/features/checkout/PayButton.tsx?t=1"],
+      appliedFileHashes: readTestFileHashes(root, [
+        "src/features/checkout/PayButton.tsx",
+      ]),
       crossedFullReload: false,
       events: [],
     });
@@ -378,6 +382,9 @@ describe("v0.3 M1.1-5 (P0-4): Upfront FeatureMap Invariant Registration, Verific
       observedAt: new Date(clockMs + 3_000).toISOString(),
       updateApplied: true,
       appliedFiles: ["/src/features/checkout/PayButton.tsx?t=2"],
+      appliedFileHashes: readTestFileHashes(root, [
+        "src/features/checkout/PayButton.tsx",
+      ]),
       crossedFullReload: false,
       events: [],
     });

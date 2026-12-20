@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
@@ -7,6 +8,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { expect } from "vitest";
+import { sha256 } from "@pev/core";
 import type {
   ExternalVerificationSession,
   RuntimeBaseline,
@@ -83,6 +85,20 @@ export function captureTestBrowserBaseline(
     existingFingerprints: [],
     ...overrides,
   });
+}
+
+export function readTestFileHashes(
+  root: string,
+  relativeFiles: readonly string[]
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const rel of relativeFiles) {
+    const normalized = rel.replaceAll("\\", "/").replace(/^\/+/, "");
+    out[normalized] = sha256(
+      readFileSync(path.join(root, ...normalized.split("/")), "utf8")
+    );
+  }
+  return out;
 }
 
 export async function seedCheckoutRepo(root: string): Promise<void> {

@@ -180,6 +180,11 @@ describe("PEV Full-Stack Vertical Slice: Headless Context + Attributed Test & Op
     expect(baselineRes.status).toBe(200);
 
     // 3. Browser HMR update for PayButton.tsx passes cleanly (frontend_runtime = passed)
+    const liveHashes = await computeDiskHashes(root, [
+      "src/features/checkout/PayButton.tsx",
+      "server/checkout-service.ts",
+      "contracts/checkout.openapi.json",
+    ]);
     await fetch(`${baseUrl}/api/verify/observe`, {
       method: "POST",
       headers: browserHeaders,
@@ -192,6 +197,10 @@ describe("PEV Full-Stack Vertical Slice: Headless Context + Attributed Test & Op
           observedAt: new Date().toISOString(),
           updateApplied: true,
           appliedFiles: ["/src/features/checkout/PayButton.tsx?t=1"],
+          appliedFileHashes: {
+            "src/features/checkout/PayButton.tsx":
+              liveHashes["src/features/checkout/PayButton.tsx"]!,
+          },
           crossedFullReload: false,
           events: [],
         },
@@ -199,11 +208,6 @@ describe("PEV Full-Stack Vertical Slice: Headless Context + Attributed Test & Op
     });
 
     // 4. Ingest a Vitest JSON report where payment.idempotency.deduct-once FAILS!
-    const liveHashes = await computeDiskHashes(root, [
-      "src/features/checkout/PayButton.tsx",
-      "server/checkout-service.ts",
-      "contracts/checkout.openapi.json",
-    ]);
     const failingVitestJson = JSON.stringify({
       success: false,
       testResults: [

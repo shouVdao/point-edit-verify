@@ -75,6 +75,8 @@ export interface HmrBridgeEvent {
   kind: HmrBridgeEventKind;
   timestamp: string;
   files?: string[];
+  /** Optional raw-file SHA-256 hex digests emitted by `@pev/vite` for this HMR update/reload (v0.3 S2). */
+  fileHashes?: Record<string, string>;
   errorMessage?: string;
   errorStack?: string;
   id?: string;

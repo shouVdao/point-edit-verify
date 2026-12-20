@@ -408,7 +408,8 @@ input[type="range"] {
   color: #fecaca;
 }
 
-.alert[data-kind="conflict"] {
+.alert[data-kind="conflict"],
+.alert[data-kind="warning"] {
   border-color: rgba(251, 191, 36, 0.6);
   background: rgba(120, 53, 15, 0.4);
   color: #fde68a;

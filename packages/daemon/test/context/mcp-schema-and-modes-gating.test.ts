@@ -14,7 +14,10 @@ import {
   resolveFeatureContext,
   validateFeatureMapConfig,
 } from "../../src/index.js";
-import { captureTestBrowserBaseline } from "../fixtures/m1-checkout-harness.js";
+import {
+  captureTestBrowserBaseline,
+  readTestFileHashes,
+} from "../fixtures/m1-checkout-harness.js";
 import {
   createContextRouterTestHarness,
 } from "../fixtures/context-router-harness.js";
@@ -292,6 +295,7 @@ describe("v0.2 Gate 2 & Gate 3: ContextRouter (.agent/skill), Symlink/Worktree S
       observedAt: new Date(nowClockMs + 1_000).toISOString(),
       updateApplied: true,
       appliedFiles: ["/src/a.ts?t=1"],
+      appliedFileHashes: readTestFileHashes(root, ["src/a.ts"]),
       crossedFullReload: false,
       events: [],
     });

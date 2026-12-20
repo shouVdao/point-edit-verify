@@ -11,6 +11,7 @@ import {
 } from "../../src/index.js";
 import {
   createM1TestHarness,
+  readTestFileHashes,
   seedCheckoutRepo,
 } from "../fixtures/m1-checkout-harness.js";
 
@@ -245,6 +246,9 @@ describe("v0.3 M1.2-6: Daemon External Verification Browser Baseline Handshake &
           observedAt: new Date().toISOString(),
           updateApplied: true,
           appliedFiles: ["/src/features/checkout/PayButton.tsx?t=2"],
+          appliedFileHashes: readTestFileHashes(root, [
+            "src/features/checkout/PayButton.tsx",
+          ]),
           crossedFullReload: false,
           events: [
             {

@@ -11,7 +11,9 @@ import type {
   BrowserBaselineHandshakeInfo,
   ExternalBrowserBaselineStatus,
   ExternalVerificationSession,
+  FrontendFileStateIssue,
   IngestedExternalEvidence,
+  ObservationDeliveryFailure,
   ObservationSequence,
   PendingExternalVerificationSession,
   RuntimeBaseline,
@@ -84,8 +86,12 @@ export interface VerificationSessionRecord {
   /** Shared immutable workspace baseline snapshot reference (released atomically on dispose/prune). */
   baselineRef?: WorkspaceBaselineSnapshotRef;
   observation?: RuntimeObservation;
-  /** Live SHA-256 hashes of observed watched frontend files captured at checks_passed. */
+  /** Cryptographic SHA-256 hashes bound from browser `observation.appliedFileHashes` (never guessed from live disk). */
   observedFileHashes?: Record<string, string>;
+  /** Watched files observed with `updateApplied: true` that omitted `appliedFileHashes` (v0.3 S2). */
+  unprovenObservedFiles?: string[];
+  /** Active unrecovered permanent browser observation delivery failure reported by bound tab (v0.3 S5). */
+  deliveryFailure?: ObservationDeliveryFailure;
   /** Historical + active ingested external evidence synced with ChangeVerifier. */
   externalEvidence: IngestedExternalEvidence[];
   invariants: VerifiableInvariantRef[];
@@ -153,8 +159,18 @@ export interface TrySetObservationResult {
     | "duplicate_sequence"
     | "stale_generation"
     | "legacy_conflict_with_failure"
+    | "legacy_cannot_override_sequenced"
+    | "legacy_document_mismatch"
+    | "legacy_stale_timestamp"
     | "unrelated_file_ignored";
 }
+
+const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/i;
+
+type ContainedFileHashProbe =
+  | { status: "ok"; sha256: string }
+  | { status: "deleted" }
+  | { status: "unreadable"; reason: string };
 
 function compareObservationSequence(
   a: ObservationSequence,
@@ -231,22 +247,47 @@ function resolveObservedAppliedFileToRelative(
 
 /**
  * Strictly read-only, lexical + lstat(no-symlink) + realpath contained live SHA-256
- * reader used to detect post-evidence file drift without risking symlink escape.
+ * probe explicitly distinguishing live regular files, deletions/renames, and
+ * unreadable/symlink/out-of-root anomalies (v0.3 S2).
  */
-function readContainedFileHashSync(
+function probeContainedFileHashSync(
   projectRoot: string,
   fs: NodeFileSystemPort,
   rawFile: string
-): string | null {
+): ContainedFileHashProbe {
   try {
     const normalized = fs.normalizeProjectPath(rawFile);
     if (isProtectedInternalPath(normalized)) {
-      return null;
+      return {
+        status: "unreadable",
+        reason: `Protected internal path "${normalized}" cannot be verified as live source.`,
+      };
     }
     const absPath = path.resolve(projectRoot, normalized);
-    const lstatInfo = lstatSync(absPath);
-    if (lstatInfo.isSymbolicLink() || !lstatInfo.isFile()) {
-      return null;
+    let lstatInfo: ReturnType<typeof lstatSync>;
+    try {
+      lstatInfo = lstatSync(absPath);
+    } catch (error: unknown) {
+      const code = (error as NodeJS.ErrnoException | null)?.code;
+      if (code === "ENOENT" || code === "ENOTDIR") {
+        return { status: "deleted" };
+      }
+      return {
+        status: "unreadable",
+        reason: `Unable to stat "${normalized}" (${code ?? "read_error"}).`,
+      };
+    }
+    if (lstatInfo.isSymbolicLink()) {
+      return {
+        status: "unreadable",
+        reason: `Watched file "${normalized}" is a symbolic link and cannot be trusted.`,
+      };
+    }
+    if (!lstatInfo.isFile()) {
+      return {
+        status: "unreadable",
+        reason: `Watched path "${normalized}" is not a regular file.`,
+      };
     }
     const realRoot = realpathSync(projectRoot);
     const realTarget = realpathSync(absPath);
@@ -259,12 +300,45 @@ function readContainedFileHashSync(
       rel.startsWith("../") ||
       path.isAbsolute(rel)
     ) {
-      return null;
+      return {
+        status: "unreadable",
+        reason: `Watched file "${normalized}" resolved outside project root.`,
+      };
     }
-    return sha256(readFileSync(realTarget, "utf8"));
-  } catch {
+    return { status: "ok", sha256: sha256(readFileSync(realTarget, "utf8")) };
+  } catch (error: unknown) {
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      return { status: "deleted" };
+    }
+    return {
+      status: "unreadable",
+      reason: `Unable to read "${rawFile}" (${code ?? "read_error"}).`,
+    };
+  }
+}
+
+function cloneDeliveryFailure(
+  failure: ObservationDeliveryFailure
+): ObservationDeliveryFailure {
+  return {
+    ...(failure.verificationId !== undefined
+      ? { verificationId: failure.verificationId }
+      : {}),
+    kind: failure.kind,
+    sequence: { ...failure.sequence },
+    attempts: failure.attempts,
+    reason: failure.reason,
+    failedAt: failure.failedAt,
+  };
+}
+
+function parseIsoMsSafe(iso: string | undefined): number | null {
+  if (!iso) {
     return null;
   }
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : null;
 }
 
 function dedupSortedStrings(items: Iterable<string>): string[] {
@@ -664,23 +738,16 @@ export class VerificationSessionStore {
           return { record, accepted: false, reason: "duplicate_sequence" };
         }
       } else if (prev.sequence && !observation.sequence) {
+        // Once a session has accepted a sequenced observation, an unsequenced legacy
+        // payload can NEVER overwrite sequenced evidence or erase the sequence watermark.
         if (observation.pageGeneration < prev.sequence.documentGeneration) {
           return { record, accepted: false, reason: "stale_generation" };
         }
-        if (observation.pageGeneration === prev.sequence.documentGeneration) {
-          const prevRaw = this.evaluateRawObservation(record, prev);
-          const incomingRaw = this.evaluateRawObservation(record, observation);
-          if (
-            prevRaw.status === "regression_detected" &&
-            incomingRaw.status !== "regression_detected"
-          ) {
-            return {
-              record,
-              accepted: false,
-              reason: "legacy_conflict_with_failure",
-            };
-          }
-        }
+        return {
+          record,
+          accepted: false,
+          reason: "legacy_cannot_override_sequenced",
+        };
       } else if (!prev.sequence && observation.sequence) {
         if (observation.sequence.documentGeneration < prev.pageGeneration) {
           return { record, accepted: false, reason: "stale_generation" };
@@ -691,6 +758,13 @@ export class VerificationSessionStore {
           return { record, accepted: false, reason: "stale_generation" };
         }
         if (observation.pageGeneration === prev.pageGeneration) {
+          if (observation.documentId !== prev.documentId) {
+            return {
+              record,
+              accepted: false,
+              reason: "legacy_document_mismatch",
+            };
+          }
           const prevRaw = this.evaluateRawObservation(record, prev);
           const incomingRaw = this.evaluateRawObservation(record, observation);
           if (
@@ -703,6 +777,20 @@ export class VerificationSessionStore {
               reason: "legacy_conflict_with_failure",
             };
           }
+          if (
+            prevRaw.status === "regression_detected" &&
+            incomingRaw.status === "regression_detected"
+          ) {
+            const prevTs = parseIsoMsSafe(prev.observedAt);
+            const incomingTs = parseIsoMsSafe(observation.observedAt);
+            if (prevTs !== null && incomingTs !== null && incomingTs < prevTs) {
+              return {
+                record,
+                accepted: false,
+                reason: "legacy_stale_timestamp",
+              };
+            }
+          }
         }
       }
     }
@@ -710,6 +798,99 @@ export class VerificationSessionStore {
     record.observation = structuredClone(observation);
     record.updatedAtMs = this.nowMs();
     return { record, accepted: true };
+  }
+
+  /**
+   * Evaluates a single incoming observation in isolation (ignoring prior session drift,
+   * unconfirmed-file state, or prior delivery failures) so observation ingestion can
+   * determine whether the incoming round itself succeeded or reported a regression.
+   */
+  evaluateRawIncomingObservation(
+    changeId: string,
+    observation: RuntimeObservation
+  ): VerificationEvidence {
+    const record = this.getOrCreateFastPath(changeId);
+    return this.evaluateRawObservation(record, observation);
+  }
+
+  /**
+   * Records permanent observation delivery failures reported over the authenticated
+   * browser heartbeat channel (v0.3 S5), strictly enforcing bound-tab ownership.
+   */
+  recordDeliveryFailures(
+    tabId: string,
+    failures: readonly ObservationDeliveryFailure[] | undefined
+  ): number {
+    if (!failures || failures.length === 0) {
+      return 0;
+    }
+    const nowMs = this.nowMs();
+    let recorded = 0;
+
+    for (const failure of failures) {
+      const changeId = failure.verificationId;
+      if (!changeId) {
+        continue;
+      }
+      if (this.expiredTombstones.has(changeId)) {
+        continue;
+      }
+      const record = this.records.get(changeId);
+      if (!record || record.origin !== "external_agent") {
+        continue;
+      }
+      if (record.expiresAtMs !== undefined && nowMs >= record.expiresAtMs) {
+        continue;
+      }
+      // Strict multi-tab isolation: only the bound tab may report delivery failures.
+      if (record.session?.tabId !== tabId) {
+        continue;
+      }
+      // Ignore failures strictly older than an already-accepted sequenced observation.
+      if (
+        record.observation?.sequence &&
+        compareObservationSequence(failure.sequence, record.observation.sequence) < 0
+      ) {
+        continue;
+      }
+      // Keep the highest-sequence delivery failure for this session.
+      if (
+        record.deliveryFailure &&
+        compareObservationSequence(
+          failure.sequence,
+          record.deliveryFailure.sequence
+        ) < 0
+      ) {
+        continue;
+      }
+      record.deliveryFailure = cloneDeliveryFailure(failure);
+      record.updatedAtMs = nowMs;
+      recorded += 1;
+    }
+
+    return recorded;
+  }
+
+  /**
+   * Clears an active S5 delivery failure once a strictly newer sequenced observation
+   * (confirmed regression or version-bound live-matching pass) supersedes it.
+   */
+  clearSupersededDeliveryFailure(
+    changeId: string,
+    sequence: ObservationSequence | undefined
+  ): boolean {
+    const record = this.records.get(changeId);
+    if (!record || !record.deliveryFailure || !sequence) {
+      return false;
+    }
+    if (
+      compareObservationSequence(sequence, record.deliveryFailure.sequence) > 0
+    ) {
+      delete record.deliveryFailure;
+      record.updatedAtMs = this.nowMs();
+      return true;
+    }
+    return false;
   }
 
   private evaluateRawObservation(
@@ -733,13 +914,23 @@ export class VerificationSessionStore {
     if (record) {
       delete record.observation;
       delete record.observedFileHashes;
+      delete record.unprovenObservedFiles;
+      delete record.deliveryFailure;
       record.updatedAtMs = this.nowMs();
     }
   }
 
   /**
-   * Records observed frontend file hashes after browser runtime confirmed `checks_passed`,
-   * enabling immediate drift detection if those files change again without re-observation.
+   * Records cryptographic per-file hashes bound by the incoming browser observation
+   * (`observation.appliedFileHashes`) after raw checks passed (v0.3 S2).
+   *
+   * SECURITY / ANTI-FALSE-PASS INVARIANT:
+   * - NEVER reads current live disk bytes as a stand-in for what the observation saw!
+   * - If `appliedFileHashes` carries an older v1 hash after v2 was written to disk,
+   *   storing v1 causes `reconcileExternalSessionState` to immediately flag disk drift
+   *   (`superseded` / `inconclusive`).
+   * - If `appliedFileHashes` omits a matched watched file, that file is recorded in
+   *   `unprovenObservedFiles` (`missing_version_binding` -> `inconclusive`), never `passed`.
    */
   snapshotObservedFrontendHashes(
     changeId: string,
@@ -776,15 +967,52 @@ export class VerificationSessionStore {
       return;
     }
 
-    // S2: Merge per-file confirmed hashes incrementally rather than overwriting
-    // or discarding previously confirmed files from earlier HMR batches.
-    const newlyConfirmed: Record<string, string> = {};
-    for (const relFile of observedTargets) {
-      const hash = readContainedFileHashSync(this.projectRoot, this.fs, relFile);
-      if (hash !== null) {
-        newlyConfirmed[relFile] = hash;
+    const boundHashes = new Map<string, string>();
+    if (observation.appliedFileHashes) {
+      for (const [rawKey, rawHash] of Object.entries(
+        observation.appliedFileHashes
+      )) {
+        if (typeof rawHash !== "string" || !SHA256_HEX_PATTERN.test(rawHash)) {
+          continue;
+        }
+        const rel = resolveObservedAppliedFileToRelative(
+          rawKey,
+          this.projectRoot
+        );
+        if (rel && watchedSet.has(rel)) {
+          boundHashes.set(rel, rawHash.toLowerCase());
+        }
       }
     }
+
+    const newlyConfirmed: Record<string, string> = {};
+    const liveMatchingConfirmed = new Set<string>();
+    const unprovenSet = new Set<string>(record.unprovenObservedFiles ?? []);
+
+    for (const relFile of observedTargets) {
+      const boundHash = boundHashes.get(relFile);
+      if (boundHash !== undefined) {
+        newlyConfirmed[relFile] = boundHash;
+        unprovenSet.delete(relFile);
+        const liveProbe = probeContainedFileHashSync(
+          this.projectRoot,
+          this.fs,
+          relFile
+        );
+        if (liveProbe.status === "ok" && liveProbe.sha256 === boundHash) {
+          liveMatchingConfirmed.add(relFile);
+        }
+      } else {
+        unprovenSet.add(relFile);
+      }
+    }
+
+    if (unprovenSet.size > 0) {
+      record.unprovenObservedFiles = Array.from(unprovenSet).sort();
+    } else {
+      delete record.unprovenObservedFiles;
+    }
+
     if (Object.keys(newlyConfirmed).length > 0) {
       record.observedFileHashes = {
         ...(record.observedFileHashes ?? {}),
@@ -792,11 +1020,11 @@ export class VerificationSessionStore {
       };
       record.updatedAtMs = this.nowMs();
 
-      // Clear explicit drift ONLY for observed frontend files confirmed in this batch
-      // that do not still have superseded external test/contract evidence awaiting fresh verification.
-      if (record.activeDrift?.explicit) {
+      // Clear explicit drift ONLY for observed frontend files whose bound observation hash
+      // actually matches live disk and that do not still have superseded external evidence.
+      if (record.activeDrift?.explicit && liveMatchingConfirmed.size > 0) {
         const remaining = record.activeDrift.driftedFiles.filter((file) => {
-          if (!(file in newlyConfirmed)) {
+          if (!liveMatchingConfirmed.has(file)) {
             return true;
           }
           const stillHasSupersededExternal = this.verifier
@@ -814,6 +1042,22 @@ export class VerificationSessionStore {
           record.activeDrift.driftedFiles = remaining;
         }
       }
+    }
+
+    // Clear active S5 deliveryFailure ONLY when a strictly newer sequenced observation
+    // proved live-matching hashes for every matched file in this batch.
+    if (
+      record.deliveryFailure &&
+      observation.sequence &&
+      compareObservationSequence(
+        observation.sequence,
+        record.deliveryFailure.sequence
+      ) > 0 &&
+      liveMatchingConfirmed.size === observedTargets.size &&
+      unprovenSet.size === 0
+    ) {
+      delete record.deliveryFailure;
+      record.updatedAtMs = this.nowMs();
     }
   }
 
@@ -1018,6 +1262,9 @@ export class VerificationSessionStore {
     let sessionInvalidation: SessionInvalidationState | undefined;
     let driftedFiles: string[] | undefined;
     let unconfirmedModifiedFiles: string[] | undefined;
+    let staleObservedFiles: string[] | undefined;
+    let frontendFileStateIssues: FrontendFileStateIssue[] | undefined;
+    let deliveryFailure: ObservationDeliveryFailure | undefined;
     let hasConfirmedVersionEvidence = false;
 
     if (record && record.origin === "external_agent") {
@@ -1032,6 +1279,24 @@ export class VerificationSessionStore {
         reconciled.unconfirmedModifiedFiles.length > 0
       ) {
         unconfirmedModifiedFiles = reconciled.unconfirmedModifiedFiles;
+      }
+      if (
+        !input.skipUnconfirmedFrontendCheck &&
+        reconciled.staleObservedFiles.length > 0
+      ) {
+        staleObservedFiles = reconciled.staleObservedFiles;
+      }
+      if (
+        !input.skipUnconfirmedFrontendCheck &&
+        reconciled.frontendFileStateIssues.length > 0
+      ) {
+        frontendFileStateIssues = reconciled.frontendFileStateIssues;
+      }
+      if (
+        !input.skipUnconfirmedFrontendCheck &&
+        reconciled.deliveryFailure !== undefined
+      ) {
+        deliveryFailure = reconciled.deliveryFailure;
       }
       hasConfirmedVersionEvidence = reconciled.hasConfirmedVersionEvidence;
     } else if (record?.activeDrift) {
@@ -1062,6 +1327,11 @@ export class VerificationSessionStore {
       ...(unconfirmedModifiedFiles !== undefined
         ? { unconfirmedModifiedFiles }
         : {}),
+      ...(staleObservedFiles !== undefined ? { staleObservedFiles } : {}),
+      ...(frontendFileStateIssues !== undefined
+        ? { frontendFileStateIssues }
+        : {}),
+      ...(deliveryFailure !== undefined ? { deliveryFailure } : {}),
       hasConfirmedVersionEvidence,
       now: this.now,
     });
@@ -1199,6 +1469,9 @@ export class VerificationSessionStore {
     sessionInvalidation?: SessionInvalidationState;
     driftedFiles: string[];
     unconfirmedModifiedFiles: string[];
+    staleObservedFiles: string[];
+    frontendFileStateIssues: FrontendFileStateIssue[];
+    deliveryFailure?: ObservationDeliveryFailure;
     hasConfirmedVersionEvidence: boolean;
   } {
     const plan = record.plan ?? record.session?.plan;
@@ -1213,11 +1486,36 @@ export class VerificationSessionStore {
         },
         driftedFiles: [],
         unconfirmedModifiedFiles: [],
+        staleObservedFiles: [],
+        frontendFileStateIssues: [],
+        ...(record.deliveryFailure
+          ? { deliveryFailure: cloneDeliveryFailure(record.deliveryFailure) }
+          : {}),
         hasConfirmedVersionEvidence: false,
       };
     }
 
     const diskDriftedFiles = new Set<string>();
+    const staleObservedSet = new Set<string>();
+    const frontendIssuesByKey = new Map<string, FrontendFileStateIssue>();
+    const addFrontendIssue = (issue: FrontendFileStateIssue): void => {
+      const key = `${issue.file}::${issue.kind}`;
+      if (!frontendIssuesByKey.has(key)) {
+        frontendIssuesByKey.set(key, issue);
+      }
+    };
+
+    const probeCache = new Map<string, ContainedFileHashProbe>();
+    const probeFile = (relFile: string): ContainedFileHashProbe => {
+      const cached = probeCache.get(relFile);
+      if (cached) {
+        return cached;
+      }
+      const result = probeContainedFileHashSync(this.projectRoot, this.fs, relFile);
+      probeCache.set(relFile, result);
+      return result;
+    };
+
     const verifyFileStillMatches = (
       relFile: string,
       expectedHash: string
@@ -1225,12 +1523,8 @@ export class VerificationSessionStore {
       if (diskDriftedFiles.has(relFile)) {
         return;
       }
-      const liveHash = readContainedFileHashSync(
-        this.projectRoot,
-        this.fs,
-        relFile
-      );
-      if (liveHash === null || liveHash !== expectedHash.toLowerCase()) {
+      const probe = probeFile(relFile);
+      if (probe.status !== "ok" || probe.sha256 !== expectedHash.toLowerCase()) {
         diskDriftedFiles.add(relFile);
       }
     };
@@ -1283,13 +1577,43 @@ export class VerificationSessionStore {
       for (const [file, expectedHash] of Object.entries(
         record.observedFileHashes
       )) {
-        verifyFileStillMatches(file, expectedHash);
+        const probe = probeFile(file);
+        if (probe.status === "deleted") {
+          diskDriftedFiles.add(file);
+          staleObservedSet.add(file);
+          addFrontendIssue({
+            file,
+            kind: "deleted",
+            reason: `Observed frontend file "${file}" was deleted or renamed on disk after browser confirmation.`,
+          });
+        } else if (probe.status === "unreadable") {
+          diskDriftedFiles.add(file);
+          staleObservedSet.add(file);
+          addFrontendIssue({
+            file,
+            kind: "unreadable",
+            reason: probe.reason,
+          });
+        } else if (probe.sha256 !== expectedHash.toLowerCase()) {
+          diskDriftedFiles.add(file);
+          staleObservedSet.add(file);
+        }
       }
     }
 
+    // S2: Flag any matched watched file observed without cryptographic `appliedFileHashes`.
+    const unprovenSet = new Set<string>(record.unprovenObservedFiles ?? []);
+    for (const file of unprovenSet) {
+      addFrontendIssue({
+        file,
+        kind: "missing_version_binding",
+        reason: `Observation for "${file}" omitted appliedFileHashes; cannot prove the browser observed the current file version on disk.`,
+      });
+    }
+
     // S2: Compute watched frontend files actually modified relative to session baseline
-    // that have NOT yet been confirmed by a browser observation (untouched watched files
-    // whose live hash still matches baselineRef are NOT flagged as unconfirmed).
+    // that have NOT yet been confirmed by a version-bound browser observation, while
+    // explicitly surfacing deleted, unreadable, and uncovered-baseline watched files.
     const unconfirmedModifiedSet = new Set<string>();
     const watchedFiles = record.session?.watchedFiles ?? [];
     for (const wf of watchedFiles) {
@@ -1299,28 +1623,65 @@ export class VerificationSessionStore {
       if (record.observedFileHashes && wf in record.observedFileHashes) {
         continue;
       }
+      if (unprovenSet.has(wf)) {
+        continue;
+      }
       if (!record.baselineRef) {
         continue;
       }
-      const liveHash = readContainedFileHashSync(
-        this.projectRoot,
-        this.fs,
-        wf
-      );
-      if (liveHash === null) {
+      const probe = probeFile(wf);
+      const baselineHash = record.baselineRef.getFileHash(wf);
+      const uncoveredReason = record.baselineRef.getUncoveredReason(wf);
+
+      if (probe.status === "deleted") {
+        if (baselineHash !== undefined || uncoveredReason !== undefined) {
+          addFrontendIssue({
+            file: wf,
+            kind: "deleted",
+            reason: `Watched frontend file "${wf}" existed or was tracked at session start but is now deleted or renamed on disk.`,
+          });
+        }
         continue;
       }
-      const baselineHash = record.baselineRef.getFileHash(wf);
+      if (probe.status === "unreadable") {
+        addFrontendIssue({
+          file: wf,
+          kind: "unreadable",
+          reason: probe.reason,
+        });
+        continue;
+      }
       if (baselineHash !== undefined) {
-        if (liveHash !== baselineHash.toLowerCase()) {
+        if (probe.sha256 !== baselineHash.toLowerCase()) {
           unconfirmedModifiedSet.add(wf);
         }
-      } else if (!record.baselineRef.getUncoveredReason(wf)) {
+      } else if (uncoveredReason !== undefined) {
+        addFrontendIssue({
+          file: wf,
+          kind: "uncovered_baseline",
+          reason: `Watched frontend file "${wf}" was uncovered in session baseline (${uncoveredReason}) and has no version-bound browser observation; cannot assume it is unmodified.`,
+        });
+      } else {
         // Newly created frontend file after session baseline capture
         unconfirmedModifiedSet.add(wf);
       }
     }
     const unconfirmedModifiedFiles = Array.from(unconfirmedModifiedSet).sort();
+    const staleObservedFiles = Array.from(staleObservedSet).sort();
+    const frontendFileStateIssues = Array.from(frontendIssuesByKey.values()).sort(
+      (a, b) =>
+        a.file.localeCompare(b.file) || a.kind.localeCompare(b.kind)
+    );
+
+    const activeDeliveryFailure =
+      record.deliveryFailure &&
+      (!record.observation?.sequence ||
+        compareObservationSequence(
+          record.deliveryFailure.sequence,
+          record.observation.sequence
+        ) >= 0)
+        ? cloneDeliveryFailure(record.deliveryFailure)
+        : undefined;
 
     const sortedDiskDrifted = Array.from(diskDriftedFiles).sort();
     if (sortedDiskDrifted.length > 0) {
@@ -1381,13 +1742,18 @@ export class VerificationSessionStore {
       record.observedFileHashes !== undefined &&
       Object.keys(record.observedFileHashes).length > 0 &&
       combinedDrifted.length === 0 &&
-      unconfirmedModifiedFiles.length === 0;
+      unconfirmedModifiedFiles.length === 0 &&
+      frontendFileStateIssues.length === 0 &&
+      activeDeliveryFailure === undefined;
 
     if (combinedDrifted.length > 0) {
       return {
         activeBaselineVersion: `superseded:${baseVer}:modified(${combinedDrifted.join(",")})`,
         driftedFiles: combinedDrifted,
         unconfirmedModifiedFiles,
+        staleObservedFiles,
+        frontendFileStateIssues,
+        ...(activeDeliveryFailure ? { deliveryFailure: activeDeliveryFailure } : {}),
         hasConfirmedVersionEvidence,
       };
     }
@@ -1401,6 +1767,9 @@ export class VerificationSessionStore {
         },
         driftedFiles: [],
         unconfirmedModifiedFiles,
+        staleObservedFiles,
+        frontendFileStateIssues,
+        ...(activeDeliveryFailure ? { deliveryFailure: activeDeliveryFailure } : {}),
         hasConfirmedVersionEvidence,
       };
     }
@@ -1409,6 +1778,9 @@ export class VerificationSessionStore {
       ...(plan ? { activeBaselineVersion: plan.baselineVersion } : {}),
       driftedFiles: [],
       unconfirmedModifiedFiles,
+      staleObservedFiles,
+      frontendFileStateIssues,
+      ...(activeDeliveryFailure ? { deliveryFailure: activeDeliveryFailure } : {}),
       hasConfirmedVersionEvidence,
     };
   }

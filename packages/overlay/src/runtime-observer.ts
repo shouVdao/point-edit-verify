@@ -32,6 +32,8 @@ export interface PendingReloadMarker {
   preReloadFingerprints?: string[];
   /** Optional files reported by Vite `before_full_reload`. */
   reloadFiles?: string[];
+  /** Optional non-sensitive SHA-256 file hashes reported by Vite `before_full_reload`. */
+  reloadFileHashes?: Record<string, string>;
   /** Active external verification sessions tracked on this tab before full reload. */
   externalSessions?: PendingReloadExternalSessionEntry[];
 }
@@ -81,6 +83,7 @@ export interface BuildObservationOptions {
   changeId?: string;
   updateApplied: boolean;
   appliedFiles?: string[];
+  appliedFileHashes?: Record<string, string>;
   crossedFullReload?: boolean;
   pageUnstable?: boolean;
   timedOut?: boolean;
@@ -379,21 +382,154 @@ export function matchesExpectedHmrFiles(
   return false;
 }
 
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+
+/**
+ * Sanitizes an optional map of file path -> 64-char SHA-256 hex digest.
+ * Returns a fresh lowercase-hex map, or `undefined` when no valid entries exist.
+ */
+export function sanitizeFileHashes(
+  raw: unknown
+): Record<string, string> | undefined {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return undefined;
+  }
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const trimmedKey = key.trim();
+    if (
+      trimmedKey.length > 0 &&
+      typeof value === "string" &&
+      SHA256_HEX_RE.test(value)
+    ) {
+      out[trimmedKey] = value.toLowerCase();
+      count += 1;
+    }
+  }
+  return count > 0 ? out : undefined;
+}
+
+/**
+ * Pure-browser helper that collects rendered `[data-pev-loc]` file hashes for
+ * explicitly named non-wildcard `targetFiles`.
+ *
+ * S2 / S3 invariants:
+ * - NEVER runs for wildcard `"*"` or empty `targetFiles`
+ * - Uses exact normalized project-relative path matching (NEVER blind suffix matching)
+ * - Omits any file when rendered DOM elements disagree on its SHA-256 hash
+ */
+export function collectDomLocFileHashes(
+  doc: Document | null | undefined,
+  targetFiles: readonly string[]
+): Record<string, string> {
+  if (!doc || typeof doc.querySelectorAll !== "function") {
+    return {};
+  }
+  if (targetFiles.length === 0) {
+    return {};
+  }
+
+  const targetSet = new Set<string>();
+  for (const rawTarget of targetFiles) {
+    const trimmed = rawTarget.trim();
+    if (trimmed === "*") {
+      return {};
+    }
+    if (trimmed.length === 0) {
+      continue;
+    }
+    const parsed = normalizeBrowserHmrPath(trimmed);
+    if (
+      !parsed.isAbsoluteFs &&
+      parsed.normalized.length > 0 &&
+      !parsed.normalized.split("/").includes("..")
+    ) {
+      targetSet.add(parsed.normalized);
+    }
+  }
+  if (targetSet.size === 0) {
+    return {};
+  }
+
+  const hashByFile = new Map<string, string | null>();
+  const elements = doc.querySelectorAll(`[${PEV_LOC_ATTR}]`);
+  for (let i = 0; i < elements.length; i += 1) {
+    const element = elements[i]!;
+    const rawAttr = element.getAttribute(PEV_LOC_ATTR);
+    if (!rawAttr) {
+      continue;
+    }
+    const payload = decodePevLoc(rawAttr);
+    if (!payload || !SHA256_HEX_RE.test(payload.h)) {
+      continue;
+    }
+    const parsedFile = normalizeBrowserHmrPath(payload.f);
+    if (
+      parsedFile.isAbsoluteFs ||
+      parsedFile.normalized.length === 0 ||
+      parsedFile.normalized.split("/").includes("..") ||
+      !targetSet.has(parsedFile.normalized)
+    ) {
+      continue;
+    }
+    const normalizedHash = payload.h.toLowerCase();
+    const existing = hashByFile.get(parsedFile.normalized);
+    if (existing === undefined) {
+      hashByFile.set(parsedFile.normalized, normalizedHash);
+    } else if (existing !== null && existing !== normalizedHash) {
+      // Mixed hashes for the same file in rendered DOM: omit so we never lie.
+      hashByFile.set(parsedFile.normalized, null);
+    }
+  }
+
+  const out: Record<string, string> = {};
+  for (const [file, hash] of hashByFile.entries()) {
+    if (hash !== null) {
+      out[file] = hash;
+    }
+  }
+  return out;
+}
+
 function isHmrBridgeEvent(value: unknown): value is HmrBridgeEvent {
   if (typeof value !== "object" || value === null) {
     return false;
   }
   const record = value as Record<string, unknown>;
-  return (
-    typeof record.kind === "string" &&
-    typeof record.timestamp === "string" &&
-    (record.kind === "before_update" ||
-      record.kind === "after_update" ||
-      record.kind === "compile_error" ||
-      record.kind === "before_full_reload" ||
-      record.kind === "ws_disconnect" ||
-      record.kind === "ws_connect")
-  );
+  if (
+    typeof record.kind !== "string" ||
+    typeof record.timestamp !== "string" ||
+    (record.kind !== "before_update" &&
+      record.kind !== "after_update" &&
+      record.kind !== "compile_error" &&
+      record.kind !== "before_full_reload" &&
+      record.kind !== "ws_disconnect" &&
+      record.kind !== "ws_connect")
+  ) {
+    return false;
+  }
+  if (record.fileHashes !== undefined) {
+    if (
+      typeof record.fileHashes !== "object" ||
+      record.fileHashes === null ||
+      Array.isArray(record.fileHashes)
+    ) {
+      return false;
+    }
+    for (const [key, val] of Object.entries(
+      record.fileHashes as Record<string, unknown>
+    )) {
+      if (
+        key.trim().length === 0 ||
+        typeof val !== "string" ||
+        !SHA256_HEX_RE.test(val)
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 function readPendingReloadMarker(win: Window): PendingReloadMarker | null {
@@ -445,6 +581,8 @@ function readPendingReloadMarker(win: Window): PendingReloadMarker | null {
             }))
         : undefined;
 
+    const parsedReloadFileHashes = sanitizeFileHashes(rec.reloadFileHashes);
+
     return {
       changeId: rec.changeId,
       tabId: rec.tabId,
@@ -472,6 +610,9 @@ function readPendingReloadMarker(win: Window): PendingReloadMarker | null {
             ),
           }
         : {}),
+      ...(parsedReloadFileHashes
+        ? { reloadFileHashes: parsedReloadFileHashes }
+        : {}),
       ...(parsedExternalSessions && parsedExternalSessions.length > 0
         ? { externalSessions: parsedExternalSessions }
         : {}),
@@ -486,6 +627,7 @@ function writePendingReloadMarker(
   marker: PendingReloadMarker
 ): void {
   try {
+    const safeReloadFileHashes = sanitizeFileHashes(marker.reloadFileHashes);
     // Only non-sensitive reload tracking metadata — NEVER stores any token!
     const safePayload: PendingReloadMarker = {
       changeId: marker.changeId,
@@ -506,6 +648,7 @@ function writePendingReloadMarker(
         ? { preReloadFingerprints: [...marker.preReloadFingerprints] }
         : {}),
       ...(marker.reloadFiles ? { reloadFiles: [...marker.reloadFiles] } : {}),
+      ...(safeReloadFileHashes ? { reloadFileHashes: safeReloadFileHashes } : {}),
       ...(marker.externalSessions && marker.externalSessions.length > 0
         ? {
             externalSessions: marker.externalSessions.map((entry) => ({
@@ -609,10 +752,24 @@ export class RuntimeObserver {
   };
 
   readonly #onHmrEvent = (rawEvent: Event): void => {
-    const detail = (rawEvent as CustomEvent<unknown>).detail;
-    if (!isHmrBridgeEvent(detail)) {
+    const rawDetail = (rawEvent as CustomEvent<unknown>).detail;
+    if (!isHmrBridgeEvent(rawDetail)) {
       return;
     }
+
+    const sanitizedFileHashes = sanitizeFileHashes(rawDetail.fileHashes);
+    const detail: HmrBridgeEvent =
+      rawDetail.fileHashes !== undefined
+        ? (() => {
+            const copy: HmrBridgeEvent = { ...rawDetail };
+            if (sanitizedFileHashes) {
+              copy.fileHashes = sanitizedFileHashes;
+            } else {
+              delete copy.fileHashes;
+            }
+            return copy;
+          })()
+        : rawDetail;
 
     let runtimeEvent: RuntimeEvent | undefined;
 
@@ -667,6 +824,7 @@ export class RuntimeObserver {
           preReloadViewport: preReloadSnapshot.viewport,
           preReloadFingerprints: preReloadSnapshot.existingFingerprints,
           ...(detail.files ? { reloadFiles: detail.files } : {}),
+          ...(sanitizedFileHashes ? { reloadFileHashes: sanitizedFileHashes } : {}),
           ...(trackedExternals.length > 0
             ? { externalSessions: trackedExternals }
             : {}),
@@ -730,6 +888,10 @@ export class RuntimeObserver {
    */
   matchesActiveExpectedFiles(updatedFiles?: readonly string[]): boolean {
     return matchesExpectedHmrFiles(this.#activeExpectedFiles, updatedFiles);
+  }
+
+  collectDomFileHashes(targetFiles: readonly string[]): Record<string, string> {
+    return collectDomLocFileHashes(this.#doc, targetFiles);
   }
 
   get crossedFullReload(): boolean {
@@ -997,6 +1159,10 @@ export class RuntimeObserver {
       ...(options.extraEvents ?? []),
     ];
 
+    const sanitizedAppliedFileHashes = sanitizeFileHashes(
+      options.appliedFileHashes
+    );
+
     return {
       tabId: this.#tabId,
       documentId: this.#documentId,
@@ -1005,6 +1171,9 @@ export class RuntimeObserver {
       updateApplied: options.updateApplied,
       ...(options.appliedFiles !== undefined
         ? { appliedFiles: [...options.appliedFiles] }
+        : {}),
+      ...(sanitizedAppliedFileHashes
+        ? { appliedFileHashes: sanitizedAppliedFileHashes }
         : {}),
       crossedFullReload: options.crossedFullReload ?? this.#crossedFullReload,
       ...(options.pageUnstable !== undefined
@@ -1062,6 +1231,56 @@ export class RuntimeObserver {
       ...(options.extraEvents ?? []),
     ];
 
+    const resolvedHashes: Record<string, string> = {};
+    const coveredNormalizedPaths = new Set<string>();
+    const explicitHashes = sanitizeFileHashes(options.appliedFileHashes);
+    if (explicitHashes) {
+      for (const [key, hash] of Object.entries(explicitHashes)) {
+        resolvedHashes[key] = hash;
+        const parsed = normalizeBrowserHmrPath(key);
+        if (!parsed.isAbsoluteFs && parsed.normalized.length > 0) {
+          coveredNormalizedPaths.add(parsed.normalized);
+        }
+      }
+    }
+
+    // Pure-browser [data-pev-loc] fallback ONLY for explicitly named (non-wildcard)
+    // files in `options.appliedFiles` when the update actually applied (NEVER wildcard "*").
+    if (
+      options.updateApplied &&
+      options.appliedFiles &&
+      options.appliedFiles.length > 0 &&
+      !options.appliedFiles.some((file) => file.trim() === "*")
+    ) {
+      const missingExplicitFiles: string[] = [];
+      for (const rawFile of options.appliedFiles) {
+        const trimmed = rawFile.trim();
+        if (trimmed.length === 0) {
+          continue;
+        }
+        const parsed = normalizeBrowserHmrPath(trimmed);
+        if (
+          !parsed.isAbsoluteFs &&
+          parsed.normalized.length > 0 &&
+          !coveredNormalizedPaths.has(parsed.normalized)
+        ) {
+          missingExplicitFiles.push(parsed.normalized);
+        }
+      }
+      if (missingExplicitFiles.length > 0) {
+        const domHashes = collectDomLocFileHashes(
+          this.#doc,
+          missingExplicitFiles
+        );
+        for (const [file, hash] of Object.entries(domHashes)) {
+          if (!coveredNormalizedPaths.has(file)) {
+            resolvedHashes[file] = hash;
+            coveredNormalizedPaths.add(file);
+          }
+        }
+      }
+    }
+
     return {
       tabId: this.#tabId,
       documentId: this.#documentId,
@@ -1070,6 +1289,9 @@ export class RuntimeObserver {
       updateApplied: options.updateApplied,
       ...(options.appliedFiles !== undefined
         ? { appliedFiles: [...options.appliedFiles] }
+        : {}),
+      ...(Object.keys(resolvedHashes).length > 0
+        ? { appliedFileHashes: resolvedHashes }
         : {}),
       crossedFullReload: options.crossedFullReload ?? false,
       ...(options.pageUnstable !== undefined

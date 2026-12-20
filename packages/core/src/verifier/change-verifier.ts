@@ -1,5 +1,7 @@
 import type {
+  FrontendFileStateIssue,
   IngestedExternalEvidence,
+  ObservationDeliveryFailure,
   RuntimeBaseline,
   RuntimeEvent,
   RuntimeObservation,
@@ -55,7 +57,50 @@ export interface EvaluateVerificationInput {
    * not yet been confirmed by browser HMR observation (v0.3 S2).
    */
   unconfirmedModifiedFiles?: readonly string[];
+  /**
+   * Optional list of watched frontend files whose previously observed content hash no longer
+   * matches live disk (including delayed v1 observations arriving after v2 was saved) (v0.3 S2).
+   */
+  staleObservedFiles?: readonly string[];
+  /**
+   * Optional list of watched frontend file anomalies (deleted, unreadable, uncovered_baseline,
+   * missing_version_binding) that prevent silently returning checks_passed (v0.3 S2).
+   */
+  frontendFileStateIssues?: readonly FrontendFileStateIssue[];
+  /**
+   * Optional active unrecovered permanent observation delivery failure reported by Overlay (v0.3 S5).
+   */
+  deliveryFailure?: ObservationDeliveryFailure;
   now?: () => string;
+}
+
+function cloneDeliveryFailure(
+  failure: ObservationDeliveryFailure
+): ObservationDeliveryFailure {
+  return {
+    ...(failure.verificationId !== undefined
+      ? { verificationId: failure.verificationId }
+      : {}),
+    kind: failure.kind,
+    sequence: { ...failure.sequence },
+    attempts: failure.attempts,
+    reason: failure.reason,
+    failedAt: failure.failedAt,
+  };
+}
+
+function formatDeliveryFailureSummary(
+  failure: ObservationDeliveryFailure
+): string {
+  const seq = `(${failure.sequence.documentGeneration},${failure.sequence.updateRound},${failure.sequence.eventSeq})`;
+  return `Browser observation delivery permanently failed (${failure.kind}, seq=${seq}, attempts=${failure.attempts}): ${failure.reason}`;
+}
+
+function formatFrontendFileStateIssuesSummary(
+  issues: readonly FrontendFileStateIssue[]
+): string {
+  const formatted = issues.map((issue) => `${issue.file} [${issue.kind}]`);
+  return `Frontend file verification is inconclusive due to watched file state issue(s): ${formatted.join(", ")}.`;
 }
 
 function diffObservedEvents(
@@ -339,6 +384,15 @@ export class ChangeVerifier {
 
   evaluate(input: EvaluateVerificationInput): VerificationEvidence {
     const raw = this.evaluateCore(input);
+    const deliveryFailure =
+      raw.deliveryFailure ??
+      (input.deliveryFailure
+        ? cloneDeliveryFailure(input.deliveryFailure)
+        : undefined);
+    const enrichedRaw: VerificationEvidence =
+      deliveryFailure && !raw.deliveryFailure
+        ? { ...raw, deliveryFailure }
+        : raw;
     const origin = input.origin ?? "pev_fast_path";
     const externalEvidence = this.externalEvidences.get(input.changeId);
     const invariants = this.registeredInvariants.get(input.changeId);
@@ -346,8 +400,8 @@ export class ChangeVerifier {
     const plan = this.verificationPlans.get(input.changeId);
 
     return {
-      ...raw,
-      summaryDimensions: buildMultiDimensionalSummary(raw, {
+      ...enrichedRaw,
+      summaryDimensions: buildMultiDimensionalSummary(enrichedRaw, {
         origin,
         ...(externalEvidence ? { externalEvidence } : {}),
         ...(invariants ? { invariants } : {}),
@@ -362,6 +416,7 @@ export class ChangeVerifier {
         ...(input.driftedFiles !== undefined
           ? { driftedFiles: input.driftedFiles }
           : {}),
+        ...(deliveryFailure ? { deliveryFailure } : {}),
       }),
     };
   }
@@ -371,10 +426,13 @@ export class ChangeVerifier {
     const observedAt = input.observation?.observedAt ?? now();
     const baseline = this.baselines.get(input.changeId);
 
-    // Preserve already-recorded (baseline + observation) browser evidence even if the tab heartbeat
-    // later expires (e.g. >30s TTL while backend tests run) so confirmed checks_passed or
-    // regression_detected evidence is never lost.
-    if (input.connectedTabIds.length === 0 && !(baseline && input.observation)) {
+    // Preserve already-recorded (baseline + observation/deliveryFailure) browser evidence even if
+    // the tab heartbeat later expires (e.g. >30s TTL while backend tests run) so confirmed checks_passed,
+    // regression_detected, or permanent delivery failure evidence is never lost.
+    if (
+      input.connectedTabIds.length === 0 &&
+      !(baseline && (input.observation || input.deliveryFailure))
+    ) {
       return {
         changeId: input.changeId,
         status: "no_browser_connected",
@@ -403,7 +461,8 @@ export class ChangeVerifier {
     if (
       resolvedTabId &&
       !input.connectedTabIds.includes(resolvedTabId) &&
-      !input.observation
+      !input.observation &&
+      !input.deliveryFailure
     ) {
       return {
         changeId: input.changeId,
@@ -419,6 +478,49 @@ export class ChangeVerifier {
 
     const obs = input.observation;
     if (!obs) {
+      if (input.deliveryFailure) {
+        return {
+          changeId: input.changeId,
+          status: "inconclusive",
+          tabId: resolvedTabId ?? input.connectedTabIds[0],
+          documentId: baseline?.documentId,
+          crossedFullReload: false,
+          newErrors: [],
+          suspectedLayoutAnomalies: [],
+          deliveryFailure: cloneDeliveryFailure(input.deliveryFailure),
+          ...(input.frontendFileStateIssues &&
+          input.frontendFileStateIssues.length > 0
+            ? {
+                frontendFileStateIssues: input.frontendFileStateIssues.map(
+                  (issue) => ({ ...issue })
+                ),
+              }
+            : {}),
+          summary: formatDeliveryFailureSummary(input.deliveryFailure),
+          observedAt: input.deliveryFailure.failedAt || observedAt,
+        };
+      }
+      const blockingPreObsIssues = (input.frontendFileStateIssues ?? []).filter(
+        (issue) => issue.kind === "deleted" || issue.kind === "unreadable"
+      );
+      if (blockingPreObsIssues.length > 0) {
+        return {
+          changeId: input.changeId,
+          status: "inconclusive",
+          tabId: resolvedTabId ?? input.connectedTabIds[0],
+          documentId: baseline?.documentId,
+          crossedFullReload: false,
+          newErrors: [],
+          suspectedLayoutAnomalies: [],
+          frontendFileStateIssues: input.frontendFileStateIssues!.map(
+            (issue) => ({ ...issue })
+          ),
+          summary: formatFrontendFileStateIssuesSummary(
+            input.frontendFileStateIssues!
+          ),
+          observedAt,
+        };
+      }
       return {
         changeId: input.changeId,
         status: "waiting_for_runtime",
@@ -744,6 +846,71 @@ export class ChangeVerifier {
         newErrors: [],
         suspectedLayoutAnomalies: [],
         summary: attribution.reason,
+        observedAt,
+      };
+    }
+
+    if (
+      input.frontendFileStateIssues &&
+      input.frontendFileStateIssues.length > 0
+    ) {
+      const hasMissingVersionBinding = input.frontendFileStateIssues.some(
+        (issue) => issue.kind === "missing_version_binding"
+      );
+      return {
+        changeId: input.changeId,
+        status: "inconclusive",
+        tabId: obs.tabId,
+        documentId: obs.documentId,
+        crossedFullReload,
+        fileAttribution: hasMissingVersionBinding
+          ? "missing_version_binding"
+          : attribution.status,
+        newErrors: [],
+        suspectedLayoutAnomalies: [],
+        frontendFileStateIssues: input.frontendFileStateIssues.map((issue) => ({
+          ...issue,
+        })),
+        ...(input.deliveryFailure
+          ? { deliveryFailure: cloneDeliveryFailure(input.deliveryFailure) }
+          : {}),
+        summary: formatFrontendFileStateIssuesSummary(
+          input.frontendFileStateIssues
+        ),
+        observedAt,
+      };
+    }
+
+    if (input.staleObservedFiles && input.staleObservedFiles.length > 0) {
+      return {
+        changeId: input.changeId,
+        status: "inconclusive",
+        tabId: obs.tabId,
+        documentId: obs.documentId,
+        crossedFullReload,
+        fileAttribution: attribution.status,
+        newErrors: [],
+        suspectedLayoutAnomalies: [],
+        ...(input.deliveryFailure
+          ? { deliveryFailure: cloneDeliveryFailure(input.deliveryFailure) }
+          : {}),
+        summary: `Observed browser runtime version is stale relative to live disk for file(s): ${input.staleObservedFiles.join(", ")}.`,
+        observedAt,
+      };
+    }
+
+    if (input.deliveryFailure) {
+      return {
+        changeId: input.changeId,
+        status: "inconclusive",
+        tabId: obs.tabId,
+        documentId: obs.documentId,
+        crossedFullReload,
+        fileAttribution: attribution.status,
+        newErrors: [],
+        suspectedLayoutAnomalies: [],
+        deliveryFailure: cloneDeliveryFailure(input.deliveryFailure),
+        summary: formatDeliveryFailureSummary(input.deliveryFailure),
         observedAt,
       };
     }

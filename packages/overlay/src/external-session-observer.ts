@@ -1,6 +1,8 @@
 import type {
   ExternalBrowserBaselineStatus,
   HmrBridgeEvent,
+  ObservationDeliveryFailure,
+  ObservationDeliveryFailureKind,
   ObservationSequence,
   PendingExternalVerificationSession,
   RuntimeEvent,
@@ -9,10 +11,13 @@ import type {
 import { PevApiError, type PevApiClient } from "./api-client.js";
 import {
   matchesExpectedHmrFiles,
+  sanitizeFileHashes,
   type PendingReloadMarker,
   type PreUpdateBaselineSnapshot,
   type RuntimeObserver,
 } from "./runtime-observer.js";
+
+export type { ObservationDeliveryFailure, ObservationDeliveryFailureKind };
 
 const MAX_BUFFERED_HMR_EVENTS = 16;
 const BUFFERED_HMR_TTL_MS = 30_000;
@@ -28,6 +33,7 @@ interface BufferedHmrEvent {
   timestamp: string;
   timestampMs: number;
   files?: string[];
+  fileHashes?: Record<string, string>;
   beforeUpdateSeq: number;
   preUpdateSnapshot: PreUpdateBaselineSnapshot;
 }
@@ -43,7 +49,10 @@ interface PendingObservationDelivery {
   lastError?: string;
 }
 
-export interface ExternalSessionDeliveryFailure {
+export interface ExternalSessionDeliveryFailure
+  extends ObservationDeliveryFailure {
+  readonly verificationId: string;
+  readonly kind: ObservationDeliveryFailureKind;
   readonly sequence: ObservationSequence;
   readonly attempts: number;
   readonly reason: string;
@@ -77,6 +86,7 @@ interface TrackedExternalSession {
   /** Event sequence captured right before the latest matching HMR update. */
   lastRoundStartSeq: number;
   lastMatchedAppliedFiles?: string[];
+  lastMatchedAppliedFileHashes?: Record<string, string>;
   observedCrossedFullReload: boolean;
   /** Highest buffered HMR event seqId already enqueued into pendingDeliveries. */
   lastEnqueuedEventSeqId: number;
@@ -87,6 +97,12 @@ interface TrackedExternalSession {
   drainPromise: Promise<void> | null;
   lastConfirmedSequence?: ObservationSequence;
   permanentFailure?: ExternalSessionDeliveryFailure;
+  permanentFailureReported: boolean;
+}
+
+export interface ExternalSessionDeliveryStateChange {
+  hasUnreportedFailure: boolean;
+  activeFailures: ObservationDeliveryFailure[];
 }
 
 export interface ExternalSessionObserverDeps {
@@ -100,6 +116,97 @@ export interface ExternalSessionObserverDeps {
   maxPendingDeliveriesPerSession?: number;
   /** Maximum lifetime (ms) of a queued unconfirmed observation before expiry cleanup (default 60000). */
   pendingDeliveryTtlMs?: number;
+  /** Optional notification hook invoked whenever a permanent delivery failure is recorded or cleared (S5). */
+  onDeliveryStateChange?: (state: ExternalSessionDeliveryStateChange) => void;
+}
+
+function compareObservationSequence(
+  a: ObservationSequence,
+  b: ObservationSequence
+): number {
+  if (a.documentGeneration !== b.documentGeneration) {
+    return a.documentGeneration - b.documentGeneration;
+  }
+  if (a.updateRound !== b.updateRound) {
+    return a.updateRound - b.updateRound;
+  }
+  return a.eventSeq - b.eventSeq;
+}
+
+function cloneDeliveryFailure(
+  failure: ExternalSessionDeliveryFailure
+): ExternalSessionDeliveryFailure {
+  return {
+    verificationId: failure.verificationId,
+    kind: failure.kind,
+    sequence: { ...failure.sequence },
+    attempts: failure.attempts,
+    reason: failure.reason,
+    failedAt: failure.failedAt,
+  };
+}
+
+function isSameDeliveryFailure(
+  a: ObservationDeliveryFailure,
+  b: ObservationDeliveryFailure
+): boolean {
+  return (
+    a.verificationId === b.verificationId &&
+    a.kind === b.kind &&
+    a.attempts === b.attempts &&
+    a.failedAt === b.failedAt &&
+    a.reason === b.reason &&
+    a.sequence.documentGeneration === b.sequence.documentGeneration &&
+    a.sequence.updateRound === b.sequence.updateRound &&
+    a.sequence.eventSeq === b.sequence.eventSeq
+  );
+}
+
+function normalizeHashLookupKey(rawKey: string): {
+  isAbsoluteFs: boolean;
+  normalized: string;
+} {
+  const withoutQuery = (rawKey.split(/[?#]/, 1)[0] ?? rawKey)
+    .replaceAll("\\", "/")
+    .trim();
+  if (withoutQuery.startsWith("/@fs/") || /^[A-Za-z]:\//.test(withoutQuery)) {
+    return { isAbsoluteFs: true, normalized: withoutQuery };
+  }
+  return {
+    isAbsoluteFs: false,
+    normalized: withoutQuery.replace(/^\.\//, "").replace(/^\/+/, ""),
+  };
+}
+
+function mergeReloadFileHashesWithDomPrecedence(
+  markerHashes: Record<string, string> | undefined,
+  domHashes: Record<string, string>
+): Record<string, string> | undefined {
+  const baseHashes = sanitizeFileHashes(markerHashes);
+  const domEntries = Object.entries(domHashes);
+  if (!baseHashes && domEntries.length === 0) {
+    return undefined;
+  }
+
+  const merged: Record<string, string> = {};
+  const domNormalizedKeys = new Set(domEntries.map(([file]) => file));
+
+  if (baseHashes) {
+    for (const [key, hash] of Object.entries(baseHashes)) {
+      const parsed = normalizeHashLookupKey(key);
+      if (!parsed.isAbsoluteFs && domNormalizedKeys.has(parsed.normalized)) {
+        // Fresh post-reload DOM [data-pev-loc] hash supersedes pre-reload marker hash
+        continue;
+      }
+      merged[key] = hash;
+    }
+  }
+
+  for (const [file, hash] of domEntries) {
+    merged[file] = hash;
+  }
+
+  return Object.keys(merged).length > 0 ? merged : undefined;
 }
 
 function parseIsoMs(iso: string): number {
@@ -171,6 +278,9 @@ export class ExternalSessionObserver {
   readonly #maxDeliveryRetries: number;
   readonly #maxPendingDeliveriesPerSession: number;
   readonly #pendingDeliveryTtlMs: number;
+  readonly #onDeliveryStateChange:
+    | ((state: ExternalSessionDeliveryStateChange) => void)
+    | undefined;
 
   readonly #sessions = new Map<string, TrackedExternalSession>();
   readonly #recentHmrEvents: BufferedHmrEvent[] = [];
@@ -207,10 +317,48 @@ export class ExternalSessionObserver {
       1_000,
       Math.floor(deps.pendingDeliveryTtlMs ?? DEFAULT_PENDING_DELIVERY_TTL_MS)
     );
+    this.#onDeliveryStateChange = deps.onDeliveryStateChange;
   }
 
   getTrackedSessionIds(): string[] {
     return Array.from(this.#sessions.keys());
+  }
+
+  getActiveDeliveryFailures(): ObservationDeliveryFailure[] {
+    const out: ObservationDeliveryFailure[] = [];
+    for (const entry of this.#sessions.values()) {
+      if (entry.permanentFailure) {
+        out.push(cloneDeliveryFailure(entry.permanentFailure));
+      }
+    }
+    return out;
+  }
+
+  getUnreportedDeliveryFailures(): ObservationDeliveryFailure[] {
+    const out: ObservationDeliveryFailure[] = [];
+    for (const entry of this.#sessions.values()) {
+      if (entry.permanentFailure && !entry.permanentFailureReported) {
+        out.push(cloneDeliveryFailure(entry.permanentFailure));
+      }
+    }
+    return out;
+  }
+
+  markDeliveryFailuresReported(
+    failures: readonly ObservationDeliveryFailure[]
+  ): void {
+    for (const reported of failures) {
+      if (!reported.verificationId) {
+        continue;
+      }
+      const entry = this.#sessions.get(reported.verificationId);
+      if (
+        entry?.permanentFailure &&
+        isSameDeliveryFailure(entry.permanentFailure, reported)
+      ) {
+        entry.permanentFailureReported = true;
+      }
+    }
   }
 
   getSessionDeliveryState(
@@ -228,10 +376,7 @@ export class ExternalSessionObserver {
         : {}),
       ...(entry.permanentFailure
         ? {
-            permanentFailure: {
-              ...entry.permanentFailure,
-              sequence: { ...entry.permanentFailure.sequence },
-            },
+            permanentFailure: cloneDeliveryFailure(entry.permanentFailure),
           }
         : {}),
     };
@@ -290,6 +435,7 @@ export class ExternalSessionObserver {
           reportedErrorFingerprints: new Set<string>(),
           pendingDeliveries: [],
           drainPromise: null,
+          permanentFailureReported: false,
         };
         this.#sessions.set(item.verificationId, entry);
       } else {
@@ -315,14 +461,23 @@ export class ExternalSessionObserver {
       tasks.push(this.#reconcileSession(entry));
     }
 
+    let removedAnyFailure = false;
     for (const existingId of Array.from(this.#sessions.keys())) {
       if (!activeIds.has(existingId)) {
+        const removed = this.#sessions.get(existingId);
+        if (removed?.permanentFailure) {
+          removedAnyFailure = true;
+        }
         this.#sessions.delete(existingId);
         this.#pendingErrorFlushIds.delete(existingId);
         this.#reloadedSessionIds.delete(existingId);
         this.#enqueuedReloadSessionIds.delete(existingId);
         this.#runtimeObserver.untrackExternalSession(existingId);
       }
+    }
+
+    if (removedAnyFailure) {
+      this.#notifyDeliveryStateChange();
     }
 
     if (tasks.length > 0) {
@@ -356,6 +511,7 @@ export class ExternalSessionObserver {
         : event.files
           ? [...event.files]
           : undefined;
+    const eventFileHashes = sanitizeFileHashes(event.fileHashes);
     const snapshot =
       preUpdateSnapshot ?? this.#runtimeObserver.captureSnapshot(eventFiles);
     const beforeUpdateSeq = snapshot.eventSeq;
@@ -367,6 +523,7 @@ export class ExternalSessionObserver {
       timestamp,
       timestampMs,
       ...(eventFiles ? { files: eventFiles } : {}),
+      ...(eventFileHashes ? { fileHashes: { ...eventFileHashes } } : {}),
       beforeUpdateSeq,
       preUpdateSnapshot: snapshot,
     };
@@ -534,15 +691,35 @@ export class ExternalSessionObserver {
       }
       entry.reportedErrorFingerprints.clear();
 
+      // S2 + S3: ONLY collect/merge version hashes on targeted (non-wildcard) full reloads.
+      // Freshly rendered post-reload DOM [data-pev-loc] hashes take precedence over pre-reload marker hashes.
+      const isTargetedReload =
+        hasSpecificFiles(marker.reloadFiles) &&
+        !marker.reloadFiles.some((file) => file.trim() === "*");
+      const reloadAppliedFileHashes = isTargetedReload
+        ? mergeReloadFileHashesWithDomPrecedence(
+            marker.reloadFileHashes,
+            this.#runtimeObserver.collectDomFileHashes(marker.reloadFiles!)
+          )
+        : undefined;
+
       const observation = this.#runtimeObserver.buildExternalObservation({
         changeId: entry.verificationId,
         updateApplied: true,
         ...(marker.reloadFiles !== undefined
           ? { appliedFiles: marker.reloadFiles }
           : {}),
+        ...(reloadAppliedFileHashes
+          ? { appliedFileHashes: reloadAppliedFileHashes }
+          : {}),
         crossedFullReload: true,
         sequence,
       });
+      if (observation.appliedFileHashes) {
+        entry.lastMatchedAppliedFileHashes = { ...observation.appliedFileHashes };
+      } else {
+        delete entry.lastMatchedAppliedFileHashes;
+      }
 
       this.#enqueuedReloadSessionIds.add(entry.verificationId);
       this.#enqueueDelivery(entry, {
@@ -714,6 +891,9 @@ export class ExternalSessionObserver {
       changeId: entry.verificationId,
       updateApplied: true,
       ...(buffered.files !== undefined ? { appliedFiles: buffered.files } : {}),
+      ...(buffered.fileHashes !== undefined
+        ? { appliedFileHashes: buffered.fileHashes }
+        : {}),
       crossedFullReload: false,
       excludeCompileErrorsAtOrBeforeSeq: buffered.beforeUpdateSeq,
       ...(isSubsequentRound
@@ -721,6 +901,11 @@ export class ExternalSessionObserver {
         : {}),
       sequence,
     });
+    if (observation.appliedFileHashes) {
+      entry.lastMatchedAppliedFileHashes = { ...observation.appliedFileHashes };
+    } else {
+      delete entry.lastMatchedAppliedFileHashes;
+    }
     this.#enqueueDelivery(entry, {
       observation,
       sequence,
@@ -755,6 +940,9 @@ export class ExternalSessionObserver {
         ...(entry.lastMatchedAppliedFiles !== undefined
           ? { appliedFiles: entry.lastMatchedAppliedFiles }
           : {}),
+        ...(entry.lastMatchedAppliedFileHashes !== undefined
+          ? { appliedFileHashes: entry.lastMatchedAppliedFileHashes }
+          : {}),
         crossedFullReload: entry.observedCrossedFullReload,
         excludeCompileErrorsAtOrBeforeSeq: entry.lastRoundStartSeq,
         ...(isSubsequentRound
@@ -769,6 +957,37 @@ export class ExternalSessionObserver {
       });
       await this.#drainPendingDeliveries(entry);
     }
+  }
+
+  #setPermanentFailure(
+    entry: TrackedExternalSession,
+    failure: Omit<ExternalSessionDeliveryFailure, "verificationId">,
+    notify = true
+  ): void {
+    entry.permanentFailure = {
+      verificationId: entry.verificationId,
+      kind: failure.kind,
+      sequence: { ...failure.sequence },
+      attempts: failure.attempts,
+      reason: failure.reason,
+      failedAt: failure.failedAt,
+    };
+    entry.permanentFailureReported = false;
+    if (notify) {
+      this.#notifyDeliveryStateChange();
+    }
+  }
+
+  #notifyDeliveryStateChange(): void {
+    if (!this.#onDeliveryStateChange || this.#disposed) {
+      return;
+    }
+    const activeFailures = this.getActiveDeliveryFailures();
+    const hasUnreportedFailure = this.getUnreportedDeliveryFailures().length > 0;
+    this.#onDeliveryStateChange({
+      hasUnreportedFailure,
+      activeFailures,
+    });
   }
 
   #enqueueDelivery(
@@ -796,6 +1015,7 @@ export class ExternalSessionObserver {
     };
 
     entry.pendingDeliveries.push(delivery);
+    let evictedAny = false;
     while (
       entry.pendingDeliveries.length > this.#maxPendingDeliveriesPerSession
     ) {
@@ -803,12 +1023,22 @@ export class ExternalSessionObserver {
       if (dropped.marksReloadReplayed) {
         this.#enqueuedReloadSessionIds.delete(entry.verificationId);
       }
-      entry.permanentFailure = {
-        sequence: { ...dropped.sequence },
-        attempts: dropped.attempts,
-        reason: "Pending observation queue capacity exceeded; oldest unconfirmed snapshot evicted.",
-        failedAt: new Date(nowMs).toISOString(),
-      };
+      this.#setPermanentFailure(
+        entry,
+        {
+          kind: "queue_capacity_evicted",
+          sequence: dropped.sequence,
+          attempts: dropped.attempts,
+          reason:
+            "Pending observation queue capacity exceeded; oldest unconfirmed snapshot evicted.",
+          failedAt: new Date(nowMs).toISOString(),
+        },
+        false
+      );
+      evictedAny = true;
+    }
+    if (evictedAny) {
+      this.#notifyDeliveryStateChange();
     }
   }
 
@@ -817,24 +1047,34 @@ export class ExternalSessionObserver {
     nowMs: number = Date.now()
   ): void {
     const remaining: PendingObservationDelivery[] = [];
+    let expiredAny = false;
     for (const item of entry.pendingDeliveries) {
       if (nowMs >= item.expiresAtMs) {
         if (item.marksReloadReplayed) {
           this.#enqueuedReloadSessionIds.delete(entry.verificationId);
         }
-        entry.permanentFailure = {
-          sequence: { ...item.sequence },
-          attempts: item.attempts,
-          reason:
-            item.lastError ??
-            "Pending observation expired before Daemon confirmation.",
-          failedAt: new Date(nowMs).toISOString(),
-        };
+        this.#setPermanentFailure(
+          entry,
+          {
+            kind: "ttl_expired",
+            sequence: item.sequence,
+            attempts: item.attempts,
+            reason:
+              item.lastError ??
+              "Pending observation expired before Daemon confirmation.",
+            failedAt: new Date(nowMs).toISOString(),
+          },
+          false
+        );
+        expiredAny = true;
       } else {
         remaining.push(item);
       }
     }
     entry.pendingDeliveries = remaining;
+    if (expiredAny) {
+      this.#notifyDeliveryStateChange();
+    }
   }
 
   async #drainPendingDeliveries(entry: TrackedExternalSession): Promise<void> {
@@ -863,7 +1103,7 @@ export class ExternalSessionObserver {
           current.preUpdateSnapshot
         );
         if (!baselineOk || this.#disposed || entry.rejected) {
-          if (!entry.rejected) {
+          if (!this.#disposed && !entry.rejected) {
             current.attempts += 1;
             current.lastError = "Baseline handshake failed temporarily.";
             if (current.attempts >= this.#maxDeliveryRetries) {
@@ -871,12 +1111,13 @@ export class ExternalSessionObserver {
               if (current.marksReloadReplayed) {
                 this.#enqueuedReloadSessionIds.delete(entry.verificationId);
               }
-              entry.permanentFailure = {
-                sequence: { ...current.sequence },
+              this.#setPermanentFailure(entry, {
+                kind: "retries_exhausted",
+                sequence: current.sequence,
                 attempts: current.attempts,
                 reason: current.lastError,
                 failedAt: new Date().toISOString(),
-              };
+              });
               continue;
             }
           }
@@ -890,6 +1131,17 @@ export class ExternalSessionObserver {
           entry.lastConfirmedSequence = { ...current.sequence };
           if (current.marksReloadReplayed) {
             this.#reloadedSessionIds.add(entry.verificationId);
+          }
+          if (
+            entry.permanentFailure &&
+            compareObservationSequence(
+              current.sequence,
+              entry.permanentFailure.sequence
+            ) > 0
+          ) {
+            delete entry.permanentFailure;
+            entry.permanentFailureReported = false;
+            this.#notifyDeliveryStateChange();
           }
           continue;
         }
@@ -906,12 +1158,13 @@ export class ExternalSessionObserver {
           if (current.marksReloadReplayed) {
             this.#enqueuedReloadSessionIds.delete(entry.verificationId);
           }
-          entry.permanentFailure = {
-            sequence: { ...current.sequence },
+          this.#setPermanentFailure(entry, {
+            kind: "retries_exhausted",
+            sequence: current.sequence,
             attempts: current.attempts,
             reason: result.reason,
             failedAt: new Date().toISOString(),
-          };
+          });
           continue;
         }
         break;

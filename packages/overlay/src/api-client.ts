@@ -2,6 +2,7 @@ import type {
   ApplyPlanResult,
   EditOperationPayload,
   EditPlan,
+  ObservationDeliveryFailure,
   PlanResult,
   RuntimeBaseline,
   RuntimeInstance,
@@ -38,6 +39,7 @@ export interface TabHeartbeatRequest {
   documentId: string;
   pageGeneration: number;
   url: string;
+  deliveryFailures?: ObservationDeliveryFailure[];
 }
 
 export interface VerifyBaselineResponse {
@@ -83,6 +85,8 @@ export interface JournalResponse {
 export interface VerifyObservationResponse {
   ok: true;
   evidence: VerificationEvidence;
+  accepted?: boolean;
+  rejectionReason?: string;
 }
 
 export interface VerifyStatusResponse {
@@ -315,10 +319,19 @@ export class PevApiClient {
   }
 
   async heartbeatTab(input: TabHeartbeatRequest): Promise<TabHeartbeatResponse> {
+    const payload: TabHeartbeatRequest = {
+      tabId: input.tabId,
+      documentId: input.documentId,
+      pageGeneration: input.pageGeneration,
+      url: input.url,
+      ...(input.deliveryFailures && input.deliveryFailures.length > 0
+        ? { deliveryFailures: input.deliveryFailures }
+        : {}),
+    };
     const { response, data } = await this.#authenticatedFetch(
       "POST",
       "/tabs/heartbeat",
-      input
+      payload
     );
     return this.#assertOkResponse<TabHeartbeatResponse>(
       response,

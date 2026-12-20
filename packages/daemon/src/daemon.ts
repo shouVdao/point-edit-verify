@@ -498,6 +498,12 @@ export class PevDaemon implements DaemonServerController {
 
   heartbeatTab(input: TabHeartbeatInput): TabHeartbeatResponse {
     const base = this.tabRegistry.heartbeatTab(input);
+    if (input.deliveryFailures && input.deliveryFailures.length > 0) {
+      this.sessionStore.recordDeliveryFailures(
+        input.tabId,
+        input.deliveryFailures
+      );
+    }
     const pendingExternalSessions =
       this.sessionStore.getPendingExternalSessionsForTab(input.tabId);
     return pendingExternalSessions.length > 0
@@ -550,28 +556,51 @@ export class PevDaemon implements DaemonServerController {
     changeId: string,
     observation: RuntimeObservation
   ): VerificationEvidence {
-    const { accepted } = this.sessionStore.trySetObservation(
+    return this.observeVerificationWithResult(changeId, observation).evidence;
+  }
+
+  observeVerificationWithResult(
+    changeId: string,
+    observation: RuntimeObservation
+  ): {
+    accepted: boolean;
+    rejectionReason?: string;
+    evidence: VerificationEvidence;
+  } {
+    const { accepted, reason } = this.sessionStore.trySetObservation(
       changeId,
       observation
     );
     if (!accepted) {
-      return this.getVerificationEvidence(changeId);
+      return {
+        accepted: false,
+        ...(reason !== undefined ? { rejectionReason: reason } : {}),
+        evidence: this.getVerificationEvidence(changeId),
+      };
     }
-    const rawEvidence = this.sessionStore.evaluateVerification({
+    const rawIncoming = this.sessionStore.evaluateRawIncomingObservation(
       changeId,
-      connectedTabIds: this.getConnectedTabIds(),
-      skipUnconfirmedFrontendCheck: true,
-    });
+      observation
+    );
+    if (rawIncoming.status === "regression_detected") {
+      this.sessionStore.clearSupersededDeliveryFailure(
+        changeId,
+        observation.sequence
+      );
+    }
     this.sessionStore.snapshotObservedFrontendHashes(
       changeId,
       observation,
-      rawEvidence
+      rawIncoming
     );
     const evidence = this.getVerificationEvidence(changeId);
     if (evidence.status !== "waiting_for_runtime") {
       this.sessionStore.cancelHmrTimer(changeId);
     }
-    return evidence;
+    return {
+      accepted: true,
+      evidence,
+    };
   }
 
   getSessionStoreStats(): VerificationSessionStoreStats {

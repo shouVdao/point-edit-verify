@@ -11,6 +11,7 @@ export {
   HMR_BRIDGE_PUBLIC_PATH,
   HMR_BRIDGE_READY_EVENT_NAME,
   HMR_BRIDGE_VIRTUAL_ID,
+  HMR_FILE_VERSIONS_EVENT,
   generateHmrBridgeCode,
 } from "./hmr-bridge.js";
 

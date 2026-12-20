@@ -1,16 +1,46 @@
 import type {
   HmrBridgeEvent,
+  ObservationDeliveryFailure,
   RuntimeEvent,
   TransactionJournalEntry,
 } from "@pev/protocol";
 import type { PevApiClient } from "./api-client.js";
 import type { ConnectionState, CrashRescueBar } from "./crash-rescue.js";
-import { ExternalSessionObserver } from "./external-session-observer.js";
+import {
+  ExternalSessionObserver,
+  type ExternalSessionObserverDeps,
+} from "./external-session-observer.js";
 import {
   resolveUndoableChangeId,
   type OverlayState,
 } from "./overlay-state.js";
 import type { PendingReloadMarker, RuntimeObserver } from "./runtime-observer.js";
+
+function sameDeliveryFailureList(
+  a: readonly ObservationDeliveryFailure[],
+  b: readonly ObservationDeliveryFailure[]
+): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i]!;
+    const right = b[i]!;
+    if (
+      left.verificationId !== right.verificationId ||
+      left.kind !== right.kind ||
+      left.attempts !== right.attempts ||
+      left.failedAt !== right.failedAt ||
+      left.reason !== right.reason ||
+      left.sequence.documentGeneration !== right.sequence.documentGeneration ||
+      left.sequence.updateRound !== right.sequence.updateRound ||
+      left.sequence.eventSeq !== right.sequence.eventSeq
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /** Everything the session-sync loop needs from the overlay shell. */
 export interface OverlaySessionSyncDeps {
@@ -21,6 +51,13 @@ export interface OverlaySessionSyncDeps {
   state: OverlayState;
   heartbeatIntervalMs: number;
   hmrTimeoutMs: number;
+  externalObserverOptions?: Pick<
+    ExternalSessionObserverDeps,
+    | "runtimeErrorDebounceMs"
+    | "maxDeliveryRetries"
+    | "maxPendingDeliveriesPerSession"
+    | "pendingDeliveryTtlMs"
+  >;
   setConnectionState(state: ConnectionState): void;
   setDrawerOpen(open: boolean): void;
   renderDrawer(): void;
@@ -55,6 +92,16 @@ export class OverlaySessionSync {
     this.#externalObserver = new ExternalSessionObserver({
       apiClient: deps.apiClient,
       runtimeObserver: deps.runtimeObserver,
+      ...(deps.externalObserverOptions ?? {}),
+      onDeliveryStateChange: ({ hasUnreportedFailure, activeFailures }) => {
+        this.#state.externalDeliveryFailures = activeFailures;
+        this.#renderDrawer();
+        if (hasUnreportedFailure && this.#apiClient.isBootstrapped) {
+          void this.#sendHeartbeat({ followUpIfInFlight: true }).catch(() => {
+            // Transient heartbeat error will retry next cycle
+          });
+        }
+      },
     });
     this.#state = deps.state;
     this.#heartbeatIntervalMs = deps.heartbeatIntervalMs;
@@ -132,16 +179,31 @@ export class OverlaySessionSync {
     }
 
     const run = async (): Promise<void> => {
+      const unreported = this.#externalObserver.getUnreportedDeliveryFailures();
       const response = await this.#apiClient.heartbeatTab({
         tabId: this.#runtimeObserver.tabId,
         documentId: this.#runtimeObserver.documentId,
         pageGeneration: this.#runtimeObserver.pageGeneration,
         url: this.#win.location?.href ?? "",
+        ...(unreported.length > 0 ? { deliveryFailures: unreported } : {}),
       });
+      if (unreported.length > 0) {
+        this.#externalObserver.markDeliveryFailuresReported(unreported);
+      }
       this.#setConnectionState("connected");
       await this.#externalObserver.syncFromHeartbeat(
         response.pendingExternalSessions
       );
+      const latestFailures = this.#externalObserver.getActiveDeliveryFailures();
+      if (
+        !sameDeliveryFailureList(
+          this.#state.externalDeliveryFailures,
+          latestFailures
+        )
+      ) {
+        this.#state.externalDeliveryFailures = latestFailures;
+        this.#renderDrawer();
+      }
     };
 
     const promise = run().finally(() => {
@@ -274,6 +336,9 @@ export class OverlaySessionSync {
             changeId: activeChangeId,
             updateApplied: true,
             ...(event.files !== undefined ? { appliedFiles: event.files } : {}),
+            ...(event.fileHashes !== undefined
+              ? { appliedFileHashes: event.fileHashes }
+              : {}),
             targetElement: this.#state.inspected?.element ?? null,
           });
           void this.#submitObservation(activeChangeId, observation);
@@ -311,6 +376,7 @@ export class OverlaySessionSync {
     this.clearHmrTimeout();
     this.#resyncHeartbeatRequested = false;
     this.#externalObserver.dispose();
+    this.#state.externalDeliveryFailures = [];
     if (this.#state.heartbeatTimer !== null) {
       clearInterval(this.#state.heartbeatTimer);
       this.#state.heartbeatTimer = null;

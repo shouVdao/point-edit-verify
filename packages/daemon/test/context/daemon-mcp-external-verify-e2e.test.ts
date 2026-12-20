@@ -22,7 +22,10 @@ import {
   createContextRouterTestHarness,
   makeInstance,
 } from "../fixtures/context-router-harness.js";
-import { captureTestBrowserBaseline } from "../fixtures/m1-checkout-harness.js";
+import {
+  captureTestBrowserBaseline,
+  readTestFileHashes,
+} from "../fixtures/m1-checkout-harness.js";
 
 const { activeDaemons, makeTempDir, cleanup } = createContextRouterTestHarness();
 afterEach(cleanup);
@@ -278,6 +281,9 @@ describe("v0.2 Gate 2 & Gate 3: ContextRouter (.agent/skill), Symlink/Worktree S
           observedAt: new Date().toISOString(),
           updateApplied: true,
           appliedFiles: ["/src/features/checkout/PayButton.tsx?t=2"],
+          appliedFileHashes: readTestFileHashes(projectRoot, [
+            "src/features/checkout/PayButton.tsx",
+          ]),
           crossedFullReload: false,
           sequence: { documentGeneration: 1, updateRound: 2, eventSeq: 0 },
           events: [],

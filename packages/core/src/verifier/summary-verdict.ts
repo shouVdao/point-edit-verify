@@ -2,6 +2,7 @@ import type {
   DimensionCheckState,
   IngestedExternalEvidence,
   MultiDimensionalVerificationSummary,
+  ObservationDeliveryFailure,
   OverallVerificationVerdict,
   VerifiableInvariantRef,
   VerificationDimensionKind,
@@ -42,6 +43,8 @@ export interface BuildMultiDimensionalSummaryOptions {
   sessionInvalidation?: SessionInvalidationState;
   /** Optional project-relative files detected as drifted since prior passing evidence was recorded. */
   driftedFiles?: readonly string[];
+  /** Optional active unrecovered permanent browser observation delivery failure (v0.3 S5). */
+  deliveryFailure?: ObservationDeliveryFailure;
 }
 
 function isEvidenceSupersededForDimension(
@@ -97,10 +100,18 @@ export function buildMultiDimensionalSummary(
       break;
     }
     case "waiting_for_runtime": {
-      compileState = "pending";
-      compileSummary = "Waiting for Vite compile/HMR confirmation.";
-      runtimeState = "pending";
-      runtimeSummary = evidence.summary;
+      if (evidence.deliveryFailure ?? options.deliveryFailure) {
+        compileState = "inconclusive";
+        compileSummary =
+          "Compile status not confirmed due to observation delivery failure.";
+        runtimeState = "inconclusive";
+        runtimeSummary = evidence.summary;
+      } else {
+        compileState = "pending";
+        compileSummary = "Waiting for Vite compile/HMR confirmation.";
+        runtimeState = "pending";
+        runtimeSummary = evidence.summary;
+      }
       break;
     }
     case "hmr_timeout":
@@ -517,6 +528,8 @@ export function buildMultiDimensionalSummary(
     }
   }
 
+  const activeDeliveryFailure = evidence.deliveryFailure ?? options.deliveryFailure;
+
   return {
     changeId: evidence.changeId,
     origin,
@@ -534,6 +547,20 @@ export function buildMultiDimensionalSummary(
     ...(driftedFiles.length > 0 ? { driftedFiles } : {}),
     ...(evidenceLifecycle !== "active" ? { evidenceLifecycle } : {}),
     ...(supersededEvidenceCount > 0 ? { supersededEvidenceCount } : {}),
+    ...(activeDeliveryFailure
+      ? {
+          deliveryFailure: {
+            ...(activeDeliveryFailure.verificationId !== undefined
+              ? { verificationId: activeDeliveryFailure.verificationId }
+              : {}),
+            kind: activeDeliveryFailure.kind,
+            sequence: { ...activeDeliveryFailure.sequence },
+            attempts: activeDeliveryFailure.attempts,
+            reason: activeDeliveryFailure.reason,
+            failedAt: activeDeliveryFailure.failedAt,
+          },
+        }
+      : {}),
     manualReviewRequired: true,
     evaluatedAt: evidence.observedAt,
   };

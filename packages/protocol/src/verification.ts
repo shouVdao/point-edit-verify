@@ -77,6 +77,13 @@ export interface RuntimeObservation {
    * falsely mark this change as applied or passing.
    */
   appliedFiles?: string[];
+  /**
+   * Optional cryptographic SHA-256 file hashes (64-char hex) proving the exact content
+   * version observed by the browser/Vite for each file in `appliedFiles` (v0.3 S2).
+   * Prevents delayed observations from an earlier edit round (v1) from being bound to
+   * a newer live disk file (v2).
+   */
+  appliedFileHashes?: Record<string, string>;
   /** True when the page underwent a full reload instead of hot module update. */
   crossedFullReload: boolean;
   /** True when navigation or unrelated concurrent churn made evidence unreliable. */
@@ -115,9 +122,44 @@ export type FileAttributionStatus =
   | "full_reload"
   | "full_reload_unattributed"
   | "unverified_missing_files"
+  | "missing_version_binding"
   | "mismatched"
   | "no_expected_files"
   | "unprovable_absolute_path";
+
+/**
+ * Explicit classification of watched frontend file state anomalies that prevent
+ * silently treating a missing, unreadable, uncovered, or version-unproven file as passing (v0.3 S2).
+ */
+export type FrontendFileStateIssueKind =
+  | "deleted"
+  | "unreadable"
+  | "uncovered_baseline"
+  | "missing_version_binding";
+
+export interface FrontendFileStateIssue {
+  file: string;
+  kind: FrontendFileStateIssueKind;
+  reason: string;
+}
+
+/**
+ * Explicit reason why the browser Overlay permanently failed to deliver a runtime
+ * observation to Daemon after exhausting retries, TTL, or queue capacity (v0.3 S5).
+ */
+export type ObservationDeliveryFailureKind =
+  | "retries_exhausted"
+  | "ttl_expired"
+  | "queue_capacity_evicted";
+
+export interface ObservationDeliveryFailure {
+  verificationId?: string;
+  kind: ObservationDeliveryFailureKind;
+  sequence: ObservationSequence;
+  attempts: number;
+  reason: string;
+  failedAt: string;
+}
 
 /**
  * Explicit ownership classification for Vite compile errors (v0.3 S4):
@@ -403,6 +445,8 @@ export interface MultiDimensionalVerificationSummary {
   evidenceLifecycle?: "active" | "superseded" | "expired";
   /** Count of historical external evidence records marked superseded in this session (v0.3 M1.2-3). */
   supersededEvidenceCount?: number;
+  /** Permanent browser observation delivery failure reported by Overlay (v0.3 S5). */
+  deliveryFailure?: ObservationDeliveryFailure;
   /** Always true when visual checks or unautomated invariants still require human sign-off. */
   manualReviewRequired: boolean;
   evaluatedAt: string;
@@ -488,4 +532,8 @@ export interface VerificationEvidence {
   summaryDimensions?: MultiDimensionalVerificationSummary;
   /** Optional v0.3 M1.2-6 browser baseline handshake state & real viewport metadata. */
   browserBaseline?: BrowserBaselineHandshakeInfo;
+  /** Explicit watched frontend file state anomalies preventing false passing verdicts (v0.3 S2). */
+  frontendFileStateIssues?: FrontendFileStateIssue[];
+  /** Permanent browser observation delivery failure reported by Overlay when unrecovered (v0.3 S5). */
+  deliveryFailure?: ObservationDeliveryFailure;
 }

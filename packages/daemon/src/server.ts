@@ -9,6 +9,7 @@ import type {
   DaemonHealthResponse,
   EditOperationPayload,
   EditPlan,
+  ObservationDeliveryFailure,
   PlanResult,
   RuntimeBaseline,
   RuntimeInstance,
@@ -51,6 +52,7 @@ export interface TabHeartbeatInput {
   documentId: string;
   pageGeneration: number;
   url: string;
+  deliveryFailures?: ObservationDeliveryFailure[];
 }
 
 export interface SelectionRequestInput {
@@ -113,6 +115,14 @@ export interface DaemonServerController extends McpDaemonContext {
     changeId: string,
     observation: RuntimeObservation
   ): VerificationEvidence;
+  observeVerificationWithResult?(
+    changeId: string,
+    observation: RuntimeObservation
+  ): {
+    accepted: boolean;
+    rejectionReason?: string;
+    evidence: VerificationEvidence;
+  };
 }
 
 class RequestBodyError extends Error {
@@ -279,6 +289,59 @@ function isValidObservationSequence(value: unknown): boolean {
   );
 }
 
+const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/i;
+const MAX_APPLIED_FILE_HASHES = 256;
+const MAX_HEARTBEAT_DELIVERY_FAILURES = 16;
+const MAX_DELIVERY_FAILURE_REASON_LENGTH = 500;
+
+function isValidAppliedFileHashes(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const entries = Object.entries(value);
+  if (entries.length > MAX_APPLIED_FILE_HASHES) {
+    return false;
+  }
+  for (const [key, hash] of entries) {
+    if (
+      key.trim().length === 0 ||
+      key === "__proto__" ||
+      key === "constructor" ||
+      key === "prototype"
+    ) {
+      return false;
+    }
+    if (typeof hash !== "string" || !SHA256_HEX_PATTERN.test(hash)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isValidDeliveryFailure(
+  value: unknown
+): value is ObservationDeliveryFailure {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    isSafeChangeId(value.verificationId) &&
+    (value.kind === "retries_exhausted" ||
+      value.kind === "ttl_expired" ||
+      value.kind === "queue_capacity_evicted") &&
+    isValidObservationSequence(value.sequence) &&
+    typeof value.attempts === "number" &&
+    Number.isInteger(value.attempts) &&
+    value.attempts >= 0 &&
+    value.attempts <= 1000 &&
+    typeof value.reason === "string" &&
+    value.reason.trim().length > 0 &&
+    value.reason.length <= MAX_DELIVERY_FAILURE_REASON_LENGTH &&
+    isNonEmptyString(value.failedAt) &&
+    value.failedAt.length <= 64
+  );
+}
+
 function isValidRuntimeObservation(value: unknown): value is RuntimeObservation {
   if (!isRecord(value)) {
     return false;
@@ -294,6 +357,8 @@ function isValidRuntimeObservation(value: unknown): value is RuntimeObservation 
     (value.appliedFiles === undefined ||
       (Array.isArray(value.appliedFiles) &&
         value.appliedFiles.every((f) => typeof f === "string"))) &&
+    (value.appliedFileHashes === undefined ||
+      isValidAppliedFileHashes(value.appliedFileHashes)) &&
     typeof value.crossedFullReload === "boolean" &&
     (value.sequence === undefined ||
       isValidObservationSequence(value.sequence)) &&
@@ -803,11 +868,29 @@ async function handleHttpRequest(
         return;
       }
 
+      let deliveryFailures: ObservationDeliveryFailure[] | undefined;
+      if (body.deliveryFailures !== undefined) {
+        if (
+          !Array.isArray(body.deliveryFailures) ||
+          body.deliveryFailures.length > MAX_HEARTBEAT_DELIVERY_FAILURES ||
+          !body.deliveryFailures.every((item) => isValidDeliveryFailure(item))
+        ) {
+          sendJson(res, 400, {
+            ok: false,
+            error:
+              "Invalid deliveryFailures in heartbeat payload: expected bounded array of ObservationDeliveryFailure entries.",
+          });
+          return;
+        }
+        deliveryFailures = body.deliveryFailures;
+      }
+
       const result = controller.heartbeatTab({
         tabId: body.tabId,
         documentId: body.documentId,
         pageGeneration: body.pageGeneration,
         url: body.url,
+        ...(deliveryFailures ? { deliveryFailures } : {}),
       });
       sendJson(res, 200, result);
       return;
@@ -1061,11 +1144,26 @@ async function handleHttpRequest(
         });
         return;
       }
+      if (controller.observeVerificationWithResult) {
+        const result = controller.observeVerificationWithResult(
+          body.changeId,
+          body.observation
+        );
+        sendJson(res, 200, {
+          ok: true,
+          accepted: result.accepted,
+          ...(result.rejectionReason !== undefined
+            ? { rejectionReason: result.rejectionReason }
+            : {}),
+          evidence: result.evidence,
+        });
+        return;
+      }
       const evidence = controller.observeVerification(
         body.changeId,
         body.observation
       );
-      sendJson(res, 200, { ok: true, evidence });
+      sendJson(res, 200, { ok: true, accepted: true, evidence });
       return;
     }
 
