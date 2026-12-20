@@ -1,0 +1,9 @@
+{
+  "name": "mr-c1-partial-refund-service",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

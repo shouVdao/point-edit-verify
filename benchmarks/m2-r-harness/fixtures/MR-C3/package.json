@@ -1,0 +1,9 @@
+{
+  "name": "mr-c3-task-editor-optimistic",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  }
+}

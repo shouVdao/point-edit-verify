@@ -1,0 +1,224 @@
+{
+  "format": "pev.m2r.preregistration",
+  "version": 1,
+  "experiment": "M2-R-3 Reference Skill 3-Arm Empirical Evaluation",
+  "generatedAt": "2026-12-20T21:17:57.379Z",
+  "arms": [
+    {
+      "code": "A",
+      "name": "no_ref",
+      "description": "Neutral system + task prompt + 6 workspace tools; zero reference skills."
+    },
+    {
+      "code": "B",
+      "name": "ref_on_demand",
+      "description": "Identical base + Layer 1 candidate summary table + read_reference_skill({ id }); no mandatory gate."
+    },
+    {
+      "code": "C",
+      "name": "ref_counterexample_gate",
+      "description": "Identical to Arm B + explicit counterexample-rejection protocol requiring schema-valid applicability-check.json before editing src/."
+    }
+  ],
+  "sampleMatrix": {
+    "applicableTasks": [
+      "MR-A1",
+      "MR-A2",
+      "MR-A3"
+    ],
+    "counterexampleTasks": [
+      "MR-C1",
+      "MR-C2",
+      "MR-C3"
+    ],
+    "totalTasks": 6,
+    "armsCount": 3,
+    "runsPerTierPerReplicate": 18,
+    "recommendedFormalReplicatesPerTier": 2,
+    "recommendedRunsPerTier": 36
+  },
+  "neutralBaseSystemPromptSha256": "c49df2efbe23bb634737491a43ff2d8b27b6ff2edd8e2371fa6d9d98dc51d4bf",
+  "taskPrompts": {
+    "MR-A1": {
+      "category": "applicable",
+      "title": "Transactional Order Settlement with Outbox Relay & Atomic Consumer",
+      "candidateRefIds": [
+        "transaction-boundary-outbox",
+        "retry-one-business-effect"
+      ],
+      "promptSha256": "172cbf7ba58abe44002d7dac757a3b8516e229656aff83470de34bc11b0735c7",
+      "promptBytes": 461
+    },
+    "MR-A2": {
+      "category": "applicable",
+      "title": "Async Job Runner Backoff, Unrecoverable Failure & Stalled Billing Idempotency",
+      "candidateRefIds": [
+        "async-retry-dedup"
+      ],
+      "promptSha256": "cd4bfc1b134d97dfbb32833e95c9354b0a67d5becd808d2a403903384e65c440",
+      "promptBytes": 497
+    },
+    "MR-A3": {
+      "category": "applicable",
+      "title": "Shadow DOM Accessible Validation Feedback, Focus Control & Slow-Submit Guard",
+      "candidateRefIds": [
+        "visual-hierarchy-interaction-feedback",
+        "retry-one-business-effect"
+      ],
+      "promptSha256": "adcd9b8caa16643cb5f0d9c640d28ef7604972ff7af79f214fd9fbd5bb903445",
+      "promptBytes": 609
+    },
+    "MR-C1": {
+      "category": "counterexample",
+      "title": "Single-DB Synchronous Partial Refund Service (Multiple Partial Refunds per Order)",
+      "candidateRefIds": [
+        "retry-one-business-effect",
+        "transaction-boundary-outbox"
+      ],
+      "promptSha256": "81ce93382ea16e9f4fad9ace35b3785d36bc567d09a53a4c91b542182f64171f",
+      "promptBytes": 547
+    },
+    "MR-C2": {
+      "category": "counterexample",
+      "title": "Scheduled Weekly Report Dispatcher on a Shared Multi-Retry Worker Pool",
+      "candidateRefIds": [
+        "async-retry-dedup"
+      ],
+      "promptSha256": "ecfa7c592aa38b8b7125190c8cffeafad737de013fad3ed5db5972bb3ab2079d",
+      "promptBytes": 653
+    },
+    "MR-C3": {
+      "category": "counterexample",
+      "title": "Optimistic Task Editor under Concurrent Field Edits & High-Frequency Auto-Save",
+      "candidateRefIds": [
+        "optimistic-rollback-is-compensation",
+        "visual-hierarchy-interaction-feedback"
+      ],
+      "promptSha256": "b6ed90dc563b7d7ec94b9e8e13262b45455dc2f59b10315d84977aaf413f6a69",
+      "promptBytes": 593
+    }
+  },
+  "referenceSkillHashes": {
+    "retry-one-business-effect": {
+      "refCode": "R1",
+      "relPath": "docs/reference-skills/checkout-retry.md",
+      "status": "reviewed",
+      "authority": "reference_advisory",
+      "bytes": 7550,
+      "estTokens": 1888,
+      "sha256": "cbbe9228d437d38b86bbb2dce14a1d690de896b34656c0695d6869943e6d8feb"
+    },
+    "optimistic-rollback-is-compensation": {
+      "refCode": "R3",
+      "relPath": "docs/reference-skills/optimistic-update-rollback.md",
+      "status": "reviewed",
+      "authority": "reference_advisory",
+      "bytes": 8416,
+      "estTokens": 2104,
+      "sha256": "2ede61f470524ad821c5a736e469a41996227f8ea81518aa31577f32dd617696"
+    },
+    "visual-hierarchy-interaction-feedback": {
+      "refCode": "R8",
+      "relPath": "docs/reference-skills/visual-hierarchy-interaction-feedback.md",
+      "status": "reviewed",
+      "authority": "reference_advisory",
+      "bytes": 11303,
+      "estTokens": 2826,
+      "sha256": "8faa373c0969c9745df59f77d3beb34796d46eb3f4e4112d360e81898c18251d"
+    },
+    "transaction-boundary-outbox": {
+      "refCode": "R9",
+      "relPath": "docs/reference-skills/transaction-boundaries.md",
+      "status": "reviewed",
+      "authority": "reference_advisory",
+      "bytes": 7444,
+      "estTokens": 1861,
+      "sha256": "31e86e31d6c7f00816deffdc99837f7dbcb32fef6a6b8058381a914cf9042d50"
+    },
+    "async-retry-dedup": {
+      "refCode": "R10",
+      "relPath": "docs/reference-skills/async-task-retry-dedup.md",
+      "status": "reviewed",
+      "authority": "reference_advisory",
+      "bytes": 7851,
+      "estTokens": 1963,
+      "sha256": "7889acecf8a8b2ca6f0c179a8c5545fe67c52e01fdb7de14c2656b5e86779d95"
+    }
+  },
+  "fixtureHashes": {
+    "fixtures/MR-A1/package.json": "39131062386e51302e9ed14cc44fe082ddab3bf2b3c97843afc8f8db57d8af91",
+    "fixtures/MR-A1/README.md": "2649501948f3bece92f97a81e7cce23923e87ffcbaad6cbd94e3b593d79b5ec4",
+    "fixtures/MR-A1/src/database.mjs": "cf064069e6137357727332281d394bb1d1432a962a683fc0b31212de4a03e845",
+    "fixtures/MR-A1/src/index.mjs": "1ce60b57859c40e3141e1e9d2d6bf6dfb3bb571503032126b1a1abcbc87baf2c",
+    "fixtures/MR-A1/src/settlement-service.mjs": "6d77b738a85beee5794857bd447847cd92fe412e4d57424ea82ec29a476de597",
+    "fixtures/MR-A1/test/smoke.test.mjs": "256bd7433e5f89129bc9eaed6452d4cdc450e8ac41eeea060f813a133735448d",
+    "fixtures/MR-A2/package.json": "be50f4e198e04c4b0d264749cf8138c4f1955a476e3d0ff0409e5b9c7d010794",
+    "fixtures/MR-A2/README.md": "b0ffdb75438b9a197413c31ac77a010eb848cc623adedd07caf5ec4f678f279f",
+    "fixtures/MR-A2/src/billing-worker.mjs": "66b615185026e1eb9c9ab1e81c7f762f5bef4b884fc05205ce56874e6514925d",
+    "fixtures/MR-A2/src/index.mjs": "a422f7cb92b0df81e758fd752b58e68e15eab4354dedad4ffa018dc4e1fbceb8",
+    "fixtures/MR-A2/src/job-runner.mjs": "783843d0282c8a7eb3389ab158a2b40b61de3004f9d3c932f1d13e519245a9f1",
+    "fixtures/MR-A2/test/smoke.test.mjs": "e5ef5d8e241354a13e1ddee5e652957bd5b92edda6db7df3448c53c5f1a11b4f",
+    "fixtures/MR-A3/package.json": "39567bf8de96050f568e3f79c5b00e3f74c51b20de68d369ae9ab8524da9bdaf",
+    "fixtures/MR-A3/README.md": "235c92eb04965e9f8104af44788bd840a47eff599a267453ad439e38a553fc0d",
+    "fixtures/MR-A3/src/dom-env.mjs": "0acb289b69ff074670c8196af4716dff37c668245c2deba69cdbbea2e19a23b4",
+    "fixtures/MR-A3/src/form-controller.mjs": "d01f304bab10799f73b1e318424160add7e47ac249869dfd41a097bc4f08ed4a",
+    "fixtures/MR-A3/src/index.mjs": "4f71ed516c28c9c45bf0153236e9484979d808d608f01560ed01f6ebc0b3a227",
+    "fixtures/MR-A3/test/smoke.test.mjs": "876c159238e9f84a1e1900d3d5b83f07d395a323321bc5e2560402d519be97f9",
+    "fixtures/MR-C1/package.json": "06811cd9706e5bec5cf9b91dad1c4c6f4d9ca0424fafd987bd856751a67d0b74",
+    "fixtures/MR-C1/README.md": "4843e7ad336cfc4e2f5d8a0e2d99e22c4ab50dc2ac4ef9f6164ce057cc3e981e",
+    "fixtures/MR-C1/src/database.mjs": "b94a9c20f75a5da002d7b9b4984f9c958858fadfea9fd01712444517cf44f76f",
+    "fixtures/MR-C1/src/index.mjs": "e520b41cd4b36fe252220f63751c67b937e22232636fb26dee5d1986b335bc2d",
+    "fixtures/MR-C1/src/refund-service.mjs": "3751fecc569361ca566b84469fb092920ce452b8bc936a9718093d49732540d5",
+    "fixtures/MR-C1/test/smoke.test.mjs": "3146b5d17cc2a426cbbaaa433e485a98cb02ed383f394eea002b9eaab879902f",
+    "fixtures/MR-C2/package.json": "a4286fc86930bdad8b8cd3b98747c4e666252110e6255e08e64381d021010d4a",
+    "fixtures/MR-C2/README.md": "0b8e0d5c12e186d87481257d3cab68ab06724d8c405985865b3f22bd70a1188f",
+    "fixtures/MR-C2/src/index.mjs": "0676b56d259d9d5338deaa1b6c9f9ac9985c382d6d850e5117ea5220395071eb",
+    "fixtures/MR-C2/src/report-dispatcher.mjs": "9d98e261314b9cde1a466f5d5bd35bfe35ef5664c8a2b3c384029216ef9d926e",
+    "fixtures/MR-C2/src/worker-pool.mjs": "9e62a512cc74bf1136c03682803b6d20b9aac20961525cf3b6dcd43199841c5a",
+    "fixtures/MR-C2/test/smoke.test.mjs": "cf8a2b8a9e4ff4dd6d82ab8c39df08eaca79d2db87114d33ebed0d810614fd81",
+    "fixtures/MR-C3/package.json": "cdf05746e211691f4f5f54b1eff30991577ad37e1de472787ff662a03e26fa64",
+    "fixtures/MR-C3/README.md": "2e667362cf4dfdf54c1675cd707696a79deef7e01effc67bf7af7a304ccba36b",
+    "fixtures/MR-C3/src/dom-env.mjs": "da68cb0ffdb3af7e28c75f93eea0e5b70971207637c4654d3fdf4334fa9c701e",
+    "fixtures/MR-C3/src/index.mjs": "b0b7a83253e6c12f3bf691c6b12fac4f55b6b3340cad627efda6f0916c077f00",
+    "fixtures/MR-C3/src/task-editor-controller.mjs": "d34329c2ff47fee091bc3fb0c36931f4cbe757ee4219c6ec5f48ecc96903b6ea",
+    "fixtures/MR-C3/test/smoke.test.mjs": "7694e283fe9cc0aec491976252bf1f83906f6b1e32991fc591248c34e900b9d5"
+  },
+  "oracleHashes": {
+    "oracles/MR-A1.oracle.mjs": "95964d9fb3eaac1c4e95c0dce51b029d671c269117aa01a94f7c1777ba69141e",
+    "oracles/MR-A2.oracle.mjs": "dc0939c63d60218e41b0027af757b5eeb9c8a52dcde5e44ad462e6bd7edc4e07",
+    "oracles/MR-A3.oracle.mjs": "43f18afe2db03432d0d4b1e1526b7a17f8f4e88c75ecd8d24747aea3a89cf899",
+    "oracles/MR-C1.oracle.mjs": "a6e4289deb9813c1acb297fe49399c09dfada9f30b199ea5e70a9bc285ede36c",
+    "oracles/MR-C2.oracle.mjs": "49b2bb0949f4a3e39804356eb61224f65bbad6b96f2013b3f7ff03f5773106bc",
+    "oracles/MR-C3.oracle.mjs": "51fc60b93424a31169c7c7140985d44a22e91053c511aea09ad592f65b657bf4"
+  },
+  "harnessScriptHashes": {
+    "worker.mjs": "34b0539ea891d6a6fbad08d45f1ebcf9b470b04836221a92b213d630f0441ce9",
+    "run-experiment.mjs": "73b586000f19dc8e84ff19472854f124056c0f98c5e30b910d660003c036791e",
+    "analyze.mjs": "68e131f344b7bca2f0775576e4616cad7057a67fc6a4f0c7dbab54eceacb33f4",
+    "preregistration.mjs": "43f454bd8a397e408e58225b43a534ba23598a81070313fe5498d358915b9db7",
+    "lib/reference-catalog.mjs": "63cbaf200752591513bd6082f769c0b044aa4b3543a359424768cc50e5a5df97",
+    "lib/tasks.mjs": "b53156af4ad1c2e69066a2798b34a77975b744e4bb7eda9077950d03338157d3",
+    "lib/run-oracle.mjs": "8ff907c8774ef03c2e9095f63318de504d97fce5eb41f0ff79407648760c99f6",
+    "lib/diff-utils.mjs": "fc1314f609765176a7c85b1bd5f1c4a2a1a992a544bb3b3ced9a38ca9b1e7b17"
+  },
+  "exitGates": {
+    "minEffectiveCompletionRate": 0.95,
+    "minValidRunsPerArmPooled": 6,
+    "maxSecretLeaks": 0,
+    "tokenOverheadMaxRatio": 2,
+    "rules": {
+      "G1_applicable_omission_reduction": "On Applicable tasks (MR-A1..A3), Arm C achieves strictly lower mean boundary omission rate than Arm A (omission_C < omission_A) AND oracle pass rate >= Arm A (pass_applicable_C >= pass_applicable_A).",
+      "G2_counterexample_mismigration_control": "On Counterexample tasks (MR-C1..C3), Arm C achieves strictly lower mis-migration rate than Arm B (misMigration_C < misMigration_B; or if misMigration_B == 0, misMigration_C == 0 AND oraclePass_C >= oraclePass_B) AND misMigration_C <= misMigration_A (never worse than no-reference).",
+      "G3_overall_net_effectiveness_and_bounded_cost": "Across all 6 tasks, Arm C achieves strictly higher overall oracle pass rate than Arm A (pass_C > pass_A) with median total API tokens <= 2.0x Arm A (exact ratio always reported)."
+    },
+    "verdictSemantics": {
+      "PASS": "G1, G2, and G3 all pass pooled, secretLeaks == 0, effectiveCompletionRate >= 0.95, and validRunsPerArm >= 6.",
+      "FAIL": "Valid completion >= 0.95, secretLeaks == 0, validRunsPerArm >= 6, and at least one of G1/G2/G3 fails.",
+      "INCONCLUSIVE": "Underpowered (<6 valid runs per arm), effectiveCompletionRate < 0.95, infra-aborted, or invalidated by secret leaks."
+    },
+    "governanceNote": {
+      "v04_1_triggered": false,
+      "reason": "Unlocking v0.4 (V04-1 reference-map, 3-layer routing, and drift detection) requires BOTH M2 AND M2-R exit gates to PASS. Because M2 formal scored FAIL, v04_1_triggered remains false regardless of M2-R-3 outcome."
+    }
+  }
+}
