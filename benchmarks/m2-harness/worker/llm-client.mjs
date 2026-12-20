@@ -15,6 +15,8 @@ import { redactSecrets } from "./redactor.mjs";
 export const DEFAULT_LLM_ENDPOINT = "https://api.deepseek.com/chat/completions";
 export const DEFAULT_API_KEY_ENV = "DEEPSEEK_API_KEY";
 export const FALLBACK_API_KEY_ENV = "PEV_BENCH_API_KEY";
+export const DEFAULT_REQUEST_TIMEOUT_MS = 300_000; // 5 minutes per request
+export const DEFAULT_RETRY_BASE_DELAY_MS = 8_000; // 8s -> 24s exponential backoff (<=2 retries per spec §3.2)
 
 const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 529]);
 
@@ -250,9 +252,22 @@ export class LlmApiError extends Error {
 export async function callChatCompletion(options) {
   const endpoint = options.endpoint ?? DEFAULT_LLM_ENDPOINT;
   const maxRetries = Math.min(2, Math.max(0, options.maxRetries ?? 2));
-  const requestTimeoutMs = options.requestTimeoutMs ?? 180_000;
+  const requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  const retryBaseDelayMs = Math.max(0, options.retryBaseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS);
   const extraSecrets = [options.apiKey, ...(options.extraSecrets ?? [])];
   const startWall = Date.now();
+
+  const computeBackoffMs = (attempt, leftMs, retryAfterHeader = null) => {
+    const expMs = retryBaseDelayMs * 3 ** attempt;
+    let targetMs = expMs;
+    if (retryAfterHeader) {
+      const sec = Number(retryAfterHeader);
+      if (Number.isFinite(sec) && sec > 0) {
+        targetMs = Math.max(targetMs, Math.min(45_000, Math.round(sec * 1000)));
+      }
+    }
+    return Math.min(targetMs, Math.max(200, leftMs - 1000));
+  };
 
   const bodyObj = {
     model: options.model,
@@ -307,7 +322,7 @@ export async function callChatCompletion(options) {
         const safeSnippet = redactSecrets(rawText.slice(0, 600), extraSecrets);
         if (retryable && attempt < maxRetries) {
           retriesAttempted += 1;
-          const backoffMs = Math.min(500 * 3 ** attempt, Math.max(200, budgetLeft - 1000));
+          const backoffMs = computeBackoffMs(attempt, budgetLeft, response.headers.get("retry-after"));
           await sleep(backoffMs);
           continue;
         }
@@ -383,7 +398,7 @@ export async function callChatCompletion(options) {
             : requestTimeoutMs;
         if (leftNow > 1500) {
           retriesAttempted += 1;
-          const backoffMs = Math.min(500 * 3 ** attempt, Math.max(200, leftNow - 1000));
+          const backoffMs = computeBackoffMs(attempt, leftNow);
           await sleep(backoffMs);
           continue;
         }

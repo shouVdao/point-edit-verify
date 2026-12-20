@@ -895,18 +895,39 @@ export function createContainedToolRuntime(options) {
 
     const childEnv = scrubChildEnv(process.env, { arm, extraBinDirs });
 
+    if (command.includes("\0")) {
+      return {
+        ok: false,
+        output: JSON.stringify({ error: "run_command command must not contain null bytes." }),
+      };
+    }
+
     const spawnCmd = process.platform === "win32" ? "cmd.exe" : "/bin/sh";
     const spawnArgs =
       process.platform === "win32" ? ["/d", "/s", "/c", command] : ["-c", command];
 
     return new Promise((resolve) => {
-      const child = spawn(spawnCmd, spawnArgs, {
-        cwd: cloneDir,
-        env: childEnv,
-        stdio: ["ignore", "pipe", "pipe"],
-        shell: false,
-        windowsHide: true,
-      });
+      let child;
+      try {
+        child = spawn(spawnCmd, spawnArgs, {
+          cwd: cloneDir,
+          env: childEnv,
+          stdio: ["ignore", "pipe", "pipe"],
+          shell: false,
+          windowsHide: true,
+        });
+      } catch (spawnErr) {
+        resolve({
+          ok: false,
+          output: JSON.stringify({
+            error: redactSecrets(
+              spawnErr instanceof Error ? spawnErr.message : String(spawnErr),
+              getExtraSecrets()
+            ),
+          }),
+        });
+        return;
+      }
 
       let stdout = "";
       let stderr = "";

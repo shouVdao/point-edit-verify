@@ -110,6 +110,7 @@ describe("run-formal: balanced block randomization & governance", () => {
         arms: ["A", "B"],
         replicates: 1,
         stage: "formal",
+        infraRetryDelayMs: 0,
         skipAnalysis: true,
         tierConfigs: {
           lightweight: { model: "mock-weak", apiKeyEnv: "UNUSED" },

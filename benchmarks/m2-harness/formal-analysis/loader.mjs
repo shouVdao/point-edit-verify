@@ -33,6 +33,7 @@ const SKIP_WALK_DIRS = new Set([
   ".vite",
   "logs",
   "maintenance",
+  "infra-retries",
 ]);
 
 const MAX_LOG_SCAN_BYTES = 2 * 1024 * 1024; // 2 MiB per log file

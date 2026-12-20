@@ -247,6 +247,8 @@ export async function runFormalExperiment(options) {
   const resume = Boolean(options.resume);
   const force = Boolean(options.force);
   const maxInfraRetries = Math.min(1, Math.max(0, options.maxInfraRetries ?? 1));
+  const infraRetryDelayMs = Math.max(0, options.infraRetryDelayMs ?? 20_000);
+  const maxConsecutiveInfraFailures = Math.max(1, options.maxConsecutiveInfraFailures ?? 3);
   const tierConcurrency = Math.max(1, options.tierConcurrency ?? tiers.length);
   const perTierConcurrency = Math.max(1, options.perTierConcurrency ?? 1);
   const s0Dir = path.resolve(options.s0Dir ?? DEFAULT_S0);
@@ -347,10 +349,19 @@ export async function runFormalExperiment(options) {
     appendFileSync(exclusionsPath, `${JSON.stringify(entry)}\n`, "utf8");
   };
 
+  const consecutiveInfraByTier = new Map();
+  const haltedTiers = new Set();
+
   const executeSlot = async (slot) => {
     const cfg = tierConfigs[slot.tier];
     const runDir = path.join(runsRoot, slot.tier, slot.runId);
     const st = slotStatuses.get(slot.runId);
+
+    if (haltedTiers.has(slot.tier)) {
+      st.state = "halted_circuit_breaker";
+      flushProgress();
+      return { slot, skipped: true, halted: true, run: null, acceptance: null };
+    }
 
     if (resume && !force && isSlotAlreadyFinished(runDir)) {
       const rj = readJsonSafe(path.join(runDir, "run.json")).value;
@@ -393,17 +404,21 @@ export async function runFormalExperiment(options) {
     let res = await executor(baseCallOpts);
 
     // Spec §3.2: pre-first-token infra failures may be retried AT MOST ONCE in a fresh clone,
-    // retaining the failed attempt for audit with `retryOf`.
+    // retaining the failed attempt for audit with `retryOf`. Wait `infraRetryDelayMs` before retry
+    // so transient network/gateway hiccups have time to recover.
     if (res?.invalidInfra === true && maxInfraRetries >= 1) {
       const archiveId = `${slot.runId}-attempt1`;
       const archiveDir = path.join(retriesRoot, archiveId);
       mkdirSync(retriesRoot, { recursive: true });
       rmSync(archiveDir, { recursive: true, force: true });
       if (existsSync(runDir)) {
-        // Move only audit artifacts (drop repo/node_modules junction cleanly if needed)
         renameSync(runDir, archiveDir);
       }
       recordExclusion(slot, 1, res, true);
+
+      if (infraRetryDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, infraRetryDelayMs));
+      }
 
       st.attempts = 2;
       flushProgress();
@@ -413,6 +428,19 @@ export async function runFormalExperiment(options) {
 
     if (res?.invalidInfra === true) {
       recordExclusion(slot, st.attempts, res, false);
+      const streak = (consecutiveInfraByTier.get(slot.tier) ?? 0) + 1;
+      consecutiveInfraByTier.set(slot.tier, streak);
+      const isBillingError = /HTTP 401|HTTP 402|Insufficient Balance/i.test(
+        String(res?.run?.exclusionDetail ?? "")
+      );
+      if (isBillingError || streak >= maxConsecutiveInfraFailures) {
+        haltedTiers.add(slot.tier);
+        console.error(
+          `[run-formal] Circuit-breaker halted tier "${slot.tier}" after ${streak} consecutive infra failure(s) (billing=${isBillingError}).`
+        );
+      }
+    } else {
+      consecutiveInfraByTier.set(slot.tier, 0);
     }
 
     st.state = "done";

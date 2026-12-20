@@ -257,7 +257,7 @@ export async function executeWorkerRun(options) {
   const maxTurns = options.maxTurns ?? DEFAULT_MAX_TURNS;
   const temperature = options.temperature ?? DEFAULT_TEMPERATURE;
   const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
-  const requestTimeoutMs = options.requestTimeoutMs ?? Math.min(180_000, wallClockMsPerTask);
+  const requestTimeoutMs = options.requestTimeoutMs ?? Math.min(300_000, wallClockMsPerTask);
 
   const daemonSecretsInitial = arm === "B" ? readDaemonSecretsForAuditOnly(cloneDir) : [];
   const getExtraSecrets = () =>

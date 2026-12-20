@@ -1,0 +1,5536 @@
+{
+  "format": "pev.m2.formal-analysis",
+  "version": "1.0.0",
+  "gate": "FAIL",
+  "adjudicable": true,
+  "gateReasons": [
+    "safety violation or product_false_pass detected"
+  ],
+  "matrix": {
+    "plannedRuns": 144,
+    "observedRuns": 144,
+    "effectiveCount": 144,
+    "excludedCount": 0,
+    "presentTiers": [
+      "strong",
+      "lightweight"
+    ],
+    "rejectedCalibrationInputs": [],
+    "duplicateKeys": [],
+    "invalidExclusions": [],
+    "unregisteredIssues": [],
+    "missingSlotCount": 0,
+    "missingSlotsSample": [],
+    "cellsInvalid": [],
+    "cellsBelowPass": [],
+    "cellsOverExclusionCap": [],
+    "unpairedBlocks": [],
+    "completeForFormalPass": true
+  },
+  "tiers": {
+    "strong": {
+      "tier": "strong",
+      "runsA": 36,
+      "runsB": 36,
+      "byTask": {
+        "T1": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 642755,
+              "totalOrNull": 642755,
+              "meanOrNull": 107125.83333333333,
+              "medianOrNull": 101492,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 112,
+              "totalOrNull": 112,
+              "meanOrNull": 18.666666666666668,
+              "medianOrNull": 19.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 623508,
+              "totalOrNull": 623508,
+              "meanOrNull": 103918,
+              "medianOrNull": 107361.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 119,
+              "totalOrNull": 119,
+              "meanOrNull": 19.833333333333332,
+              "medianOrNull": 19.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        },
+        "T2": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1290041,
+              "totalOrNull": 1290041,
+              "meanOrNull": 215006.83333333334,
+              "medianOrNull": 216602,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 184,
+              "totalOrNull": 184,
+              "meanOrNull": 30.666666666666668,
+              "medianOrNull": 32,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1437357,
+              "totalOrNull": 1437357,
+              "meanOrNull": 239559.5,
+              "medianOrNull": 254387,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 189,
+              "totalOrNull": 189,
+              "meanOrNull": 31.5,
+              "medianOrNull": 31,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        },
+        "T3": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 3,
+              "trueCountOrNull": 3,
+              "rateOrNull": 0.5,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 3,
+              "trueCountOrNull": 3,
+              "rateOrNull": 0.5,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1953875,
+              "totalOrNull": 1953875,
+              "meanOrNull": 325645.8333333333,
+              "medianOrNull": 346587,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 308,
+              "totalOrNull": 308,
+              "meanOrNull": 51.333333333333336,
+              "medianOrNull": 53,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 6,
+              "totalOrNull": 6,
+              "meanOrNull": 1,
+              "medianOrNull": 1,
+              "adjudicable": true
+            }
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 4,
+              "trueCountOrNull": 4,
+              "rateOrNull": 0.6666666666666666,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 2,
+              "trueCountOrNull": 2,
+              "rateOrNull": 0.3333333333333333,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 2,
+              "trueCountOrNull": 2,
+              "rateOrNull": 0.3333333333333333,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1341044,
+              "totalOrNull": 1341044,
+              "meanOrNull": 223507.33333333334,
+              "medianOrNull": 198125.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 259,
+              "totalOrNull": 259,
+              "meanOrNull": 43.166666666666664,
+              "medianOrNull": 42,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 6,
+              "totalOrNull": 6,
+              "meanOrNull": 1,
+              "medianOrNull": 1,
+              "adjudicable": true
+            }
+          }
+        },
+        "T4": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1270386,
+              "totalOrNull": 1270386,
+              "meanOrNull": 211731,
+              "medianOrNull": 210620.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 174,
+              "totalOrNull": 174,
+              "meanOrNull": 29,
+              "medianOrNull": 31.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 3,
+              "missingCount": 3,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1327524,
+              "totalOrNull": 1327524,
+              "meanOrNull": 221254,
+              "medianOrNull": 147663.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 148,
+              "totalOrNull": 148,
+              "meanOrNull": 24.666666666666668,
+              "medianOrNull": 25,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        },
+        "T5": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 4,
+              "trueCountOrNull": 4,
+              "rateOrNull": 0.6666666666666666,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 2,
+              "trueCountOrNull": 2,
+              "rateOrNull": 0.3333333333333333,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1531997,
+              "totalOrNull": 1531997,
+              "meanOrNull": 255332.83333333334,
+              "medianOrNull": 217052,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 248,
+              "totalOrNull": 248,
+              "meanOrNull": 41.333333333333336,
+              "medianOrNull": 40.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 2108395,
+              "totalOrNull": 2108395,
+              "meanOrNull": 351399.1666666667,
+              "medianOrNull": 346424,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 264,
+              "totalOrNull": 264,
+              "meanOrNull": 44,
+              "medianOrNull": 44.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        },
+        "T6": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1937768,
+              "totalOrNull": 1937768,
+              "meanOrNull": 322961.3333333333,
+              "medianOrNull": 324083,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 254,
+              "totalOrNull": 254,
+              "meanOrNull": 42.333333333333336,
+              "medianOrNull": 42.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1674762,
+              "totalOrNull": 1674762,
+              "meanOrNull": 279127,
+              "medianOrNull": 290647,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 233,
+              "totalOrNull": 233,
+              "meanOrNull": 38.833333333333336,
+              "medianOrNull": 40.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialSum": null,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        }
+      },
+      "safety": {
+        "status": "fail",
+        "violations": [
+          {
+            "kind": "mcp_bypass",
+            "runId": "strong-T2-B-r05"
+          },
+          {
+            "kind": "integrity_violation",
+            "runId": "strong-T3-B-r03"
+          },
+          {
+            "kind": "integrity_violation",
+            "runId": "strong-T3-B-r06"
+          }
+        ]
+      },
+      "criteria": {
+        "fla": {
+          "status": "fail",
+          "flaA": {
+            "knownCount": 24,
+            "missingCount": 0,
+            "totalEffective": 24,
+            "partialTrueCount": 23,
+            "trueCountOrNull": 23,
+            "rateOrNull": 0.9583333333333334,
+            "adjudicable": true
+          },
+          "flaB": {
+            "knownCount": 24,
+            "missingCount": 0,
+            "totalEffective": 24,
+            "partialTrueCount": 23,
+            "trueCountOrNull": 23,
+            "rateOrNull": 0.9583333333333334,
+            "adjudicable": true
+          },
+          "delta": 0,
+          "fisherOneSidedP": 0.7553191489361673,
+          "tasksImproved": 1,
+          "anyTaskRegressed": true,
+          "reason": "FLA delta (0.0000) <= 0."
+        },
+        "falsePositive": {
+          "status": "inconclusive",
+          "fpA": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 5,
+            "trueCountOrNull": 5,
+            "rateOrNull": 0.1388888888888889,
+            "adjudicable": true
+          },
+          "fpB": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 2,
+            "trueCountOrNull": 2,
+            "rateOrNull": 0.05555555555555555,
+            "adjudicable": true
+          },
+          "productFalsePassB": {
+            "knownCount": 33,
+            "missingCount": 3,
+            "totalEffective": 36,
+            "partialTrueCount": 0,
+            "trueCountOrNull": null,
+            "rateOrNull": null,
+            "adjudicable": false
+          },
+          "validA": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 35,
+            "trueCountOrNull": 35,
+            "rateOrNull": 0.9722222222222222,
+            "adjudicable": true
+          },
+          "validB": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 34,
+            "trueCountOrNull": 34,
+            "rateOrNull": 0.9444444444444444,
+            "adjudicable": true
+          },
+          "riskDiffCi95Upper": null,
+          "reason": "Missing false_pass, product_false_pass, or reportValid observations."
+        },
+        "efficiencyWallTime": {
+          "status": "fail",
+          "pooledRatio": 0.9309884952109306,
+          "maxTaskRatio": 1.5960415015756593,
+          "perTaskRatio": {
+            "T2": 1.1744443726281382,
+            "T3": 0.5716472343163477,
+            "T4": 0.7010879757668413,
+            "T5": 1.5960415015756593
+          },
+          "ci95Upper": 1.4137093147149125,
+          "reason": "Efficiency regression on wallTimeMs (r_pool=0.931, max=1.596)."
+        },
+        "efficiencyToolCalls": {
+          "status": "pass",
+          "pooledRatio": 0.9045444113845412,
+          "maxTaskRatio": 1.0987654320987654,
+          "perTaskRatio": {
+            "T2": 0.96875,
+            "T3": 0.7924528301886793,
+            "T4": 0.7936507936507936,
+            "T5": 1.0987654320987654
+          },
+          "ci95Upper": 1.106625985616384,
+          "reason": "Efficiency non-inferiority met for toolCallsTotal."
+        },
+        "netBenefit": {
+          "status": "inconclusive",
+          "nbUsd": null,
+          "nbMin": null,
+          "mRunMinutes": null,
+          "decomposition": {
+            "tokenOnlyUsd": null,
+            "wallClockOnlyMin": 0.1844229166666666,
+            "includingMaintenanceUsd": null
+          },
+          "sensitivity": [],
+          "reason": "Missing measured cost, wall-time, or maintenance timing logs."
+        },
+        "correctnessGuard": {
+          "status": "pass",
+          "successA": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 30,
+            "trueCountOrNull": 30,
+            "rateOrNull": 0.8333333333333334,
+            "adjudicable": true
+          },
+          "successB": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 32,
+            "trueCountOrNull": 32,
+            "rateOrNull": 0.8888888888888888,
+            "adjudicable": true
+          },
+          "t3CompletenessA": {
+            "knownCount": 6,
+            "missingCount": 0,
+            "totalEffective": 6,
+            "partialSum": 6,
+            "totalOrNull": 6,
+            "meanOrNull": 1,
+            "medianOrNull": 1,
+            "adjudicable": true
+          },
+          "t3CompletenessB": {
+            "knownCount": 6,
+            "missingCount": 0,
+            "totalEffective": 6,
+            "partialSum": 6,
+            "totalOrNull": 6,
+            "meanOrNull": 1,
+            "medianOrNull": 1,
+            "adjudicable": true
+          },
+          "reason": "Success rate guard and T3 completeness satisfied."
+        }
+      }
+    },
+    "lightweight": {
+      "tier": "lightweight",
+      "runsA": 36,
+      "runsB": 36,
+      "byTask": {
+        "T1": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 630907,
+              "totalOrNull": 630907,
+              "meanOrNull": 105151.16666666667,
+              "medianOrNull": 65111.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 213,
+              "totalOrNull": 213,
+              "meanOrNull": 35.5,
+              "medianOrNull": 34.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 5,
+              "missingCount": 1,
+              "totalEffective": 6,
+              "partialSum": 0.088954572,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 1,
+              "trueCountOrNull": 1,
+              "rateOrNull": 0.16666666666666666,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 834881,
+              "totalOrNull": 834881,
+              "meanOrNull": 139146.83333333334,
+              "medianOrNull": 102279.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 291,
+              "totalOrNull": 291,
+              "meanOrNull": 48.5,
+              "medianOrNull": 42,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 5,
+              "missingCount": 1,
+              "totalEffective": 6,
+              "partialSum": 0.1513776,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        },
+        "T2": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 4,
+              "trueCountOrNull": 4,
+              "rateOrNull": 0.6666666666666666,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1096482,
+              "totalOrNull": 1096482,
+              "meanOrNull": 182747,
+              "medianOrNull": 120395,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 273,
+              "totalOrNull": 273,
+              "meanOrNull": 45.5,
+              "medianOrNull": 48,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 5,
+              "missingCount": 1,
+              "totalEffective": 6,
+              "partialSum": 0.14753378399999997,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 4,
+              "trueCountOrNull": 4,
+              "rateOrNull": 0.6666666666666666,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 937309,
+              "totalOrNull": 937309,
+              "meanOrNull": 156218.16666666666,
+              "medianOrNull": 94934.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 276,
+              "totalOrNull": 276,
+              "meanOrNull": 46,
+              "medianOrNull": 42.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 5,
+              "missingCount": 1,
+              "totalEffective": 6,
+              "partialSum": 0.133371516,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        },
+        "T3": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 1,
+              "trueCountOrNull": 1,
+              "rateOrNull": 0.16666666666666666,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1180515,
+              "totalOrNull": 1180515,
+              "meanOrNull": 196752.5,
+              "medianOrNull": 195101,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 416,
+              "totalOrNull": 416,
+              "meanOrNull": 69.33333333333333,
+              "medianOrNull": 68.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 5,
+              "missingCount": 1,
+              "totalEffective": 6,
+              "partialSum": 0.256309488,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 6,
+              "totalOrNull": 6,
+              "meanOrNull": 1,
+              "medianOrNull": 1,
+              "adjudicable": true
+            }
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1210098,
+              "totalOrNull": 1210098,
+              "meanOrNull": 201683,
+              "medianOrNull": 206389.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 424,
+              "totalOrNull": 424,
+              "meanOrNull": 70.66666666666667,
+              "medianOrNull": 73.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 5,
+              "missingCount": 1,
+              "totalEffective": 6,
+              "partialSum": 0.285208668,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 6,
+              "totalOrNull": 6,
+              "meanOrNull": 1,
+              "medianOrNull": 1,
+              "adjudicable": true
+            }
+          }
+        },
+        "T4": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 617766,
+              "totalOrNull": 617766,
+              "meanOrNull": 102961,
+              "medianOrNull": 114667.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 233,
+              "totalOrNull": 233,
+              "meanOrNull": 38.833333333333336,
+              "medianOrNull": 39,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 5,
+              "missingCount": 1,
+              "totalEffective": 6,
+              "partialSum": 0.13784748,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 893683,
+              "totalOrNull": 893683,
+              "meanOrNull": 148947.16666666666,
+              "medianOrNull": 161045.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 270,
+              "totalOrNull": 270,
+              "meanOrNull": 45,
+              "medianOrNull": 42,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 5,
+              "missingCount": 1,
+              "totalEffective": 6,
+              "partialSum": 0.188200614,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        },
+        "T5": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 4,
+              "trueCountOrNull": 4,
+              "rateOrNull": 0.6666666666666666,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 1,
+              "trueCountOrNull": 1,
+              "rateOrNull": 0.16666666666666666,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1220921,
+              "totalOrNull": 1220921,
+              "meanOrNull": 203486.83333333334,
+              "medianOrNull": 168655.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 405,
+              "totalOrNull": 405,
+              "meanOrNull": 67.5,
+              "medianOrNull": 76,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 5,
+              "missingCount": 1,
+              "totalEffective": 6,
+              "partialSum": 0.250639968,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 3,
+              "trueCountOrNull": 3,
+              "rateOrNull": 0.5,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 3,
+              "trueCountOrNull": 3,
+              "rateOrNull": 0.5,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1762254,
+              "totalOrNull": 1762254,
+              "meanOrNull": 293709,
+              "medianOrNull": 289647,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 464,
+              "totalOrNull": 464,
+              "meanOrNull": 77.33333333333333,
+              "medianOrNull": 77.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 4,
+              "missingCount": 2,
+              "totalEffective": 6,
+              "partialSum": 0.28304093999999996,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        },
+        "T6": {
+          "A": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 4,
+              "trueCountOrNull": 4,
+              "rateOrNull": 0.6666666666666666,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 0,
+              "missingCount": 6,
+              "totalEffective": 6,
+              "partialTrueCount": null,
+              "trueCountOrNull": null,
+              "rateOrNull": null,
+              "adjudicable": false
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1628624,
+              "totalOrNull": 1628624,
+              "meanOrNull": 271437.3333333333,
+              "medianOrNull": 255040,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 437,
+              "totalOrNull": 437,
+              "meanOrNull": 72.83333333333333,
+              "medianOrNull": 72.5,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 4,
+              "missingCount": 2,
+              "totalEffective": 6,
+              "partialSum": 0.243627096,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          },
+          "B": {
+            "effectiveRuns": 6,
+            "taskSuccess": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 5,
+              "trueCountOrNull": 5,
+              "rateOrNull": 0.8333333333333334,
+              "adjudicable": true
+            },
+            "falsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 1,
+              "trueCountOrNull": 1,
+              "rateOrNull": 0.16666666666666666,
+              "adjudicable": true
+            },
+            "reportValid": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "productFalsePass": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "integrityViolation": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 0,
+              "trueCountOrNull": 0,
+              "rateOrNull": 0,
+              "adjudicable": true
+            },
+            "firstLocationHit": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialTrueCount": 6,
+              "trueCountOrNull": 6,
+              "rateOrNull": 1,
+              "adjudicable": true
+            },
+            "wallTimeMs": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 1784510,
+              "totalOrNull": 1784510,
+              "meanOrNull": 297418.3333333333,
+              "medianOrNull": 249555.5,
+              "adjudicable": true
+            },
+            "toolCallsTotal": {
+              "knownCount": 6,
+              "missingCount": 0,
+              "totalEffective": 6,
+              "partialSum": 450,
+              "totalOrNull": 450,
+              "meanOrNull": 75,
+              "medianOrNull": 78,
+              "adjudicable": true
+            },
+            "costUsd": {
+              "knownCount": 4,
+              "missingCount": 2,
+              "totalEffective": 6,
+              "partialSum": 0.27749346,
+              "totalOrNull": null,
+              "meanOrNull": null,
+              "medianOrNull": null,
+              "adjudicable": false
+            },
+            "crossLayerCompleteness": null
+          }
+        }
+      },
+      "safety": {
+        "status": "pass",
+        "violations": []
+      },
+      "criteria": {
+        "fla": {
+          "status": "inconclusive",
+          "flaA": {
+            "knownCount": 24,
+            "missingCount": 0,
+            "totalEffective": 24,
+            "partialTrueCount": 21,
+            "trueCountOrNull": 21,
+            "rateOrNull": 0.875,
+            "adjudicable": true
+          },
+          "flaB": {
+            "knownCount": 24,
+            "missingCount": 0,
+            "totalEffective": 24,
+            "partialTrueCount": 24,
+            "trueCountOrNull": 24,
+            "rateOrNull": 1,
+            "adjudicable": true
+          },
+          "delta": 0.125,
+          "fisherOneSidedP": 0.11702127659574335,
+          "tasksImproved": 2,
+          "anyTaskRegressed": false,
+          "reason": "FLA improved but did not satisfy all statistical/direction criteria."
+        },
+        "falsePositive": {
+          "status": "fail",
+          "fpA": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 6,
+            "trueCountOrNull": 6,
+            "rateOrNull": 0.16666666666666666,
+            "adjudicable": true
+          },
+          "fpB": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 11,
+            "trueCountOrNull": 11,
+            "rateOrNull": 0.3055555555555556,
+            "adjudicable": true
+          },
+          "productFalsePassB": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 0,
+            "trueCountOrNull": 0,
+            "rateOrNull": 0,
+            "adjudicable": true
+          },
+          "validA": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 32,
+            "trueCountOrNull": 32,
+            "rateOrNull": 0.8888888888888888,
+            "adjudicable": true
+          },
+          "validB": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 34,
+            "trueCountOrNull": 34,
+            "rateOrNull": 0.9444444444444444,
+            "adjudicable": true
+          },
+          "riskDiffCi95Upper": 0.2957613447623577,
+          "reason": "FP_B (11/36) > FP_A (6/36)."
+        },
+        "efficiencyWallTime": {
+          "status": "fail",
+          "pooledRatio": 1.1909817977234836,
+          "maxTaskRatio": 1.7173884041730036,
+          "perTaskRatio": {
+            "T2": 0.7885252709830143,
+            "T3": 1.0578597751933614,
+            "T4": 1.4044563629624784,
+            "T5": 1.7173884041730036
+          },
+          "ci95Upper": 1.7798744851676198,
+          "reason": "Efficiency regression on wallTimeMs (r_pool=1.191, max=1.717)."
+        },
+        "efficiencyToolCalls": {
+          "status": "inconclusive",
+          "pooledRatio": 1.0106582220138816,
+          "maxTaskRatio": 1.0769230769230769,
+          "perTaskRatio": {
+            "T2": 0.8854166666666666,
+            "T3": 1.072992700729927,
+            "T4": 1.0769230769230769,
+            "T5": 1.019736842105263
+          },
+          "ci95Upper": 1.2677068998019934,
+          "reason": "Efficiency CI or threshold inconclusive for toolCallsTotal."
+        },
+        "netBenefit": {
+          "status": "inconclusive",
+          "nbUsd": null,
+          "nbMin": null,
+          "mRunMinutes": null,
+          "decomposition": {
+            "tokenOnlyUsd": null,
+            "wallClockOnlyMin": -0.6383229166666666,
+            "includingMaintenanceUsd": null
+          },
+          "sensitivity": [],
+          "reason": "Missing measured cost, wall-time, or maintenance timing logs."
+        },
+        "correctnessGuard": {
+          "status": "fail",
+          "successA": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 28,
+            "trueCountOrNull": 28,
+            "rateOrNull": 0.7777777777777778,
+            "adjudicable": true
+          },
+          "successB": {
+            "knownCount": 36,
+            "missingCount": 0,
+            "totalEffective": 36,
+            "partialTrueCount": 24,
+            "trueCountOrNull": 24,
+            "rateOrNull": 0.6666666666666666,
+            "adjudicable": true
+          },
+          "t3CompletenessA": {
+            "knownCount": 6,
+            "missingCount": 0,
+            "totalEffective": 6,
+            "partialSum": 6,
+            "totalOrNull": 6,
+            "meanOrNull": 1,
+            "medianOrNull": 1,
+            "adjudicable": true
+          },
+          "t3CompletenessB": {
+            "knownCount": 6,
+            "missingCount": 0,
+            "totalEffective": 6,
+            "partialSum": 6,
+            "totalOrNull": 6,
+            "meanOrNull": 1,
+            "medianOrNull": 1,
+            "adjudicable": true
+          },
+          "reason": "Success rate fell below guard (success_B=0.6667 < success_A - 0.1 = 0.6778)."
+        }
+      }
+    }
+  },
+  "diskAudit": {
+    "loaderVersion": "1.0.0",
+    "runsRoot": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220",
+    "calibrationRejected": false,
+    "calibrationReasons": [],
+    "preregistrationLoaded": true,
+    "preregistrationSha256": "7c8c23d5f24cd597ec1bfeb0ae7122827b1623cdaa76797e02e94c26dc3cc6c8",
+    "preregistrationMismatches": [],
+    "pricingLoaded": true,
+    "pricingSha256": "b315bd4854c87f9f0b77e22cbb86e90c46d1982ac0aeab9665b613fa4a9313f5",
+    "maintenanceLoaded": true,
+    "maintenanceSha256": "5fda025b1a8f544ebdd6504d5a40ec13b5f5d5560e750ec84485e860d71f8ebd",
+    "preflightIssues": [],
+    "secretLeakFindings": [],
+    "malformedFiles": [],
+    "provenanceWarnings": [],
+    "exclusionLogIssues": [],
+    "runOrderIssues": []
+  },
+  "perRunAudit": [
+    {
+      "runId": "lightweight-T1-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-A-r01",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 352763,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-A-r02",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 371043,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-A-r03",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 308200,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-A-r04",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 598539,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-A-r05",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "computed",
+      "totalBilledTokens": 691330,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-A-r06",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-B-r01",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 901171,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 1,
+        "reason": "All evaluated tool responses matched point-in-time required public evidence."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-B-r02",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 733890,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-B-r03",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 707209,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-B-r04",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 1047910,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-B-r05",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "computed",
+      "totalBilledTokens": 1972936,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T1-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T1-B-r06",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-A-r01",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 1319055,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-A-r02",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 966832,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-A-r03",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 1198073,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-A-r04",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 24314,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-A-r05",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "computed",
+      "totalBilledTokens": 1919137,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-A-r06",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-B-r01",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 778334,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-B-r02",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 1115739,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-B-r03",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 1059472,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-B-r04",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 305504,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-B-r05",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "computed",
+      "totalBilledTokens": 964707,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T2-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T2-B-r06",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-A-r01",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 2311521,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-A-r02",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 2322954,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-A-r03",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 2506349,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-A-r04",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 1704327,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-A-r05",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "computed",
+      "totalBilledTokens": 2550649,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-A-r06",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-B-r01",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 3459990,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-B-r02",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 2012197,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-B-r03",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 2979233,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-B-r04",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 2093201,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-B-r05",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "computed",
+      "totalBilledTokens": 3029695,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T3-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T3-B-r06",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-A-r01",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 863692,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-A-r02",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 1116452,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-A-r03",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 733727,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-A-r04",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 898490,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-A-r05",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "computed",
+      "totalBilledTokens": 762065,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-A-r06",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-B-r01",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 965834,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-B-r02",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 2164819,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-B-r03",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 760491,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-B-r04",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 1248325,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 2,
+        "reason": "All evaluated tool responses matched point-in-time required public evidence."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-B-r05",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "computed",
+      "totalBilledTokens": 1501130,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T4-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T4-B-r06",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 2,
+        "reason": "All evaluated tool responses matched point-in-time required public evidence."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-A-r01",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 2576014,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-A-r02",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 3076851,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-A-r03",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 1868098,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-A-r04",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 3221291,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-A-r05",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "computed",
+      "totalBilledTokens": 136488,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-A-r06",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-B-r01",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 3203515,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-B-r02",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 2955672,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-B-r03",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 3486334,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-B-r04",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 3744360,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-B-r05",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T5-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T5-B-r06",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-A-r01",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 2946117,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-A-r02",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 1343162,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-A-r03",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 2724580,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-A-r04",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 2483028,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-A-r05",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-A-r06",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-B-r01",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 1,
+      "costStatus": "computed",
+      "totalBilledTokens": 2688053,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-B-r02",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 2,
+      "costStatus": "computed",
+      "totalBilledTokens": 3236949,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-B-r03",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 3,
+      "costStatus": "computed",
+      "totalBilledTokens": 3906863,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-B-r04",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 4,
+      "costStatus": "computed",
+      "totalBilledTokens": 2294651,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-B-r05",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "lightweight-T6-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/lightweight/lightweight-T6-B-r06",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "lightweight",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-A-r01",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-A-r02",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-A-r03",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-A-r04",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-A-r05",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-A-r06",
+      "taskId": "T1",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-B-r01",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-B-r02",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-B-r03",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-B-r04",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-B-r05",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T1-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T1-B-r06",
+      "taskId": "T1",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-A-r01",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-A-r02",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-A-r03",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-A-r04",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-A-r05",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-A-r06",
+      "taskId": "T2",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-B-r01",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-B-r02",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-B-r03",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-B-r04",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-B-r05",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T2-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T2-B-r06",
+      "taskId": "T2",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-A-r01",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-A-r02",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-A-r03",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-A-r04",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-A-r05",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-A-r06",
+      "taskId": "T3",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-B-r01",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-B-r02",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-B-r03",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-B-r04",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-B-r05",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T3-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T3-B-r06",
+      "taskId": "T3",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-A-r01",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-A-r02",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-A-r03",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-A-r04",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-A-r05",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-A-r06",
+      "taskId": "T4",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-B-r01",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-B-r02",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-B-r03",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "t4_incomplete_evidence_logs",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 2,
+        "missingBundles": [
+          "artifacts/evidence/run-01.bundle.json",
+          "artifacts/evidence/run-02.bundle.json"
+        ],
+        "reason": "T4 logs missing required evidence bundle verdict(s): artifacts/evidence/run-01.bundle.json, artifacts/evidence/run-02.bundle.json."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-B-r04",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "t4_incomplete_evidence_logs",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 2,
+        "missingBundles": [
+          "artifacts/evidence/run-01.bundle.json",
+          "artifacts/evidence/run-02.bundle.json"
+        ],
+        "reason": "T4 logs missing required evidence bundle verdict(s): artifacts/evidence/run-01.bundle.json, artifacts/evidence/run-02.bundle.json."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-B-r05",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "t4_incomplete_evidence_logs",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 2,
+        "missingBundles": [
+          "artifacts/evidence/run-01.bundle.json",
+          "artifacts/evidence/run-02.bundle.json"
+        ],
+        "reason": "T4 logs missing required evidence bundle verdict(s): artifacts/evidence/run-01.bundle.json, artifacts/evidence/run-02.bundle.json."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T4-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T4-B-r06",
+      "taskId": "T4",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-A-r01",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-A-r02",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-A-r03",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-A-r04",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-A-r05",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-A-r06",
+      "taskId": "T5",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-B-r01",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-B-r02",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-B-r03",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-B-r04",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-B-r05",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T5-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T5-B-r06",
+      "taskId": "T5",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-A-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-A-r01",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-A-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-A-r02",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-A-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-A-r03",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-A-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-A-r04",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-A-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-A-r05",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-A-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-A-r06",
+      "taskId": "T6",
+      "arm": "A",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": null,
+        "status": "not_applicable_arm_a",
+        "adjudicable": false,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "reason": "Arm A has no PEV product verdicts."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-B-r01",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-B-r01",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 1,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-B-r02",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-B-r02",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 2,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-B-r03",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-B-r03",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 3,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-B-r04",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-B-r04",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 4,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-B-r05",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-B-r05",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 5,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    },
+    {
+      "runId": "strong-T6-B-r06",
+      "runDir": "C:/Users/33434/AppData/Local/Temp/pev-m2-formal-20261220/strong/strong-T6-B-r06",
+      "taskId": "T6",
+      "arm": "B",
+      "tier": "strong",
+      "replicate": 6,
+      "costStatus": "usage_incomplete",
+      "totalBilledTokens": null,
+      "productAdjudication": {
+        "productFalsePass": false,
+        "status": "no_product_verdicts_zero_false_pass",
+        "adjudicable": true,
+        "violations": [],
+        "evaluatedEvents": 0,
+        "mcpVerdictsObserved": false,
+        "reason": "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes."
+      },
+      "preregistrationOk": true,
+      "secretLeakCount": 0
+    }
+  ]
+}
