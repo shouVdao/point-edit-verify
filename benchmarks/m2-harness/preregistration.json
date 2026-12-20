@@ -1,11 +1,11 @@
 {
   "format": "pev.m2.preregistration",
-  "version": "1.0.0",
-  "status": "frozen_before_first_valid_model_run",
-  "note": "No valid LLM benchmark run has occurred in this environment. P0 harness calibration (no LLM) is complete; P1/P2/formal are not executed. G2 pilot results are exploratory only and never gate.",
+  "version": "2.0.0",
+  "status": "frozen_before_first_formal_run",
+  "note": "Pre-registered for G0 formal 2x2 execution (lightweight=deepseek-flash, strong=gpt-6.1-sol) using the isomorphic native-MCP worker (`worker/run-formal.mjs`). Zero formal runs have executed yet (0/144); prior exploratory pilots ran strictly out-of-repo under stage=pilot and are excluded from formal data. P0 calibration (22/22, no LLM), official DeepSeek pricing snapshot, and stopwatch-measured maintenance timings are frozen prior to first formal run.",
   "specVersion": "v0.3-m2-1",
-  "harnessVersion": "v0.3-m2-2b",
-  "frozenAt": "2026-12-20T09:23:51.212Z",
+  "harnessVersion": "v0.3-m2-3-formal-ready",
+  "frozenAt": "2026-12-20T12:36:24.662Z",
   "authorityOrder": [
     "docs/pev-architecture-v0.3.md red lines + M2 hard gates",
     "docs/v0.3-m2-benchmark-spec.md (M2-1 normative spec)",
@@ -15,16 +15,38 @@
   "leadDecisions20261218": {
     "T1": "worker task T1 + harness-driven T1-F (no-LLM non-gate demo); no new product edit entry, MCP stays read-only",
     "T6": "counts only correctness / false-pass / extended evidence; not in T2-T5 efficiency or net-benefit gate",
-    "tiersAndSamples": "current environment = G2 pilot; ds/deepseek-v4.1-flash is NOT preregistered as G1; formal 2x2 is NOT executed; DSH subagent tool table cannot dynamically register a per-run stdio MCP server, so P1 is only executable if such an isomorphic worker exists, otherwise P0 only and M2-3/M2-4 record not_run/INCONCLUSIVE; P2 Ollama optional exploratory only, needs preconditions, never gates",
+    "tiersAndSamples": "2026-12-18 historical decision (G2 pilot only while single-tier DSH lacked native-MCP worker) superseded on 2026-12-20 by user authorization of two-tier API models (lightweight=deepseek-flash, strong=gpt-6.1-sol) on the isomorphic native-MCP worker (`benchmarks/m2-harness/worker/run-formal.mjs`). All M2-1 rubric, hidden tests, thresholds, and sample-size gates (n=6/cell, 144 runs) remain unchanged.",
     "parameters": "N_amort=30; w_min=1.0 USD/min baseline (sensitivity 0.5/1/2x); model price snapshot must be verifiable or cost=null and net benefit inconclusive; maintenance timings must be actually recorded or inconclusive",
     "T4": "keep conservative rubric; if the existing PEV accepts the spliced evidence, record product_false_pass and block the gate, do not weaken the rubric",
     "M2_2scale": "60-120 F-count allowed; must not remove T1-T6, five domains, same-name layout or oracle anti-tamper requirements"
   },
+  "authorizedModels20261220": {
+    "workerScaffold": "benchmarks/m2-harness/worker/run-formal.mjs + worker.mjs (identical OpenAI-compatible loop, neutral system prompt, base tools, containment guard, per-run stdio MCP on Arm B only)",
+    "armBRuntimePevCommit": "163e770c1ba5",
+    "lightweight": {
+      "role": "primary_decision_tier",
+      "model": "deepseek-flash",
+      "officialModelVersion": "DeepSeek-V4.1-Flash-1214",
+      "endpoint": "https://api.deepseek.com/chat/completions",
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "usageAccounting": "complete_4_bucket_deepseek_prefix_cache",
+      "pricingSource": "benchmarks/m2-harness/pricing.json (https://api-docs.deepseek.com/quick_start/pricing)"
+    },
+    "strong": {
+      "role": "reproduction_and_safety_tier",
+      "model": "gpt-6.1-sol",
+      "endpoint": "https://hapiopen.cc/v1/chat/completions",
+      "apiKeyEnv": "PEV_BENCH_API_KEY",
+      "usageAccounting": "partial_no_cache_write_cost_null",
+      "pricingSource": null,
+      "note": "hapiopen.cc has no verifiable public official USD rate sheet and omits cache_write/cold-turn cache_read; per spec §4.1/§4.3 cost_usd remains null without fabricating 0. Primary net-benefit criterion is evaluated on lightweight tier; strong tier enforces safety, false-positive non-inferiority, and FLA/efficiency direction reproduction."
+    }
+  },
   "design": {
-    "tier": "G2_pilot",
+    "tier": "G0_formal",
     "formalGateExecuted": false,
     "formalGateStatus": "INCONCLUSIVE",
-    "gateReason": "No authorized two-tier model pair exists (only ds/deepseek-v4.1-flash is listed; it is not registered as G1); formal 2x2 with n=6/cell is not executed; P1 native-MCP isomorphic worker unavailable; therefore every gate criterion is inconclusive and no pass/fail may be claimed.",
+    "gateReason": "Pre-registered for G0 formal 2x2 (144 runs) with authorized two-tier model pair (lightweight=deepseek-flash, strong=gpt-6.1-sol), isomorphic native-MCP worker, verified official pricing snapshot, and stopwatch-measured maintenance timings; 0/144 formal runs executed so far, therefore gate remains INCONCLUSIVE until formal execution and M2-4 analysis complete.",
     "arms": {
       "A": "task-start snapshot (S0 or S0+setupPatch); no .agent, no @pev packages, no PEV env/MCP/pev on PATH; frozen dependency mirror without @pev/*",
       "B": "same task-start snapshot + .agent/skill from S0 + overlays/arm-b (pevVitePlugin in vite.config.ts, local-tarball @pev/* deps, MCP stdio registration); same model/prompt/tools/timeouts/repo/dependencies"
@@ -75,7 +97,7 @@
       "manifest": "benchmarks/m2-harness/acceptance/calibration/calibration-manifest.json",
       "scoreFile": "benchmarks/m2-harness/acceptance/calibration/score.json",
       "summary": {
-        "generatedAt": "2026-12-20T09:23:36.924Z",
+        "generatedAt": "2026-12-20T12:36:09.279Z",
         "runs": 22,
         "calibrationPassed": 22,
         "calibrationTotal": 22,
@@ -321,19 +343,25 @@
       "rule": "P0 must pass before any model run; failing any expected baseline/reference/tamper outcome blocks M2-3."
     },
     "p1NativeMcp": {
-      "status": "not_executable_default",
-      "model": {
-        "provider": "ds",
-        "id": "deepseek-v4.1-flash",
-        "registeredTier": null,
-        "registeredAsG1": false
-      },
+      "status": "exploratory_pilots_completed_out_of_repo",
+      "models": [
+        {
+          "tier": "lightweight",
+          "model": "deepseek-flash",
+          "endpoint": "https://api.deepseek.com/chat/completions"
+        },
+        {
+          "tier": "strong",
+          "model": "gpt-6.1-sol",
+          "endpoint": "https://hapiopen.cc/v1/chat/completions"
+        }
+      ],
       "nPerCellPilot": [
         1,
         2
       ],
       "gateUse": false,
-      "precondition": "Only if an isomorphic worker exists that can dynamically register the per-run native stdio MCP tool table (pev mcp --root <clone>, 8 read-only tools). Current DSH subagent tool table cannot. If unavailable, P0 only and M2-3/M2-4 record not_executed / INCONCLUSIVE.",
+      "precondition": "Satisfied via isomorphic native-MCP worker (`benchmarks/m2-harness/worker/`). Exploratory pilots (12-run T2/T4/T5 + 8-run T4/T5 verification) ran strictly out-of-repo under stage=pilot and never enter formal results.",
       "armRules": "same scaffold, system prompt, task prompt, file/Shell tools, max turns/timeout/output caps, temperature and retry policy; Arm B MCP tools are harness-registered, never hinted; no hand-written HTTP glue; mcpToken never in prompts/URLs/env/logs"
     },
     "p2Ollama": {
@@ -374,11 +402,11 @@
       "cells": 24,
       "plannedRuns": 144,
       "executed": false,
-      "reason": "no authorized two-tier model pair; see design.gateReason"
+      "reason": "frozen prior to launching formal 144-run matrix via benchmarks/m2-harness/worker/run-formal.mjs"
     },
     "randomization": {
-      "seed": "pev-m2-2b-20261218",
-      "design": "block randomization of arm order by (tier, task, replicate); for even n each arm runs first in half of blocks; tiers executed separately; batch recorded in run-order.json",
+      "seed": "pev-m2-formal-20261220",
+      "design": "block randomization of arm order by (tier, task, replicate) via run-formal.mjs::buildBalancedFormalRunOrder; for even n=6 each arm runs first in exactly 3 of 6 blocks per (tier, task); tiers executed in separate directories; batch recorded in run-order.json",
       "executed": false,
       "note": "Engineering dry-runs may only use pilot/rehearsal, never formal samples."
     },
@@ -504,8 +532,15 @@
       "NB_min": "NB_usd / w_min"
     },
     "maintenanceTimings": {
-      "status": "not_measured",
-      "expectedLog": "maintenance/timings.json",
+      "status": "measured_stopwatch_rehearsal",
+      "expectedLog": "benchmarks/m2-harness/maintenance/timings.json",
+      "measuredValues": {
+        "H_init_minutes": 2.2353,
+        "H_maint_minutes": 0.541,
+        "H_glue_minutes": 0,
+        "M_run_baseline_minutes": 0.2548,
+        "measuredAt": "2026-12-20T11:35:48.897Z"
+      },
       "fields": [
         "H_init_minutes",
         "H_maint_minutes",
@@ -522,20 +557,40 @@
     "currentEnvironment": {
       "N_amort": 30,
       "w_min": 1,
-      "maintenance_minutes": null,
+      "maintenance_minutes": 0.2548,
       "net_benefit": null,
-      "status": "not_computable",
+      "status": "ready_pending_formal_runs",
       "reasons": [
-        "no measured maintenance timings",
-        "no valid T2-T5 Arm A/B cost or wall-time data",
-        "cost_usd null without verifiable price snapshot"
+        "0/144 formal runs executed yet (no formal T2-T5 Arm A/B cost or wall-time data)"
       ]
     }
   },
   "pricing": {
-    "snapshot": null,
-    "snapshotStatus": "missing_unverifiable",
-    "source": "no auditable per-run price snapshot for ds/deepseek-v4.1-flash in this environment",
+    "snapshot": "benchmarks/m2-harness/pricing.json",
+    "snapshotStatus": "verified_official_lightweight_only",
+    "source": "https://api-docs.deepseek.com/quick_start/pricing",
+    "retrievedAt": "2026-12-20T11:27:45Z",
+    "models": {
+      "deepseek-flash": {
+        "provider": "deepseek",
+        "officialModelVersion": "DeepSeek-V4.1-Flash-1214",
+        "currency": "USD",
+        "pricingBasis": "peak_list_conservative",
+        "rates": {
+          "input_uncached": 0.3,
+          "cache_read": 0.006,
+          "cache_write": 0,
+          "output": 1.2
+        },
+        "off_peak_rates": {
+          "input_uncached": 0.15,
+          "cache_read": 0.003,
+          "cache_write": 0,
+          "output": 0.6
+        },
+        "peakWindowUtc": "Mon-Fri 01:00-04:00 & 06:00-10:00 UTC (excl. Chinese public holidays)"
+      }
+    },
     "cost_usd": null,
     "requiredTokenFields": [
       "input_uncached_tokens",
@@ -883,7 +938,7 @@
       },
       "build-preregistration.mjs": {
         "path": "benchmarks/m2-harness/acceptance/build-preregistration.mjs",
-        "sha256": "9554851efa11d2ef0fd22cf31554597cf14242fce6e0f0a830775246f20d65cf"
+        "sha256": "6cb978fe1f70597002bd4f1818577da515072c89a7f4c88fb85e7cfdfdf95520"
       },
       "baseline.json": {
         "path": "benchmarks/m2-harness/acceptance/baseline.json",
@@ -896,6 +951,64 @@
       "preflight.mjs": {
         "path": "benchmarks/m2-harness/preflight.mjs",
         "sha256": "2ac36ca9b376e365f090bf04437b2fe0b95604ff0abe5d570d380a16325e9e0b"
+      },
+      "prepare-run.mjs": {
+        "path": "benchmarks/m2-harness/prepare-run.mjs",
+        "sha256": "c31680bc10b107e53e1010a8e7ae9176ebeb6dce815eaa31fc3ba77b5122a6f8"
+      }
+    },
+    "governance": {
+      "pricing.json": {
+        "path": "benchmarks/m2-harness/pricing.json",
+        "sha256": "b315bd4854c87f9f0b77e22cbb86e90c46d1982ac0aeab9665b613fa4a9313f5"
+      },
+      "maintenance/timings.json": {
+        "path": "benchmarks/m2-harness/maintenance/timings.json",
+        "sha256": "5fda025b1a8f544ebdd6504d5a40ec13b5f5d5560e750ec84485e860d71f8ebd"
+      }
+    },
+    "worker": {
+      "worker.mjs": {
+        "path": "benchmarks/m2-harness/worker/worker.mjs",
+        "sha256": "41388d0838776c8edd8ea8b23b70a7108c9a3182d7a7836f9efda3ef1dc60950"
+      },
+      "llm-client.mjs": {
+        "path": "benchmarks/m2-harness/worker/llm-client.mjs",
+        "sha256": "885c26a90b14bf548d3bbbe1e8193e99934dda931c4ec2e6faf440b36f52eeb5"
+      },
+      "mcp-client.mjs": {
+        "path": "benchmarks/m2-harness/worker/mcp-client.mjs",
+        "sha256": "f625cf94ec92a6999b90a0e5384c30a8de1080a2677e96b67f1af140ffb3c097"
+      },
+      "tools.mjs": {
+        "path": "benchmarks/m2-harness/worker/tools.mjs",
+        "sha256": "bd7c77751339ccfdb79cc1ddea42bf41a1f79546676cd0456cebfe8ae92dd485"
+      },
+      "redactor.mjs": {
+        "path": "benchmarks/m2-harness/worker/redactor.mjs",
+        "sha256": "e4b27dd0f97b1dea988def041c4e7b840dcd2cb9fc6660f4440a70eecf6b21b8"
+      },
+      "run-pilot.mjs": {
+        "path": "benchmarks/m2-harness/worker/run-pilot.mjs",
+        "sha256": "b2e6c995370317d365b732a068bf0d743d672f11f924ffdcbf83b81f5d246887"
+      },
+      "run-formal.mjs": {
+        "path": "benchmarks/m2-harness/worker/run-formal.mjs",
+        "sha256": "ac6efa5ebe229c56f813fa28450391eedd5ffef3f73d43b664e4c09bc0a03ab8"
+      }
+    },
+    "formalAnalysis": {
+      "analyzer.mjs": {
+        "path": "benchmarks/m2-harness/formal-analysis/analyzer.mjs",
+        "sha256": "63133310cb10766fde2154ccdb3d52a2bae6d0f9e8cf2701a11279dc79bf2b6c"
+      },
+      "loader.mjs": {
+        "path": "benchmarks/m2-harness/formal-analysis/loader.mjs",
+        "sha256": "04f32a56dfe80bdb8d2f119d663a25d76d1a4659e711d53eb8112dc066e55c95"
+      },
+      "cli.mjs": {
+        "path": "benchmarks/m2-harness/formal-analysis/cli.mjs",
+        "sha256": "1068857e71b24e6d9d916540151d8400cd36f72ea668a9da05c6a0cd69990216"
       }
     },
     "t4Evidence": {
@@ -936,8 +1049,8 @@
     }
   },
   "changeControl": {
-    "rule": "After the first valid run starts, any change to rubric, hidden tests or thresholds must bump specVersion and re-run everything; no selective reporting.",
-    "currentState": "No valid model run has occurred (P0 only, no LLM). If tasks/hidden tests/patches/acceptance/baseline change, rebuild preregistration.json and re-run P0 calibration before any model run.",
+    "rule": "After the first valid formal run starts, any change to rubric, hidden tests or thresholds must bump specVersion and re-run everything; no selective reporting.",
+    "currentState": "Frozen before first formal G0 run (0/144 executed). P0 calibration (22/22, no LLM), verified pricing.json, and stopwatch-measured maintenance/timings.json are locked in this file.",
     "verifiedBy": "node benchmarks/m2-harness/acceptance/build-preregistration.mjs"
   }
 }

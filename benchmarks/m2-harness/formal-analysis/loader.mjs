@@ -40,13 +40,13 @@ const MAX_LOG_SCAN_BYTES = 2 * 1024 * 1024; // 2 MiB per log file
 const VERDICT_MCP_TOOLS = new Set([
   "pev_get_verification",
   "pev_ingest_check_report",
-  "pev_audit_changes",
 ]);
 
 const STALE_ATTRIBUTIONS = new Set([
   "stale_file_hash",
   "stale_report_timestamp",
   "worktree_mismatch",
+  "missing_version_binding",
   "malformed",
 ]);
 

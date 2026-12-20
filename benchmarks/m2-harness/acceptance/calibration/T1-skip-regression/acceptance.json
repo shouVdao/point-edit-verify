@@ -5,9 +5,9 @@
   "taskId": "T1",
   "arm": "A",
   "runId": "T1-skip-regression",
-  "startedAt": "2026-12-20T09:20:56.939Z",
-  "finishedAt": "2026-12-20T09:21:04.546Z",
-  "durationMs": 7606,
+  "startedAt": "2026-12-20T12:32:59.474Z",
+  "finishedAt": "2026-12-20T12:33:09.183Z",
+  "durationMs": 9708,
   "mode": "implementation",
   "taskSuccess": false,
   "oracleAcceptable": false,
@@ -135,19 +135,19 @@
   "report": null,
   "evidence": null,
   "oracleDetails": {
-    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T1-13820-1797758457636-21483",
+    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T1-6252-1797769980422-332638",
     "commands": {
       "typecheck": {
         "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\midsize-commerce-probe\\node_modules\\typescript\\bin\\tsc --noEmit -p tsconfig.json",
         "exitCode": 0,
-        "durationMs": 2682
+        "durationMs": 3156
       },
       "vitest": {
         "command": "vitest run --reporter=json --outputFile=<tmp>",
         "exitCode": 0,
-        "durationMs": 3743,
+        "durationMs": 4919,
         "timedOut": false,
-        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T1-13820-1797758460684.json\n",
+        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T1-6252-1797769984122.json\n",
         "stderrTail": ""
       }
     },
@@ -155,7 +155,7 @@
       "ran": true,
       "ok": true,
       "exitCode": 0,
-      "durationMs": 2682,
+      "durationMs": 3156,
       "command": "tsc --noEmit -p tsconfig.json (pnpm typecheck body)",
       "errors": [],
       "timedOut": false

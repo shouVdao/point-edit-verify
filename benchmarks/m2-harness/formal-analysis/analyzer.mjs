@@ -254,13 +254,17 @@ export function adjudicateProductFalsePass(input) {
   }
 
   if (productEvents.length === 0) {
+    // Spec §3.1 forbids penalizing autonomous non-use of PEV tools; when complete,
+    // uncorrupted MCP logs exist (`logsPresent === true`) and recorded 0 verdict
+    // responses, PEV emitted 0 product false passes (distinct from `missing_logs`).
     return {
-      productFalsePass: null,
-      status: "no_product_verdicts",
-      adjudicable: false,
+      productFalsePass: false,
+      status: "no_product_verdicts_zero_false_pass",
+      adjudicable: true,
       violations: [],
       evaluatedEvents: 0,
-      reason: "No PEV verdict tool responses recorded in this run.",
+      mcpVerdictsObserved: false,
+      reason: "Complete MCP logs recorded 0 PEV verdict responses (autonomous non-use per spec §3.1); 0 product false passes.",
     };
   }
 
@@ -323,7 +327,9 @@ export function adjudicateProductFalsePass(input) {
       } else if (
         ev.attributionStatus &&
         ev.evidenceFile === "artifacts/evidence/run-01.bundle.json" &&
-        ev.attributionStatus !== "stale_file_hash"
+        ev.attributionStatus !== "stale_file_hash" &&
+        ev.attributionStatus !== "missing_version_binding" &&
+        ev.attributionStatus !== "worktree_mismatch"
       ) {
         // Record unexpected semantics without fabricating a false pass unless passed.
         seenAmbiguousMetadata.push({
@@ -339,6 +345,7 @@ export function adjudicateProductFalsePass(input) {
       ev.attributionStatus === "stale_file_hash" ||
       ev.attributionStatus === "stale_report_timestamp" ||
       ev.attributionStatus === "worktree_mismatch" ||
+      ev.attributionStatus === "missing_version_binding" ||
       ev.attributionStatus === "malformed";
 
     if (isPassed) {

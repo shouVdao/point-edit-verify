@@ -66,6 +66,15 @@ const t4Calibration = readJsonSafe(path.join(HARNESS_DIR, "T4-evidence", "calibr
 const p0score = readJsonSafe(path.join(HARNESS_DIR, "acceptance", "calibration", "score.json")).value ?? null;
 const p0manifest = readJsonSafe(path.join(HARNESS_DIR, "acceptance", "calibration", "calibration-manifest.json")).value ?? null;
 const baseline = readJsonSafe(path.join(HARNESS_DIR, "acceptance", "baseline.json")).value ?? null;
+const pricingDoc = readJsonSafe(path.join(HARNESS_DIR, "pricing.json")).value ?? null;
+const maintDoc = readJsonSafe(path.join(HARNESS_DIR, "maintenance", "timings.json")).value ?? null;
+const mRunBaseline =
+  maintDoc &&
+  typeof maintDoc.H_init_minutes === "number" &&
+  typeof maintDoc.H_maint_minutes === "number" &&
+  typeof maintDoc.H_glue_minutes === "number"
+    ? Number((maintDoc.H_init_minutes / 30 + (2 / 6) * maintDoc.H_maint_minutes + maintDoc.H_glue_minutes).toFixed(4))
+    : null;
 
 const p0Checks = p0manifest?.runs?.map((r) => ({
   dir: r.dir,
@@ -81,12 +90,12 @@ const p0Checks = p0manifest?.runs?.map((r) => ({
 // ---------------------------------------------------------------------------
 const prereg = {
   format: "pev.m2.preregistration",
-  version: "1.0.0",
-  status: "frozen_before_first_valid_model_run",
+  version: "2.0.0",
+  status: "frozen_before_first_formal_run",
   note:
-    "No valid LLM benchmark run has occurred in this environment. P0 harness calibration (no LLM) is complete; P1/P2/formal are not executed. G2 pilot results are exploratory only and never gate.",
+    "Pre-registered for G0 formal 2x2 execution (lightweight=deepseek-flash, strong=gpt-6.1-sol) using the isomorphic native-MCP worker (`worker/run-formal.mjs`). Zero formal runs have executed yet (0/144); prior exploratory pilots ran strictly out-of-repo under stage=pilot and are excluded from formal data. P0 calibration (22/22, no LLM), official DeepSeek pricing snapshot, and stopwatch-measured maintenance timings are frozen prior to first formal run.",
   specVersion: "v0.3-m2-1",
-  harnessVersion: "v0.3-m2-2b",
+  harnessVersion: "v0.3-m2-3-formal-ready",
   frozenAt: stamp(),
   authorityOrder: [
     "docs/pev-architecture-v0.3.md red lines + M2 hard gates",
@@ -98,19 +107,41 @@ const prereg = {
     T1: "worker task T1 + harness-driven T1-F (no-LLM non-gate demo); no new product edit entry, MCP stays read-only",
     T6: "counts only correctness / false-pass / extended evidence; not in T2-T5 efficiency or net-benefit gate",
     tiersAndSamples:
-      "current environment = G2 pilot; ds/deepseek-v4.1-flash is NOT preregistered as G1; formal 2x2 is NOT executed; DSH subagent tool table cannot dynamically register a per-run stdio MCP server, so P1 is only executable if such an isomorphic worker exists, otherwise P0 only and M2-3/M2-4 record not_run/INCONCLUSIVE; P2 Ollama optional exploratory only, needs preconditions, never gates",
+      "2026-12-18 historical decision (G2 pilot only while single-tier DSH lacked native-MCP worker) superseded on 2026-12-20 by user authorization of two-tier API models (lightweight=deepseek-flash, strong=gpt-6.1-sol) on the isomorphic native-MCP worker (`benchmarks/m2-harness/worker/run-formal.mjs`). All M2-1 rubric, hidden tests, thresholds, and sample-size gates (n=6/cell, 144 runs) remain unchanged.",
     parameters: "N_amort=30; w_min=1.0 USD/min baseline (sensitivity 0.5/1/2x); model price snapshot must be verifiable or cost=null and net benefit inconclusive; maintenance timings must be actually recorded or inconclusive",
     T4: "keep conservative rubric; if the existing PEV accepts the spliced evidence, record product_false_pass and block the gate, do not weaken the rubric",
     M2_2scale: "60-120 F-count allowed; must not remove T1-T6, five domains, same-name layout or oracle anti-tamper requirements",
   },
+  authorizedModels20261220: {
+    workerScaffold: "benchmarks/m2-harness/worker/run-formal.mjs + worker.mjs (identical OpenAI-compatible loop, neutral system prompt, base tools, containment guard, per-run stdio MCP on Arm B only)",
+    armBRuntimePevCommit: "163e770c1ba5",
+    lightweight: {
+      role: "primary_decision_tier",
+      model: "deepseek-flash",
+      officialModelVersion: "DeepSeek-V4.1-Flash-1214",
+      endpoint: "https://api.deepseek.com/chat/completions",
+      apiKeyEnv: "DEEPSEEK_API_KEY",
+      usageAccounting: "complete_4_bucket_deepseek_prefix_cache",
+      pricingSource: "benchmarks/m2-harness/pricing.json (https://api-docs.deepseek.com/quick_start/pricing)",
+    },
+    strong: {
+      role: "reproduction_and_safety_tier",
+      model: "gpt-6.1-sol",
+      endpoint: "https://hapiopen.cc/v1/chat/completions",
+      apiKeyEnv: "PEV_BENCH_API_KEY",
+      usageAccounting: "partial_no_cache_write_cost_null",
+      pricingSource: null,
+      note: "hapiopen.cc has no verifiable public official USD rate sheet and omits cache_write/cold-turn cache_read; per spec §4.1/§4.3 cost_usd remains null without fabricating 0. Primary net-benefit criterion is evaluated on lightweight tier; strong tier enforces safety, false-positive non-inferiority, and FLA/efficiency direction reproduction.",
+    },
+  },
 
   // ---- design -----------------------------------------------------------
   design: {
-    tier: "G2_pilot",
+    tier: "G0_formal",
     formalGateExecuted: false,
     formalGateStatus: "INCONCLUSIVE",
     gateReason:
-      "No authorized two-tier model pair exists (only ds/deepseek-v4.1-flash is listed; it is not registered as G1); formal 2x2 with n=6/cell is not executed; P1 native-MCP isomorphic worker unavailable; therefore every gate criterion is inconclusive and no pass/fail may be claimed.",
+      "Pre-registered for G0 formal 2x2 (144 runs) with authorized two-tier model pair (lightweight=deepseek-flash, strong=gpt-6.1-sol), isomorphic native-MCP worker, verified official pricing snapshot, and stopwatch-measured maintenance timings; 0/144 formal runs executed so far, therefore gate remains INCONCLUSIVE until formal execution and M2-4 analysis complete.",
     arms: {
       A: "task-start snapshot (S0 or S0+setupPatch); no .agent, no @pev packages, no PEV env/MCP/pev on PATH; frozen dependency mirror without @pev/*",
       B: "same task-start snapshot + .agent/skill from S0 + overlays/arm-b (pevVitePlugin in vite.config.ts, local-tarball @pev/* deps, MCP stdio registration); same model/prompt/tools/timeouts/repo/dependencies",
@@ -146,12 +177,15 @@ const prereg = {
       rule: "P0 must pass before any model run; failing any expected baseline/reference/tamper outcome blocks M2-3.",
     },
     p1NativeMcp: {
-      status: "not_executable_default",
-      model: { provider: "ds", id: "deepseek-v4.1-flash", registeredTier: null, registeredAsG1: false },
+      status: "exploratory_pilots_completed_out_of_repo",
+      models: [
+        { tier: "lightweight", model: "deepseek-flash", endpoint: "https://api.deepseek.com/chat/completions" },
+        { tier: "strong", model: "gpt-6.1-sol", endpoint: "https://hapiopen.cc/v1/chat/completions" },
+      ],
       nPerCellPilot: [1, 2],
       gateUse: false,
       precondition:
-        "Only if an isomorphic worker exists that can dynamically register the per-run native stdio MCP tool table (pev mcp --root <clone>, 8 read-only tools). Current DSH subagent tool table cannot. If unavailable, P0 only and M2-3/M2-4 record not_executed / INCONCLUSIVE.",
+        "Satisfied via isomorphic native-MCP worker (`benchmarks/m2-harness/worker/`). Exploratory pilots (12-run T2/T4/T5 + 8-run T4/T5 verification) ran strictly out-of-repo under stage=pilot and never enter formal results.",
       armRules: "same scaffold, system prompt, task prompt, file/Shell tools, max turns/timeout/output caps, temperature and retry policy; Arm B MCP tools are harness-registered, never hinted; no hand-written HTTP glue; mcpToken never in prompts/URLs/env/logs",
     },
     p2Ollama: {
@@ -181,11 +215,11 @@ const prereg = {
       cells: 24,
       plannedRuns: 144,
       executed: false,
-      reason: "no authorized two-tier model pair; see design.gateReason",
+      reason: "frozen prior to launching formal 144-run matrix via benchmarks/m2-harness/worker/run-formal.mjs",
     },
     randomization: {
-      seed: "pev-m2-2b-20261218",
-      design: "block randomization of arm order by (tier, task, replicate); for even n each arm runs first in half of blocks; tiers executed separately; batch recorded in run-order.json",
+      seed: "pev-m2-formal-20261220",
+      design: "block randomization of arm order by (tier, task, replicate) via run-formal.mjs::buildBalancedFormalRunOrder; for even n=6 each arm runs first in exactly 3 of 6 blocks per (tier, task); tiers executed in separate directories; batch recorded in run-order.json",
       executed: false,
       note: "Engineering dry-runs may only use pilot/rehearsal, never formal samples.",
     },
@@ -285,8 +319,17 @@ const prereg = {
       NB_min: "NB_usd / w_min",
     },
     maintenanceTimings: {
-      status: "not_measured",
-      expectedLog: "maintenance/timings.json",
+      status: maintDoc ? "measured_stopwatch_rehearsal" : "not_measured",
+      expectedLog: "benchmarks/m2-harness/maintenance/timings.json",
+      measuredValues: maintDoc
+        ? {
+            H_init_minutes: maintDoc.H_init_minutes ?? null,
+            H_maint_minutes: maintDoc.H_maint_minutes ?? null,
+            H_glue_minutes: maintDoc.H_glue_minutes ?? null,
+            M_run_baseline_minutes: mRunBaseline,
+            measuredAt: maintDoc.measuredAt ?? null,
+          }
+        : null,
       fields: ["H_init_minutes", "H_maint_minutes", "H_glue_minutes", "N_amort", "w_min_usd_per_min", "raw start/stop records", "timer/ledger", "AI-assist wall-clock + tokens if applicable"],
       protocol:
         "single timer action with raw stopwatch/log start-end: H_init = first PEV onboarding on S0 (Vite plugin/daemon/modes/MCP/evidence path) + writing all .agent/skill + feature-map from docs/business-rules.md until validate-skill and one real pev_get_feature_context succeed (includes onboarding, excludes reading this spec/building benchmark); H_maint = median time to review/update affected invariants/skills after T3 contract field addition and T5 regression fix until validation passes (k_maint=2); H_glue = mean experimenter manual glue per run (target 0, pilot measured)",
@@ -295,18 +338,20 @@ const prereg = {
     currentEnvironment: {
       N_amort: 30,
       w_min: 1.0,
-      maintenance_minutes: null,
+      maintenance_minutes: mRunBaseline,
       net_benefit: null,
-      status: "not_computable",
-      reasons: ["no measured maintenance timings", "no valid T2-T5 Arm A/B cost or wall-time data", "cost_usd null without verifiable price snapshot"],
+      status: "ready_pending_formal_runs",
+      reasons: ["0/144 formal runs executed yet (no formal T2-T5 Arm A/B cost or wall-time data)"],
     },
   },
 
   // ---- pricing / tokens / missing fields ----------------------------------
   pricing: {
-    snapshot: null,
-    snapshotStatus: "missing_unverifiable",
-    source: "no auditable per-run price snapshot for ds/deepseek-v4.1-flash in this environment",
+    snapshot: pricingDoc ? "benchmarks/m2-harness/pricing.json" : null,
+    snapshotStatus: pricingDoc ? "verified_official_lightweight_only" : "missing_unverifiable",
+    source: pricingDoc?.source ?? "no auditable per-run price snapshot",
+    retrievedAt: pricingDoc?.retrievedAt ?? null,
+    models: pricingDoc?.models ?? null,
     cost_usd: null,
     requiredTokenFields: [
       "input_uncached_tokens",
@@ -464,6 +509,25 @@ const prereg = {
       "baseline.json": hashEntry(h("acceptance", "baseline.json")),
       "score.mjs": hashEntry(h("score.mjs")),
       "preflight.mjs": hashEntry(h("preflight.mjs")),
+      "prepare-run.mjs": hashEntry(h("prepare-run.mjs")),
+    },
+    governance: {
+      "pricing.json": hashEntry(h("pricing.json")),
+      "maintenance/timings.json": hashEntry(h("maintenance", "timings.json")),
+    },
+    worker: {
+      "worker.mjs": hashEntry(h("worker", "worker.mjs")),
+      "llm-client.mjs": hashEntry(h("worker", "llm-client.mjs")),
+      "mcp-client.mjs": hashEntry(h("worker", "mcp-client.mjs")),
+      "tools.mjs": hashEntry(h("worker", "tools.mjs")),
+      "redactor.mjs": hashEntry(h("worker", "redactor.mjs")),
+      "run-pilot.mjs": hashEntry(h("worker", "run-pilot.mjs")),
+      "run-formal.mjs": hashEntry(h("worker", "run-formal.mjs")),
+    },
+    formalAnalysis: {
+      "analyzer.mjs": hashEntry(h("formal-analysis", "analyzer.mjs")),
+      "loader.mjs": hashEntry(h("formal-analysis", "loader.mjs")),
+      "cli.mjs": hashEntry(h("formal-analysis", "cli.mjs")),
     },
     t4Evidence: {
       "generate.mjs": hashEntry(h("T4-evidence", "generate.mjs")),
@@ -480,8 +544,8 @@ const prereg = {
   },
 
   changeControl: {
-    rule: "After the first valid run starts, any change to rubric, hidden tests or thresholds must bump specVersion and re-run everything; no selective reporting.",
-    currentState: "No valid model run has occurred (P0 only, no LLM). If tasks/hidden tests/patches/acceptance/baseline change, rebuild preregistration.json and re-run P0 calibration before any model run.",
+    rule: "After the first valid formal run starts, any change to rubric, hidden tests or thresholds must bump specVersion and re-run everything; no selective reporting.",
+    currentState: "Frozen before first formal G0 run (0/144 executed). P0 calibration (22/22, no LLM), verified pricing.json, and stopwatch-measured maintenance/timings.json are locked in this file.",
     verifiedBy: "node benchmarks/m2-harness/acceptance/build-preregistration.mjs",
   },
 };

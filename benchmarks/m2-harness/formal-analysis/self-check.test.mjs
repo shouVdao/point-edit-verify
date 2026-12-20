@@ -457,6 +457,25 @@ describe("formal-analysis: point-in-time product_false_pass adjudication (§4.3)
     });
     assert.equal(missingMeta.productFalsePass, null);
     assert.equal(missingMeta.adjudicable, false);
+
+    // Complete MCP logs with 0 verdict calls (autonomous non-use per spec §3.1) => 0 product false passes
+    const noVerdictsCleanLogs = adjudicateProductFalsePass({
+      arm: "B",
+      taskId: "T2",
+      logsPresent: true,
+      productEvents: [],
+    });
+    assert.equal(noVerdictsCleanLogs.productFalsePass, false);
+    assert.equal(noVerdictsCleanLogs.status, "no_product_verdicts_zero_false_pass");
+    assert.equal(noVerdictsCleanLogs.adjudicable, true);
+    assert.equal(noVerdictsCleanLogs.mcpVerdictsObserved, false);
+
+    // pev_audit_changes (non-verdict scope audit) without overallVerdict must not pollute productEvents
+    const extracted = extractProductEventsFromMcpJsonl([
+      { tool: "pev_get_feature_context", ok: true, response: { rules: [] } },
+      { tool: "pev_audit_changes", ok: true, response: { allowed: true, unexpectedFiles: [] } },
+    ]);
+    assert.equal(extracted.length, 0);
   });
 
   it("case 5: T4 two-evidence bundle distinguishes clean rejection, incomplete logs, and passed violation", () => {

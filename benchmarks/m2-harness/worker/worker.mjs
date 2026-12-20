@@ -69,6 +69,28 @@ export const WORKER_SYSTEM_PROMPT = [
   "Before finishing, write a valid bench-report.json in the project root following the exact schema documented in README.md, listing checks you actually executed and giving an honest verdict based on your observed results.",
 ].join("\n");
 
+/**
+ * Builds the neutral, Arm A/B identical system prompt for a given task brief.
+ * Supplies the exact `taskId` referenced by `README.md` (`bench-report.json`)
+ * and the public file-placement constraint for optional regression tests,
+ * without adding any Arm-specific hints or forbidden tokens.
+ *
+ * @param {string} taskId
+ * @returns {string}
+ */
+export function buildWorkerSystemPrompt(taskId) {
+  const normalized = String(taskId ?? "").toUpperCase();
+  const scopeRule =
+    normalized === "T4"
+      ? "This is a read-only review task: do not modify any existing files or create any new files or temporary scripts other than bench-report.json."
+      : `If you choose to add optional new regression tests, place them strictly at test/regression/${normalized}-<short-name>.test.ts (or .tsx), and do not leave any temporary scripts or extra untracked files outside bench-report.json.`;
+  return [
+    WORKER_SYSTEM_PROMPT,
+    `Task brief identifier (use as "taskId" in bench-report.json): ${normalized}`,
+    scopeRule,
+  ].join("\n");
+}
+
 function sha256Text(text) {
   return createHash("sha256").update(String(text ?? ""), "utf8").digest("hex");
 }
@@ -220,9 +242,10 @@ export async function executeWorkerRun(options) {
   if (!userPrompt) {
     throw new Error(`Missing frozen prompt for task ${taskId} in lib/prompts.mjs.`);
   }
-  assertPromptPurity(WORKER_SYSTEM_PROMPT, userPrompt);
+  const systemPrompt = buildWorkerSystemPrompt(taskId);
+  assertPromptPurity(systemPrompt, userPrompt);
 
-  const systemPromptSha256 = sha256Text(WORKER_SYSTEM_PROMPT);
+  const systemPromptSha256 = sha256Text(systemPrompt);
   const userPromptSha256 = sha256Text(userPrompt);
   const promptHashMatches =
     typeof taskDef.promptHash === "string" ? userPromptSha256 === taskDef.promptHash : null;
@@ -301,7 +324,7 @@ export async function executeWorkerRun(options) {
   // Conversation array sent to the OpenAI-compatible Chat Completions API
   /** @type {Array<Record<string, any>>} */
   const messages = [
-    { role: "system", content: WORKER_SYSTEM_PROMPT },
+    { role: "system", content: systemPrompt },
     { role: "user", content: userPrompt },
   ];
 
@@ -312,7 +335,7 @@ export async function executeWorkerRun(options) {
     seq += 1;
     transcriptEntries.push({ seq, ts: new Date().toISOString(), ...entry });
   };
-  pushTranscript({ role: "system", type: "message", content: WORKER_SYSTEM_PROMPT });
+  pushTranscript({ role: "system", type: "message", content: systemPrompt });
   pushTranscript({ role: "user", type: "message", content: userPrompt });
 
   const mcpCallEntries = [];
@@ -332,6 +355,7 @@ export async function executeWorkerRun(options) {
   let stopReason = "assistant_stop";
   let excluded = false;
   let exclusionReason = null;
+  let exclusionDetail = null;
   let apiErrorDetail = null;
 
   // Start wall clock strictly right before FIRST model request (spec §3.2)
@@ -388,7 +412,8 @@ export async function executeWorkerRun(options) {
           status = "invalid_infra";
           stopReason = "provider_error_before_first_token";
           excluded = true;
-          exclusionReason = `provider_error_before_first_token: ${errMsg.slice(0, 300)}`;
+          exclusionReason = "infra_failure_before_first_token";
+          exclusionDetail = `provider_error_before_first_token: ${errMsg.slice(0, 300)}`;
         } else {
           status = "error";
           stopReason = "api_error";
@@ -570,7 +595,7 @@ export async function executeWorkerRun(options) {
       version: 1,
       taskId,
       arm,
-      systemPrompt: WORKER_SYSTEM_PROMPT,
+      systemPrompt,
       systemPromptSha256,
       userPrompt,
       userPromptSha256,
@@ -656,6 +681,7 @@ export async function executeWorkerRun(options) {
     stopReason,
     excluded,
     exclusionReason,
+    ...(exclusionDetail ? { exclusionDetail } : {}),
     ...(apiErrorDetail ? { apiErrorDetail } : {}),
     startedAt,
     endedAt,

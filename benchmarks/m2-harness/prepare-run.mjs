@@ -50,9 +50,11 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmdirSync,
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -491,7 +493,32 @@ function setupNodeModules(cloneDir, s0Dir, mode, { sourceOverride = null } = {})
   }
   const target = path.join(cloneDir, "node_modules");
   if (existsSync(target)) {
-    return { mode: "existing", target, source };
+    if (sourceOverride) {
+      let currentReal = null;
+      try {
+        currentReal = realpathSync(target);
+      } catch {
+        currentReal = null;
+      }
+      const desiredReal = realpathSync(source);
+      if (currentReal && currentReal.toLowerCase() === desiredReal.toLowerCase()) {
+        return { mode: "existing", target, source };
+      }
+      // Replace stale S0 node_modules (e.g. linked by T4 install-evidence.mjs before Arm B overlay)
+      // without ever traversing through a symlink/junction into S0.
+      const st = lstatSync(target);
+      if (st.isSymbolicLink()) {
+        try {
+          unlinkSync(target);
+        } catch {
+          rmdirSync(target);
+        }
+      } else {
+        rmSync(target, { recursive: true, force: true });
+      }
+    } else {
+      return { mode: "existing", target, source };
+    }
   }
   if (mode === "copy") {
     try {

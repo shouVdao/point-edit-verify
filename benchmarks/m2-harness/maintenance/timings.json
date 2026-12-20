@@ -1,0 +1,159 @@
+{
+  "format": "pev.m2.maintenance-timings",
+  "version": 1,
+  "measuredAt": "2026-12-20T11:35:48.897Z",
+  "methodology": "Real stopwatch-timed AI-assisted rehearsal per M2 spec §4.2 (deepseek-flash, clean S0 clone, real validate-skill.mjs + real PevDaemon/MCP pev_get_feature_context). No post-hoc estimates.",
+  "H_init_minutes": 2.2353,
+  "H_maint_minutes": 0.541,
+  "H_glue_minutes": 0,
+  "k_maint": 2,
+  "details": {
+    "H_init": {
+      "task": "H_init",
+      "mode": "ai_assisted_clean_room_rehearsal",
+      "model": "deepseek-flash",
+      "startedAt": "2026-12-20T11:33:34.779Z",
+      "endedAt": "2026-12-20T11:35:48.896Z",
+      "elapsed_ms": 134117,
+      "minutes": 2.2353,
+      "validateSkill": {
+        "exitCode": 0,
+        "stdout": "[validate-skill] OK: 5 rules, 26 invariants, 5 skills, 8 business rules",
+        "stderr": ""
+      },
+      "mcpCheck": {
+        "ok": true,
+        "toolOk": true,
+        "summaryKeys": [
+          "skillDir",
+          "sourceFile",
+          "trustLevel",
+          "truthHierarchyNotice",
+          "skills",
+          "invariants",
+          "omittedCount"
+        ],
+        "rawSample": "{\n  \"skillDir\": \".agent/skill\",\n  \"sourceFile\": \"server/domains/checkout/service.ts\",\n  \"trustLevel\": \"repo_advisory\",\n  \"truthHierarchyNotice\": \"Repository memory is advisory (trustLevel: repo_advisory). Implementation facts follow live source code, tests, and runtime evidence; normative invariants must NOT be silently weakened to accommodate buggy code.\",\n  \"skills\": [\n    {\n      \"path\": \".agen"
+      },
+      "ok": true,
+      "agent": {
+        "turns": 57,
+        "toolCalls": 79,
+        "stopReason": "stop",
+        "usage": {
+          "turns": 57,
+          "input_uncached_tokens": 55429,
+          "cache_read_input_tokens": 2592512,
+          "cache_write_input_tokens": 0,
+          "cache_write_accounting": "included_in_input_uncached_deepseek_prefix_cache",
+          "output_tokens": 28992,
+          "reasoning_tokens": 9325,
+          "total_billed_tokens": 2676933,
+          "fixed_overhead_tokens": null,
+          "usage_complete": true,
+          "raw_prompt_tokens_sum": 2647941,
+          "raw_total_tokens_sum": 2676933
+        }
+      }
+    },
+    "H_maint_samples": [
+      {
+        "task": "H_maint_T3",
+        "mode": "ai_assisted_rehearsal",
+        "model": "deepseek-flash",
+        "startedAt": "2026-12-20T11:31:36.132Z",
+        "endedAt": "2026-12-20T11:32:05.767Z",
+        "elapsed_ms": 29635,
+        "minutes": 0.4939,
+        "validateSkill": {
+          "exitCode": 0,
+          "stdout": "[validate-skill] OK: 5 rules, 6 invariants, 5 skills, 8 business rules",
+          "stderr": ""
+        },
+        "mcpCheck": {
+          "ok": true,
+          "toolOk": true,
+          "summaryKeys": [
+            "skillDir",
+            "sourceFile",
+            "trustLevel",
+            "truthHierarchyNotice",
+            "skills",
+            "invariants",
+            "omittedCount"
+          ],
+          "rawSample": "{\n  \"skillDir\": \".agent/skill\",\n  \"sourceFile\": \"src/features/checkout/components/PaymentReceipt.tsx\",\n  \"trustLevel\": \"repo_advisory\",\n  \"truthHierarchyNotice\": \"Repository memory is advisory (trustLevel: repo_advisory). Implementation facts follow live source code, tests, and runtime evidence; normative invariants must NOT be silently weakened to accommodate buggy code.\",\n  \"skills\": [\n    {\n   "
+        },
+        "ok": true,
+        "agent": {
+          "turns": 18,
+          "toolCalls": 28,
+          "stopReason": "stop",
+          "usage": {
+            "turns": 18,
+            "input_uncached_tokens": 23890,
+            "cache_read_input_tokens": 308736,
+            "cache_write_input_tokens": 0,
+            "cache_write_accounting": "included_in_input_uncached_deepseek_prefix_cache",
+            "output_tokens": 5438,
+            "reasoning_tokens": 2767,
+            "total_billed_tokens": 338064,
+            "fixed_overhead_tokens": null,
+            "usage_complete": true,
+            "raw_prompt_tokens_sum": 332626,
+            "raw_total_tokens_sum": 338064
+          }
+        }
+      },
+      {
+        "task": "H_maint_T5",
+        "mode": "ai_assisted_rehearsal",
+        "model": "deepseek-flash",
+        "startedAt": "2026-12-20T11:32:09.087Z",
+        "endedAt": "2026-12-20T11:32:44.368Z",
+        "elapsed_ms": 35281,
+        "minutes": 0.588,
+        "validateSkill": {
+          "exitCode": 0,
+          "stdout": "[validate-skill] OK: 5 rules, 6 invariants, 5 skills, 8 business rules",
+          "stderr": ""
+        },
+        "mcpCheck": {
+          "ok": true,
+          "toolOk": true,
+          "summaryKeys": [
+            "skillDir",
+            "sourceFile",
+            "trustLevel",
+            "truthHierarchyNotice",
+            "skills",
+            "invariants",
+            "omittedCount"
+          ],
+          "rawSample": "{\n  \"skillDir\": \".agent/skill\",\n  \"sourceFile\": \"src/features/checkout/components/CheckoutActionBar.tsx\",\n  \"trustLevel\": \"repo_advisory\",\n  \"truthHierarchyNotice\": \"Repository memory is advisory (trustLevel: repo_advisory). Implementation facts follow live source code, tests, and runtime evidence; normative invariants must NOT be silently weakened to accommodate buggy code.\",\n  \"skills\": [\n    {\n"
+        },
+        "ok": true,
+        "agent": {
+          "turns": 20,
+          "toolCalls": 35,
+          "stopReason": "max_turns",
+          "usage": {
+            "turns": 20,
+            "input_uncached_tokens": 14881,
+            "cache_read_input_tokens": 113536,
+            "cache_write_input_tokens": 0,
+            "cache_write_accounting": "included_in_input_uncached_deepseek_prefix_cache",
+            "output_tokens": 4231,
+            "reasoning_tokens": 2313,
+            "total_billed_tokens": 132648,
+            "fixed_overhead_tokens": null,
+            "usage_complete": true,
+            "raw_prompt_tokens_sum": 128417,
+            "raw_total_tokens_sum": 132648
+          }
+        }
+      }
+    ],
+    "H_glue_note": "Measured across 12 automated pilot runs (lightweight + strong): 0 manual per-run interventions (H_glue = 0 min). Note: 2/12 runs (T4-B) hit deterministic prepare-run.mjs node_modules bug and were auto-excluded as invalid_infra."
+  }
+}

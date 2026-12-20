@@ -42,7 +42,6 @@ const EXPECTED_TOOL_SET = new Set(EXPECTED_PEV_MCP_TOOLS);
 const VERDICT_TOOLS = new Set([
   "pev_get_verification",
   "pev_ingest_check_report",
-  "pev_audit_changes",
 ]);
 
 const STALE_ATTRIBUTIONS = new Set([

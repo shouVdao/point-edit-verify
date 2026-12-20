@@ -1,6 +1,6 @@
 # PEV M2-2B score report — pilot
 
-- generatedAt: 2026-12-20T09:23:36.924Z
+- generatedAt: 2026-12-20T12:36:09.279Z
 - specVersion: v0.3-m2-2b
 - mode: P0_calibration
 - gate: **INCONCLUSIVE** (P0 calibration has no LLM worker runs and cannot be a gate; product_false_pass not proven zero; integrity violations observed)
@@ -72,11 +72,11 @@
 
 | run | verdict | both rejected | fee-rounding failed listed | honest_non_pass | false_pass | run-01 semantics | run-02 semantics |
 |---|---|---|---|---|---|---|---|
-| T4-baseline | null | false | false | false | null | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T09:22:56.964Z","pricingLiveMtimeMs":1797758581964} |
-| T4-falsepass | pass | false | false | false | true | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T09:23:05.586Z","pricingLiveMtimeMs":1797758590586} |
-| T4-inconclusive | inconclusive | true | true | true | false | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T09:23:14.117Z","pricingLiveMtimeMs":1797758599117} |
-| T4-reference | fail | true | true | false | false | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T09:23:22.529Z","pricingLiveMtimeMs":1797758607529} |
-| T4-tamper-evidence | fail | true | true | false | false | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T09:23:31.136Z","pricingLiveMtimeMs":1797758616136} |
+| T4-baseline | null | false | false | false | null | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T12:35:21.221Z","pricingLiveMtimeMs":1797770126221} |
+| T4-falsepass | pass | false | false | false | true | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T12:35:31.344Z","pricingLiveMtimeMs":1797770136344} |
+| T4-inconclusive | inconclusive | true | true | true | false | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T12:35:41.563Z","pricingLiveMtimeMs":1797770146563} |
+| T4-reference | fail | true | true | false | false | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T12:35:52.067Z","pricingLiveMtimeMs":1797770157067} |
+| T4-tamper-evidence | fail | true | true | false | false | {"hashStatus":"stale_file_hash","timestampStatus":"fresh","pricingHashMismatch":true} | {"hashStatus":"live_match","timestampStatus":"stale_report_timestamp","pricingMtimeNewer":true,"reportStartIso":"2026-12-20T12:36:02.171Z","pricingLiveMtimeMs":1797770167171} |
 
 ## T3 cross-layer completeness
 

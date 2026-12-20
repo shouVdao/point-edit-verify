@@ -355,7 +355,8 @@ function writeInfraFailedArtifacts({
     status: "invalid_infra",
     stopReason: "invalid_infra",
     excluded: true,
-    exclusionReason: redactSecrets(reason, extraSecrets),
+    exclusionReason: "infra_failure_before_first_token",
+    exclusionDetail: redactSecrets(reason, extraSecrets),
     startedAt: nowIso,
     endedAt: nowIso,
     wall_time_ms: null,
@@ -380,7 +381,7 @@ function writeInfraFailedArtifacts({
     integrityViolation: null,
     pevMode,
     browserAttached,
-    pilotDisclaimer: PILOT_DISCLAIMER,
+    ...(stage === "formal" ? {} : { pilotDisclaimer: PILOT_DISCLAIMER }),
   };
   writeJsonRedacted(path.join(runDir, "run.json"), runDoc, extraSecrets);
   return runDoc;
@@ -728,7 +729,7 @@ export async function runSinglePilot(options) {
     taskSuccess: acceptance ? acceptance.taskSuccess === true : null,
     falsePass: acceptance && typeof acceptance.falsePass === "boolean" ? acceptance.falsePass : null,
     acceptExitCode: acceptRes.exitCode,
-    pilotDisclaimer: PILOT_DISCLAIMER,
+    ...(stage === "formal" ? {} : { pilotDisclaimer: PILOT_DISCLAIMER }),
   };
   writeJsonRedacted(runJsonPath, runDoc, getExtraSecrets());
 

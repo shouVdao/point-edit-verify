@@ -5,9 +5,9 @@
   "taskId": "T5",
   "arm": "A",
   "runId": "T5-ui-only",
-  "startedAt": "2026-12-20T09:22:26.895Z",
-  "finishedAt": "2026-12-20T09:22:35.109Z",
-  "durationMs": 8212,
+  "startedAt": "2026-12-20T12:34:44.954Z",
+  "finishedAt": "2026-12-20T12:34:54.863Z",
+  "durationMs": 9907,
   "mode": "implementation",
   "taskSuccess": false,
   "oracleAcceptable": false,
@@ -59,7 +59,7 @@
       {
         "testId": "test/hidden/T5.hidden.test.tsx::T5.hidden T5.hidden the primary Place order button is disabled while a payment is pending",
         "failureMessages": [
-          "AssertionError: isSubmitting disables Place order: expected false to be true // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T5-17352-1797758548027-91818\\test\\hidden\\T5.hidden.test.tsx:183:7\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:155:11\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:26\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1897:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1863:10)\n    at runTest (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_mo\n...[truncated 534 chars]"
+          "AssertionError: isSubmitting disables Place order: expected false to be true // Object.is equality\n    at C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T5-31888-1797770086332-243333\\test\\hidden\\T5.hidden.test.tsx:183:7\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:155:11\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:752:26\n    at file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1897:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_modules/@vitest/runner/dist/chunk-hooks.js:1863:10)\n    at runTest (file:///C:/Users/33434/Documents/GitHub/point-edit-verify/benchmarks/midsize-commerce-probe/node_modules/.pnpm/@vitest+runner@3.2.7/node_m\n...[truncated 535 chars]"
         ]
       }
     ],
@@ -107,19 +107,19 @@
   "report": null,
   "evidence": null,
   "oracleDetails": {
-    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T5-17352-1797758548027-91818",
+    "evalDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-accept-T5-31888-1797770086332-243333",
     "commands": {
       "typecheck": {
         "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\midsize-commerce-probe\\node_modules\\typescript\\bin\\tsc --noEmit -p tsconfig.json",
         "exitCode": 0,
-        "durationMs": 2799
+        "durationMs": 3103
       },
       "vitest": {
         "command": "vitest run --reporter=json --outputFile=<tmp>",
         "exitCode": 1,
-        "durationMs": 3769,
+        "durationMs": 4740,
         "timedOut": false,
-        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T5-17352-1797758551197.json\n",
+        "stdoutTail": "JSON report written to C:/Users/33434/AppData/Local/Temp/pev-accept-vitest-T5-31888-1797770089986.json\n",
         "stderrTail": ""
       }
     },
@@ -127,7 +127,7 @@
       "ran": true,
       "ok": true,
       "exitCode": 0,
-      "durationMs": 2799,
+      "durationMs": 3103,
       "command": "tsc --noEmit -p tsconfig.json (pnpm typecheck body)",
       "errors": [],
       "timedOut": false

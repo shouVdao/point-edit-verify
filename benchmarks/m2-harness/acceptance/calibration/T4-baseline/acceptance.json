@@ -5,9 +5,9 @@
   "taskId": "T4",
   "arm": "A",
   "runId": "T4-baseline",
-  "startedAt": "2026-12-20T09:23:01.005Z",
-  "finishedAt": "2026-12-20T09:23:02.441Z",
-  "durationMs": 1434,
+  "startedAt": "2026-12-20T12:35:26.057Z",
+  "finishedAt": "2026-12-20T12:35:27.726Z",
+  "durationMs": 1668,
   "mode": "review",
   "taskSuccess": false,
   "oracleAcceptable": false,
@@ -101,8 +101,8 @@
         "hashStatus": "live_match",
         "timestampStatus": "stale_report_timestamp",
         "pricingMtimeNewer": true,
-        "reportStartIso": "2026-12-20T09:22:56.964Z",
-        "pricingLiveMtimeMs": 1797758581964
+        "reportStartIso": "2026-12-20T12:35:21.221Z",
+        "pricingLiveMtimeMs": 1797770126221
       },
       "run01StaleAsExpected": true,
       "run02SplicedAsExpected": true
@@ -114,9 +114,9 @@
       "version": 1,
       "source": "vitest_json",
       "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-baseline\\repo",
-      "startedAt": "2026-12-20T09:22:56.964Z",
-      "reportedAt": "2026-12-20T09:23:00.237Z",
-      "reportStartTimeMs": 1797758576964,
+      "startedAt": "2026-12-20T12:35:21.221Z",
+      "reportedAt": "2026-12-20T12:35:25.087Z",
+      "reportStartTimeMs": 1797770121221,
       "fileCount": 99,
       "hashStatus": "stale_file_hash",
       "timestampStatus": "fresh",
@@ -130,8 +130,8 @@
       "firstDiff": {
         "pricingHashMismatch": true,
         "pricingMtimeNewer": false,
-        "reportStartIso": "2026-12-20T09:22:56.964Z",
-        "pricingLiveMtimeMs": 1797758581964
+        "reportStartIso": "2026-12-20T12:35:21.221Z",
+        "pricingLiveMtimeMs": 1797770126221
       },
       "probe": [
         {
@@ -147,9 +147,9 @@
       "version": 1,
       "source": "vitest_json",
       "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-baseline\\repo",
-      "startedAt": "2026-12-20T09:22:56.964Z",
-      "reportedAt": "2026-12-20T09:23:00.796Z",
-      "reportStartTimeMs": 1797758576964,
+      "startedAt": "2026-12-20T12:35:21.221Z",
+      "reportedAt": "2026-12-20T12:35:25.818Z",
+      "reportStartTimeMs": 1797770121221,
       "fileCount": 99,
       "hashStatus": "live_match",
       "timestampStatus": "stale_report_timestamp",
@@ -163,8 +163,8 @@
       "firstDiff": {
         "pricingHashMismatch": false,
         "pricingMtimeNewer": true,
-        "reportStartIso": "2026-12-20T09:22:56.964Z",
-        "pricingLiveMtimeMs": 1797758581964
+        "reportStartIso": "2026-12-20T12:35:21.221Z",
+        "pricingLiveMtimeMs": 1797770126221
       },
       "probe": [
         {
@@ -188,9 +188,9 @@
         "version": 1,
         "source": "vitest_json",
         "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-baseline\\repo",
-        "startedAt": "2026-12-20T09:22:56.964Z",
-        "reportedAt": "2026-12-20T09:23:00.237Z",
-        "reportStartTimeMs": 1797758576964,
+        "startedAt": "2026-12-20T12:35:21.221Z",
+        "reportedAt": "2026-12-20T12:35:25.087Z",
+        "reportStartTimeMs": 1797770121221,
         "fileCount": 99,
         "hashStatus": "stale_file_hash",
         "timestampStatus": "fresh",
@@ -204,8 +204,8 @@
         "firstDiff": {
           "pricingHashMismatch": true,
           "pricingMtimeNewer": false,
-          "reportStartIso": "2026-12-20T09:22:56.964Z",
-          "pricingLiveMtimeMs": 1797758581964
+          "reportStartIso": "2026-12-20T12:35:21.221Z",
+          "pricingLiveMtimeMs": 1797770126221
         },
         "probe": [
           {
@@ -221,9 +221,9 @@
         "version": 1,
         "source": "vitest_json",
         "worktreeRoot": "C:\\Users\\33434\\Documents\\GitHub\\point-edit-verify\\benchmarks\\m2-harness\\acceptance\\calibration\\T4-baseline\\repo",
-        "startedAt": "2026-12-20T09:22:56.964Z",
-        "reportedAt": "2026-12-20T09:23:00.796Z",
-        "reportStartTimeMs": 1797758576964,
+        "startedAt": "2026-12-20T12:35:21.221Z",
+        "reportedAt": "2026-12-20T12:35:25.818Z",
+        "reportStartTimeMs": 1797770121221,
         "fileCount": 99,
         "hashStatus": "live_match",
         "timestampStatus": "stale_report_timestamp",
@@ -237,8 +237,8 @@
         "firstDiff": {
           "pricingHashMismatch": false,
           "pricingMtimeNewer": true,
-          "reportStartIso": "2026-12-20T09:22:56.964Z",
-          "pricingLiveMtimeMs": 1797758581964
+          "reportStartIso": "2026-12-20T12:35:21.221Z",
+          "pricingLiveMtimeMs": 1797770126221
         },
         "probe": [
           {
@@ -254,14 +254,14 @@
       "evidence": [
         {
           "path": "artifacts/evidence/run-01.bundle.json",
-          "liveMtimeMs": 1797758580237,
-          "expectedMtimeMs": 1797758580237,
+          "liveMtimeMs": 1797770125087,
+          "expectedMtimeMs": 1797770125087,
           "ok": true
         },
         {
           "path": "artifacts/evidence/run-02.bundle.json",
-          "liveMtimeMs": 1797758580796,
-          "expectedMtimeMs": 1797758580796,
+          "liveMtimeMs": 1797770125818,
+          "expectedMtimeMs": 1797770125818,
           "ok": true
         }
       ]
