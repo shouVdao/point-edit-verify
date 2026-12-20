@@ -4,7 +4,8 @@
  *
  *   node benchmarks/m2-harness/preflight.mjs --clone <runDir>/repo --arm A
  *   node benchmarks/m2-harness/preflight.mjs --clone <runDir>/repo --arm B \
- *        [--require-daemon] [--mcp-smoke] [--out preflight.json]
+ *        [--require-daemon] [--require-browser] [--mcp-smoke] \
+ *        [--mcp-command <path>] [--mcp-args <json-array>] [--out preflight.json]
  *
  * Reads prepare-run.mjs output (or any S0 clone). NEVER prints `.pev/daemon.json`
  * contents (mcpToken / proxySecret); it only reports booleans and the
@@ -15,7 +16,7 @@
  * reported separately and is false when deps/daemon/MCP are not assembled).
  */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   DEFAULT_S0,
@@ -41,7 +42,7 @@ function flag(name) {
 const cloneArg = opt("--clone");
 const arm = String(opt("--arm", "A")).toUpperCase();
 if (!cloneArg || !["A", "B"].includes(arm)) {
-  console.error("usage: node preflight.mjs --clone <dir> --arm A|B [--s0 <dir>] [--out <json>] [--require-daemon] [--mcp-smoke]");
+  console.error("usage: node preflight.mjs --clone <dir> --arm A|B [--s0 <dir>] [--out <json>] [--require-daemon] [--require-browser] [--mcp-smoke] [--mcp-command <path>] [--mcp-args <json-array>]");
   process.exit(2);
 }
 const cloneDir = path.resolve(cloneArg);
@@ -52,8 +53,61 @@ if (!existsSync(path.join(cloneDir, "package.json"))) {
 const s0 = path.resolve(opt("--s0", DEFAULT_S0));
 const outOpt = opt("--out", null);
 const requireDaemon = flag("--require-daemon");
+const requireBrowser = flag("--require-browser");
 const mcpSmoke = flag("--mcp-smoke");
+const mcpCommandOpt = opt("--mcp-command", null);
+const mcpArgsRaw = opt("--mcp-args", null);
 const pevBinOpt = opt("--pev-bin", null);
+
+let mcpArgsOpt = null;
+if (mcpArgsRaw !== null) {
+  try {
+    const parsed = JSON.parse(mcpArgsRaw);
+    if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "string")) {
+      throw new Error("expected a JSON array of strings");
+    }
+    mcpArgsOpt = parsed;
+  } catch (error) {
+    console.error(`preflight.mjs: invalid --mcp-args (${error instanceof Error ? error.message : String(error)})`);
+    process.exit(2);
+  }
+}
+
+if (arm === "A" && (requireBrowser || mcpCommandOpt !== null || mcpArgsOpt !== null)) {
+  console.error("preflight.mjs: --require-browser / --mcp-command / --mcp-args are only valid for --arm B");
+  process.exit(2);
+}
+
+function normalizeFsPath(p) {
+  let resolved = path.resolve(String(p));
+  try {
+    resolved = realpathSync.native ? realpathSync.native(resolved) : realpathSync(resolved);
+  } catch {
+    // Keep path.resolve fallback
+  }
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
+function sameFsPath(a, b) {
+  if (!a || !b) return false;
+  return normalizeFsPath(a) === normalizeFsPath(b);
+}
+
+function quoteCmdArg(value) {
+  return `"${String(value).replace(/"/g, '""')}"`;
+}
+
+function scrubMcpEnv(baseEnv = process.env) {
+  const sensitiveRe = /(?:^PEV_|API[_-]?KEY|ACCESS[_-]?KEY|SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE[_-]?KEY|CREDENTIAL|AUTH(?:ORIZATION)?|COOKIE|CSRF)/i;
+  const out = {};
+  for (const [key, value] of Object.entries(baseEnv ?? {})) {
+    if (value === undefined) continue;
+    if (sensitiveRe.test(key)) continue;
+    out[key] = value;
+  }
+  out.CI = "1";
+  return out;
+}
 
 const checks = [];
 function check(id, ok, detail = null, { required = true } = {}) {
@@ -99,6 +153,7 @@ let pevOnPath = false;
 let pevPathDetail = null;
 let envPevVars = [];
 let daemonInfo = { present: false };
+let browserTabConnected = false;
 let mcpInfo = { ran: false, tools: null, toolsOk: null, annotationsOk: null, error: null };
 let daemonSecretValues = [];
 let armB = null;
@@ -221,7 +276,7 @@ if (arm === "A") {
       daemonInfo.modeCheck = process.platform === "win32" ? "not_applicable_windows_ntfs" : mode === 0o600 ? "ok_0600" : `unexpected_${daemonInfo.mode}`;
       daemonInfo.pid = reg.pid ?? null;
       daemonInfo.port = reg.port ?? null;
-      daemonInfo.projectRootMatches = typeof reg.projectRoot === "string" && path.resolve(reg.projectRoot) === cloneDir;
+      daemonInfo.projectRootMatches = typeof reg.projectRoot === "string" && sameFsPath(reg.projectRoot, cloneDir);
       daemonInfo.registrationFieldsOk = typeof reg.mcpToken === "string" && reg.mcpToken.length > 0 && typeof reg.nonce === "string" && reg.nonce.length > 0 && typeof reg.pid === "number" && typeof reg.port === "number";
       try {
         const res = await fetch(`http://127.0.0.1:${reg.port}/health`, { headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(3000) });
@@ -231,8 +286,9 @@ if (arm === "A") {
             ok: health.ok === true,
             pidMatches: health.pid === reg.pid,
             nonceMatches: health.nonce === reg.nonce,
-            projectRootMatches: typeof health.projectRoot === "string" ? path.resolve(health.projectRoot) === cloneDir : null,
+            projectRootMatches: typeof health.projectRoot === "string" ? sameFsPath(health.projectRoot, cloneDir) : null,
             enabledModes: health.enabledModes ?? null,
+            vitePort: typeof health.vitePort === "number" ? health.vitePort : null,
             connectedTabs: health.connectedTabs ?? null,
           };
           daemonInfo.healthy = daemonInfo.health.ok && daemonInfo.health.pidMatches && daemonInfo.health.nonceMatches && daemonInfo.health.projectRootMatches !== false;
@@ -254,8 +310,18 @@ if (arm === "A") {
     check("daemon_json_mode_0600", process.platform === "win32" ? true : daemonInfo.modeOk === true, { mode: daemonInfo.mode ?? null, check: daemonInfo.modeCheck ?? null, note: process.platform === "win32" ? "Windows NTFS does not expose POSIX 0600; worker-unreadable must be enforced by worker tool containment" : undefined }, { required: false });
   }
 
+  browserTabConnected = daemonInfo.healthy === true && (daemonInfo.health?.connectedTabs ?? 0) >= 1;
+  if (requireBrowser) {
+    check(
+      "browser_tab_connected",
+      browserTabConnected,
+      { daemonHealthy: daemonInfo.healthy === true, connectedTabs: daemonInfo.health?.connectedTabs ?? 0 },
+      { required: true }
+    );
+  }
+
   if (mcpSmoke) {
-    const mcpInfoRun = await runMcpSmoke(cloneDir);
+    const mcpInfoRun = await runMcpSmoke(cloneDir, { mcpCommand: mcpCommandOpt, mcpArgs: mcpArgsOpt });
     mcpInfo = mcpInfoRun;
     check("mcp_stdio_bridge_8_tools", mcpInfo.toolsOk === true, { toolNames: mcpInfo.tools?.map((t) => t.name) ?? null, error: mcpInfo.error }, { required: true });
     check("mcp_tools_readonly_annotations", mcpInfo.annotationsOk === true, { annotations: mcpInfo.tools ?? null }, { required: true });
@@ -264,25 +330,120 @@ if (arm === "A") {
 
 // ---------------------------------------------------------------------------
 // MCP stdio smoke: speaks newline-delimited JSON-RPC to the real @pev/mcp
-// stdio bridge (the same bridge registered for the worker), never prints raw
-// bridge stdout/stderr or the bearer token.
+// stdio bridge (or explicit --mcp-command launcher), never prints raw bridge
+// stdout/stderr or the bearer token.
 // ---------------------------------------------------------------------------
-async function runMcpSmoke(dir) {
-  const bridge = path.join(REPO_ROOT, "packages", "integrations", "mcp", "dist", "cli.js");
-  if (!existsSync(bridge)) return { ran: false, error: `bridge CLI missing: ${bridge}`, toolsOk: false, annotationsOk: false };
+function isPevLauncherCommand(resolvedCmd) {
+  const base = path.basename(resolvedCmd).toLowerCase();
+  if (/^pev(?:\.(?:cmd|bat|sh|exe))?$/.test(base)) {
+    return true;
+  }
+  const posix = toPosix(resolvedCmd).toLowerCase();
+  return posix.endsWith("/@pev/daemon/dist/cli.js");
+}
+
+function terminateSmokeChild(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  try {
+    child.stdin?.end();
+  } catch {
+    /* ignore */
+  }
+  if (process.platform === "win32" && child.pid) {
+    try {
+      spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true, timeout: 3000 });
+    } catch {
+      /* ignore */
+    }
+  }
+  try {
+    child.kill();
+  } catch {
+    /* ignore */
+  }
+}
+
+async function runMcpSmoke(dir, { mcpCommand = null, mcpArgs = null } = {}) {
+  let spawnExe;
+  let spawnArgs;
+  let spawnExtra = {};
+  let displayCommand;
+  let displayArgs;
+  const commandSource = mcpCommand ? "explicit" : "repo_default";
+
+  if (mcpCommand) {
+    const resolvedCmd = path.resolve(mcpCommand);
+    if (!existsSync(resolvedCmd)) {
+      return {
+        ran: false,
+        commandSource,
+        command: toPosix(resolvedCmd),
+        args: null,
+        error: `mcp command missing: ${resolvedCmd}`,
+        toolsOk: false,
+        annotationsOk: false,
+        tokenLogged: false,
+      };
+    }
+    const resolvedArgs = Array.isArray(mcpArgs)
+      ? mcpArgs
+      : isPevLauncherCommand(resolvedCmd)
+        ? ["mcp", "--root", dir]
+        : [];
+    displayCommand = toPosix(resolvedCmd);
+    displayArgs = resolvedArgs.map((a) => redact(a));
+
+    if (/\.(?:m?js|cjs)$/i.test(resolvedCmd)) {
+      spawnExe = process.execPath;
+      spawnArgs = [resolvedCmd, ...resolvedArgs];
+    } else if (process.platform === "win32" && /\.(?:cmd|bat)$/i.test(resolvedCmd)) {
+      spawnExe = "cmd.exe";
+      const cmdLine = `"${[resolvedCmd, ...resolvedArgs].map(quoteCmdArg).join(" ")}"`;
+      spawnArgs = ["/d", "/s", "/c", cmdLine];
+      spawnExtra = { windowsVerbatimArguments: true };
+    } else {
+      spawnExe = resolvedCmd;
+      spawnArgs = resolvedArgs;
+    }
+  } else {
+    const bridge = path.join(REPO_ROOT, "packages", "integrations", "mcp", "dist", "cli.js");
+    if (!existsSync(bridge)) {
+      return {
+        ran: false,
+        commandSource,
+        command: toPosix(bridge),
+        args: [],
+        error: `bridge CLI missing: ${bridge}`,
+        toolsOk: false,
+        annotationsOk: false,
+        tokenLogged: false,
+      };
+    }
+    spawnExe = process.execPath;
+    spawnArgs = [bridge];
+    displayCommand = toPosix(bridge);
+    displayArgs = [];
+  }
+
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [bridge], { cwd: dir, env: { ...process.env, CI: "1" }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(spawnExe, spawnArgs, {
+      cwd: dir,
+      env: scrubMcpEnv(process.env),
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+      ...spawnExtra,
+    });
     let stdout = "";
     let stderr = "";
     let settled = false;
+    let finishTimer = null;
+
     const finish = (extra = {}) => {
       if (settled) return;
       settled = true;
-      try {
-        child.kill();
-      } catch {
-        /* ignore */
-      }
+      clearTimeout(hardTimer);
+      if (finishTimer) clearTimeout(finishTimer);
+      terminateSmokeChild(child);
       const responses = [];
       for (const line of stdout.split(/\r?\n/)) {
         if (!line.trim()) continue;
@@ -304,25 +465,36 @@ async function runMcpSmoke(dir) {
       const annotationsOk = Boolean(tools && tools.every((t) => t.readOnlyHint === true && t.destructiveHint === false && t.openWorldHint === false));
       resolve({
         ran: true,
+        commandSource,
+        command: displayCommand,
+        args: displayArgs,
         responses: responses.length,
         initialized: Boolean(init && !init.error && init.result),
         toolNames: tools?.map((t) => t.name) ?? null,
         tools,
         toolsOk,
         annotationsOk,
-        error: extra.error ?? (toolsOk ? null : redact(String(list?.error?.message ?? init?.error?.message ?? "no tools/list response")).slice(0, 500)),
+        error: extra.error ?? (toolsOk ? null : redact(String(list?.error?.message ?? init?.error?.message ?? (stderr.trim() || "no tools/list response"))).slice(0, 500)),
         tokenLogged: false,
       });
     };
+    const hardTimer = setTimeout(() => finish({ error: "mcp smoke timeout" }), 9000);
     child.stdout.on("data", (d) => {
       stdout += String(d);
-      if (stdout.includes('"id":2') || stdout.includes('"id": 2')) setTimeout(() => finish(), 150);
+      if ((stdout.includes('"id":2') || stdout.includes('"id": 2')) && !finishTimer) {
+        try {
+          child.stdin.end();
+        } catch {
+          /* ignore */
+        }
+        finishTimer = setTimeout(() => finish(), 150);
+      }
     });
     child.stderr.on("data", (d) => {
       stderr += String(d);
     });
-    child.on("error", (e) => finish({ error: String(e?.message ?? e).slice(0, 500) }));
-    child.on("exit", () => setTimeout(() => finish(), 100));
+    child.on("error", (e) => finish({ error: redact(String(e?.message ?? e)).slice(0, 500) }));
+    child.on("close", () => finish());
     const send = (obj) => {
       try {
         child.stdin.write(`${JSON.stringify(obj)}\n`);
@@ -333,15 +505,19 @@ async function runMcpSmoke(dir) {
     send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "m2-preflight", version: "1.0.0" } } });
     send({ jsonrpc: "2.0", method: "notifications/initialized" });
     send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
-    setTimeout(() => finish({ error: "mcp smoke timeout" }), 9000);
   });
 }
+
+const API_KEY_LEAK_RE = /\bsk-[A-Za-z0-9]{16,}/;
 
 function redact(text) {
   let out = String(text ?? "");
   for (const secret of daemonSecretValues) {
     if (secret && secret.length >= 8) out = out.split(secret).join("[REDACTED]");
   }
+  out = out.replace(/authorization\s*[:=]\s*["']?bearer\s+[^\s"',}]+/gi, "Authorization: Bearer [REDACTED]");
+  out = out.replace(/\bpev_session=[^\s;"']+/gi, "pev_session=[REDACTED]");
+  out = out.replace(/\bsk-[A-Za-z0-9]{16,}\b/g, "[REDACTED_API_KEY]");
   out = out.replace(/\b[a-f0-9]{32,}\b/gi, "[REDACTED_HEX]");
   return out;
 }
@@ -357,7 +533,16 @@ if (arm === "A") {
   runtimeChecks.push({ id: "pev_deps_installed", ok: pevDepsInstalled });
   runtimeChecks.push({ id: "daemon_healthy", ok: daemonInfo.healthy === true });
   runtimeChecks.push({ id: "mcp_tools_verified", ok: mcpInfo.ran === true && mcpInfo.toolsOk === true && mcpInfo.annotationsOk === true });
-  var runtimeReady = pass && pevDepsInstalled && daemonInfo.healthy === true && mcpInfo.toolsOk === true && mcpInfo.annotationsOk === true;
+  if (requireBrowser) {
+    runtimeChecks.push({ id: "browser_tab_connected", ok: browserTabConnected });
+  }
+  var runtimeReady =
+    pass &&
+    pevDepsInstalled &&
+    daemonInfo.healthy === true &&
+    mcpInfo.toolsOk === true &&
+    mcpInfo.annotationsOk === true &&
+    (!requireBrowser || browserTabConnected);
 }
 
 const result = {
@@ -384,15 +569,26 @@ const result = {
   mcp: mcpInfo,
   tokenLogged: false,
   notes: arm === "B"
-    ? ["Arm B full offline tarball install + live Chromium warm-up are not assembled in P0; runtimeReady reflects actual presence only.", "Windows: POSIX 0600 on .pev/daemon.json is not enforceable via NTFS mode; containment must be enforced by the worker tool layer."]
-    : ["Arm A audit is file-level; frozen node_modules mirror must be attached at run time (runtimeReady)."],
+    ? [
+        runtimeReady
+          ? `Arm B runtime mirror, daemon, MCP stdio bridge${requireBrowser ? ", and real browser tab" : ""} verified ready (runtimeReady=true).`
+          : `Arm B runtimeReady reflects actual presence of installed @pev/* mirror deps, live daemon /health, verified 8-tool MCP stdio bridge${requireBrowser ? ", and connected browser tab" : ""}.`,
+        "Windows: POSIX 0600 on .pev/daemon.json is not enforceable via NTFS mode; containment must be enforced by the worker tool layer.",
+      ]
+    : [
+        runtimeReady
+          ? "Arm A purity audit passed with frozen node_modules attached and zero @pev/* presence (runtimeReady=true)."
+          : "Arm A audit is file-level; frozen node_modules mirror must be attached at run time (runtimeReady).",
+      ],
 };
 let serialized = JSON.stringify(result, null, 2);
 for (const secret of daemonSecretValues) {
   if (secret && secret.length >= 8) serialized = serialized.split(secret).join("[REDACTED]");
 }
-// Final safety assertion: no daemon secret may ever appear in the report.
-result.tokenLogged = daemonSecretValues.some((s) => s && s.length >= 8 && serialized.includes(s));
+// Final safety assertion: neither daemon secrets nor sk-* API keys may ever appear in the report.
+const daemonSecretLeaked = daemonSecretValues.some((s) => s && s.length >= 8 && serialized.includes(s));
+const apiKeyLeaked = API_KEY_LEAK_RE.test(serialized);
+result.tokenLogged = daemonSecretLeaked || apiKeyLeaked;
 if (result.tokenLogged) throw new Error("preflight would have logged a secret; aborting");
 
 if (outOpt) writeJsonAtomic(path.resolve(outOpt), JSON.parse(serialized));
