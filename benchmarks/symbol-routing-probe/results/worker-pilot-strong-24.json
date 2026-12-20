@@ -1,0 +1,1371 @@
+{
+  "schemaVersion": "pev-symbol-routing-worker-pilot-summary/v1",
+  "generatedAt": "2026-12-20T22:04:24.343Z",
+  "runsDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-m2-5-worker-pilot-20261220\\strong",
+  "totalDiscoveredRuns": 24,
+  "validRuns": 24,
+  "excludedInfraRuns": 0,
+  "pairedTaskCount": 6,
+  "models": [
+    "gpt-6.1-sol"
+  ],
+  "armA_file_baseline": {
+    "count": 12,
+    "initialContextEstTokens": {
+      "mean": 12833.5,
+      "median": 13343,
+      "total": 154002
+    },
+    "apiTokens": {
+      "promptMean": 541402.67,
+      "promptTotal": 6496832,
+      "cachedMean": 429597,
+      "cachedTotal": 2577582,
+      "uncachedMean": 107071.83,
+      "completionMean": 5073.25,
+      "completionTotal": 60879,
+      "totalMean": 546475.92,
+      "totalMedian": 562238.5,
+      "totalSum": 6557711,
+      "usageCompleteRate": 0
+    },
+    "tools": {
+      "readFileMean": 12.5,
+      "searchTextMean": 0.33,
+      "listFilesMean": 1.92,
+      "totalCallsMean": 29.33,
+      "totalCallsMedian": 30,
+      "uniqueFilesReadMean": 12.25,
+      "filesReadInBriefMean": 2.42,
+      "filesReadOutsideBriefMean": 9.83
+    },
+    "fla": {
+      "eligibleCount": 8,
+      "hitRate": 0.625,
+      "toolIndexMean": 8.13,
+      "toolIndexMedian": 7.5,
+      "timeToFlaMsMean": 12099.75
+    },
+    "oracle": {
+      "taskSuccessCount": 12,
+      "taskSuccessRate": 1,
+      "productFalsePassCount": 0,
+      "productFalsePassRate": 0,
+      "scopeViolationsTotal": 0,
+      "integrityViolationsCount": 0
+    },
+    "wallTimeMs": {
+      "mean": 154669.33,
+      "median": 168681
+    }
+  },
+  "armB_symbol_routed": {
+    "count": 12,
+    "initialContextEstTokens": {
+      "mean": 2545.17,
+      "median": 2851,
+      "total": 30542
+    },
+    "apiTokens": {
+      "promptMean": 552092,
+      "promptTotal": 6625104,
+      "cachedMean": 555984.8,
+      "cachedTotal": 2779924,
+      "uncachedMean": 120030.2,
+      "completionMean": 5375.67,
+      "completionTotal": 64508,
+      "totalMean": 557467.67,
+      "totalMedian": 659810,
+      "totalSum": 6689612,
+      "usageCompleteRate": 0
+    },
+    "tools": {
+      "readFileMean": 16.42,
+      "searchTextMean": 0.17,
+      "listFilesMean": 1.42,
+      "totalCallsMean": 36,
+      "totalCallsMedian": 40.5,
+      "uniqueFilesReadMean": 16.17,
+      "filesReadInBriefMean": 8,
+      "filesReadOutsideBriefMean": 8.17
+    },
+    "fla": {
+      "eligibleCount": 8,
+      "hitRate": 0.875,
+      "toolIndexMean": 4.5,
+      "toolIndexMedian": 4,
+      "timeToFlaMsMean": 9612.38
+    },
+    "oracle": {
+      "taskSuccessCount": 12,
+      "taskSuccessRate": 1,
+      "productFalsePassCount": 0,
+      "productFalsePassRate": 0,
+      "scopeViolationsTotal": 0,
+      "integrityViolationsCount": 0
+    },
+    "wallTimeMs": {
+      "mean": 170992.5,
+      "median": 182973.5
+    }
+  },
+  "deltas_B_vs_A": {
+    "initialContextSavingsPct": 80.2,
+    "realPromptTokenSavingsPct": -2,
+    "realCompletionTokenSavingsPct": -6,
+    "realTotalTokenSavingsPct": -2,
+    "readFileCallsDeltaMean": 3.92,
+    "searchTextCallsDeltaMean": -0.16,
+    "totalToolCallsDeltaMean": 6.67,
+    "flaHitRateDelta": 0.25,
+    "taskSuccessRateDelta": 0,
+    "productFalsePassDelta": 0,
+    "wallTimeMeanDeltaPct": 10.6
+  },
+  "verdict": {
+    "decision": "do_not_adopt",
+    "reasons": [
+      "Arm B did not save real API total tokens vs Arm A (-2% savings; multi-turn read_file follow-ups erased upfront savings)."
+    ]
+  },
+  "perTask": {
+    "T1": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 13343,
+          "median": 13343,
+          "total": 26686
+        },
+        "apiTokens": {
+          "promptMean": 237886.5,
+          "promptTotal": 475773,
+          "cachedMean": 218111,
+          "cachedTotal": 218111,
+          "uncachedMean": 19704,
+          "completionMean": 1568,
+          "completionTotal": 3136,
+          "totalMean": 239454.5,
+          "totalMedian": 239454.5,
+          "totalSum": 478909,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 5,
+          "searchTextMean": 1,
+          "listFilesMean": 1,
+          "totalCallsMean": 17,
+          "totalCallsMedian": 17,
+          "uniqueFilesReadMean": 5,
+          "filesReadInBriefMean": 1,
+          "filesReadOutsideBriefMean": 4
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 8,
+          "toolIndexMedian": 8,
+          "timeToFlaMsMean": 9386.5
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 82571.5,
+          "median": 82571.5
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 625,
+          "median": 625,
+          "total": 1250
+        },
+        "apiTokens": {
+          "promptMean": 112359,
+          "promptTotal": 224718,
+          "cachedMean": null,
+          "cachedTotal": null,
+          "uncachedMean": null,
+          "completionMean": 1524.5,
+          "completionTotal": 3049,
+          "totalMean": 113883.5,
+          "totalMedian": 113883.5,
+          "totalSum": 227767,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 5,
+          "searchTextMean": 0,
+          "listFilesMean": 1,
+          "totalCallsMean": 16.5,
+          "totalCallsMedian": 16.5,
+          "uniqueFilesReadMean": 5,
+          "filesReadInBriefMean": 2,
+          "filesReadOutsideBriefMean": 3
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 4,
+          "toolIndexMedian": 4,
+          "timeToFlaMsMean": 7147
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 68113,
+          "median": 68113
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 95.3,
+        "realPromptTokenSavingsPct": 52.8,
+        "realTotalTokenSavingsPct": 52.4,
+        "readFileDelta": 0,
+        "totalToolsDelta": -0.5,
+        "wallTimeDeltaPct": -17.5
+      }
+    },
+    "T2": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 13343,
+          "median": 13343,
+          "total": 26686
+        },
+        "apiTokens": {
+          "promptMean": 420313.5,
+          "promptTotal": 840627,
+          "cachedMean": 322030,
+          "cachedTotal": 322030,
+          "uncachedMean": 73046,
+          "completionMean": 2953,
+          "completionTotal": 5906,
+          "totalMean": 423266.5,
+          "totalMedian": 423266.5,
+          "totalSum": 846533,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 12,
+          "searchTextMean": 0.5,
+          "listFilesMean": 2,
+          "totalCallsMean": 26.5,
+          "totalCallsMedian": 26.5,
+          "uniqueFilesReadMean": 12,
+          "filesReadInBriefMean": 0.5,
+          "filesReadOutsideBriefMean": 11.5
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 6.5,
+          "toolIndexMedian": 6.5,
+          "timeToFlaMsMean": 12740
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 109583.5,
+          "median": 109583.5
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 2807,
+          "median": 2807,
+          "total": 5614
+        },
+        "apiTokens": {
+          "promptMean": 278402.5,
+          "promptTotal": 556805,
+          "cachedMean": 210086,
+          "cachedTotal": 210086,
+          "uncachedMean": 80520,
+          "completionMean": 2528,
+          "completionTotal": 5056,
+          "totalMean": 280930.5,
+          "totalMedian": 280930.5,
+          "totalSum": 561861,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 14,
+          "searchTextMean": 0,
+          "listFilesMean": 1,
+          "totalCallsMean": 28,
+          "totalCallsMedian": 28,
+          "uniqueFilesReadMean": 14,
+          "filesReadInBriefMean": 5,
+          "filesReadOutsideBriefMean": 9
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 0.5,
+          "toolIndexMean": 4.5,
+          "toolIndexMedian": 4.5,
+          "timeToFlaMsMean": 13433
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 148873,
+          "median": 148873
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 79,
+        "realPromptTokenSavingsPct": 33.8,
+        "realTotalTokenSavingsPct": 33.6,
+        "readFileDelta": 2,
+        "totalToolsDelta": 1.5,
+        "wallTimeDeltaPct": 35.9
+      }
+    },
+    "T3": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 13343,
+          "median": 13343,
+          "total": 26686
+        },
+        "apiTokens": {
+          "promptMean": 658824.5,
+          "promptTotal": 1317649,
+          "cachedMean": 491798,
+          "cachedTotal": 491798,
+          "uncachedMean": 141421,
+          "completionMean": 5483.5,
+          "completionTotal": 10967,
+          "totalMean": 664308,
+          "totalMedian": 664308,
+          "totalSum": 1328616,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 16.5,
+          "searchTextMean": 0,
+          "listFilesMean": 2,
+          "totalCallsMean": 37.5,
+          "totalCallsMedian": 37.5,
+          "uniqueFilesReadMean": 16.5,
+          "filesReadInBriefMean": 5.5,
+          "filesReadOutsideBriefMean": 11
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 0.5,
+          "toolIndexMean": 12.5,
+          "toolIndexMedian": 12.5,
+          "timeToFlaMsMean": 16345.5
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 168681,
+          "median": 168681
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 2934,
+          "median": 2934,
+          "total": 5868
+        },
+        "apiTokens": {
+          "promptMean": 670365,
+          "promptTotal": 1340730,
+          "cachedMean": 507313,
+          "cachedTotal": 507313,
+          "uncachedMean": 96394,
+          "completionMean": 6265.5,
+          "completionTotal": 12531,
+          "totalMean": 676630.5,
+          "totalMedian": 676630.5,
+          "totalSum": 1353261,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 24.5,
+          "searchTextMean": 0,
+          "listFilesMean": 1,
+          "totalCallsMean": 45.5,
+          "totalCallsMedian": 45.5,
+          "uniqueFilesReadMean": 24.5,
+          "filesReadInBriefMean": 13,
+          "filesReadOutsideBriefMean": 11.5
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 5.5,
+          "toolIndexMedian": 5.5,
+          "timeToFlaMsMean": 10136.5
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 180721,
+          "median": 180721
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 78,
+        "realPromptTokenSavingsPct": -1.8,
+        "realTotalTokenSavingsPct": -1.9,
+        "readFileDelta": 8,
+        "totalToolsDelta": 8,
+        "wallTimeDeltaPct": 7.1
+      }
+    },
+    "T4": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 9112,
+          "median": 9112,
+          "total": 18224
+        },
+        "apiTokens": {
+          "promptMean": 585399,
+          "promptTotal": 1170798,
+          "cachedMean": 541114,
+          "cachedTotal": 541114,
+          "uncachedMean": 106175,
+          "completionMean": 6557.5,
+          "completionTotal": 13115,
+          "totalMean": 591956.5,
+          "totalMedian": 591956.5,
+          "totalSum": 1183913,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 14,
+          "searchTextMean": 0.5,
+          "listFilesMean": 2.5,
+          "totalCallsMean": 33.5,
+          "totalCallsMedian": 33.5,
+          "uniqueFilesReadMean": 12.5,
+          "filesReadInBriefMean": 3,
+          "filesReadOutsideBriefMean": 9.5
+        },
+        "fla": {
+          "eligibleCount": 0,
+          "hitRate": null,
+          "toolIndexMean": null,
+          "toolIndexMedian": null,
+          "timeToFlaMsMean": null
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 178355.5,
+          "median": 178355.5
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 2270,
+          "median": 2270,
+          "total": 4540
+        },
+        "apiTokens": {
+          "promptMean": 740100.5,
+          "promptTotal": 1480201,
+          "cachedMean": 920418,
+          "cachedTotal": 920418,
+          "uncachedMean": 119044,
+          "completionMean": 6634.5,
+          "completionTotal": 13269,
+          "totalMean": 746735,
+          "totalMedian": 746735,
+          "totalSum": 1493470,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 15,
+          "searchTextMean": 0.5,
+          "listFilesMean": 3.5,
+          "totalCallsMean": 43,
+          "totalCallsMedian": 43,
+          "uniqueFilesReadMean": 13.5,
+          "filesReadInBriefMean": 5.5,
+          "filesReadOutsideBriefMean": 8
+        },
+        "fla": {
+          "eligibleCount": 0,
+          "hitRate": null,
+          "toolIndexMean": null,
+          "toolIndexMedian": null,
+          "timeToFlaMsMean": null
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 196287,
+          "median": 196287
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 75.1,
+        "realPromptTokenSavingsPct": -26.4,
+        "realTotalTokenSavingsPct": -26.1,
+        "readFileDelta": 1,
+        "totalToolsDelta": 9.5,
+        "wallTimeDeltaPct": 10.1
+      }
+    },
+    "T5": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 13203,
+          "median": 13203,
+          "total": 26406
+        },
+        "apiTokens": {
+          "promptMean": 791798,
+          "promptTotal": 1583596,
+          "cachedMean": 547829,
+          "cachedTotal": 547829,
+          "uncachedMean": 192558,
+          "completionMean": 5833.5,
+          "completionTotal": 11667,
+          "totalMean": 797631.5,
+          "totalMedian": 797631.5,
+          "totalSum": 1595263,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 14.5,
+          "searchTextMean": 0,
+          "listFilesMean": 2,
+          "totalCallsMean": 34,
+          "totalCallsMedian": 34,
+          "uniqueFilesReadMean": 14.5,
+          "filesReadInBriefMean": 3.5,
+          "filesReadOutsideBriefMean": 11
+        },
+        "fla": {
+          "eligibleCount": 0,
+          "hitRate": null,
+          "toolIndexMean": null,
+          "toolIndexMedian": null,
+          "timeToFlaMsMean": null
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 192030,
+          "median": 192030
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 2895,
+          "median": 2895,
+          "total": 5790
+        },
+        "apiTokens": {
+          "promptMean": 727084,
+          "promptTotal": 1454168,
+          "cachedMean": 563421,
+          "cachedTotal": 563421,
+          "uncachedMean": 139885,
+          "completionMean": 6488,
+          "completionTotal": 12976,
+          "totalMean": 733572,
+          "totalMedian": 733572,
+          "totalSum": 1467144,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 19.5,
+          "searchTextMean": 0.5,
+          "listFilesMean": 1,
+          "totalCallsMean": 41,
+          "totalCallsMedian": 41,
+          "uniqueFilesReadMean": 19.5,
+          "filesReadInBriefMean": 12.5,
+          "filesReadOutsideBriefMean": 7
+        },
+        "fla": {
+          "eligibleCount": 0,
+          "hitRate": null,
+          "toolIndexMean": null,
+          "toolIndexMedian": null,
+          "timeToFlaMsMean": null
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 202507.5,
+          "median": 202507.5
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 78.1,
+        "realPromptTokenSavingsPct": 8.2,
+        "realTotalTokenSavingsPct": 8,
+        "readFileDelta": 5,
+        "totalToolsDelta": 7,
+        "wallTimeDeltaPct": 5.5
+      }
+    },
+    "T6": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 14657,
+          "median": 14657,
+          "total": 29314
+        },
+        "apiTokens": {
+          "promptMean": 554194.5,
+          "promptTotal": 1108389,
+          "cachedMean": 456700,
+          "cachedTotal": 456700,
+          "uncachedMean": 109527,
+          "completionMean": 8044,
+          "completionTotal": 16088,
+          "totalMean": 562238.5,
+          "totalMedian": 562238.5,
+          "totalSum": 1124477,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 13,
+          "searchTextMean": 0,
+          "listFilesMean": 2,
+          "totalCallsMean": 27.5,
+          "totalCallsMedian": 27.5,
+          "uniqueFilesReadMean": 13,
+          "filesReadInBriefMean": 1,
+          "filesReadOutsideBriefMean": 12
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 0,
+          "toolIndexMean": 5.5,
+          "toolIndexMedian": 5.5,
+          "timeToFlaMsMean": 9927
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 196794.5,
+          "median": 196794.5
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 3740,
+          "median": 3740,
+          "total": 7480
+        },
+        "apiTokens": {
+          "promptMean": 784241,
+          "promptTotal": 1568482,
+          "cachedMean": 578686,
+          "cachedTotal": 578686,
+          "uncachedMean": 164308,
+          "completionMean": 8813.5,
+          "completionTotal": 17627,
+          "totalMean": 793054.5,
+          "totalMedian": 793054.5,
+          "totalSum": 1586109,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 20.5,
+          "searchTextMean": 0,
+          "listFilesMean": 1,
+          "totalCallsMean": 42,
+          "totalCallsMedian": 42,
+          "uniqueFilesReadMean": 20.5,
+          "filesReadInBriefMean": 10,
+          "filesReadOutsideBriefMean": 10.5
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 4,
+          "toolIndexMedian": 4,
+          "timeToFlaMsMean": 7733
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 229453.5,
+          "median": 229453.5
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 74.5,
+        "realPromptTokenSavingsPct": -41.5,
+        "realTotalTokenSavingsPct": -41.1,
+        "readFileDelta": 7.5,
+        "totalToolsDelta": 14.5,
+        "wallTimeDeltaPct": 16.6
+      }
+    }
+  },
+  "runs": [
+    {
+      "runId": "T1-A-r01",
+      "taskId": "T1",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 237958,
+      "cachedTokens": null,
+      "completionTokens": 1556,
+      "totalTokens": 239514,
+      "readFileCalls": 5,
+      "searchTextCalls": 1,
+      "totalToolCalls": 17,
+      "filesReadInBrief": 1,
+      "filesReadOutsideBrief": 4,
+      "flaHit": true,
+      "flaToolIndex": 8,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 84613
+    },
+    {
+      "runId": "T1-A-r02",
+      "taskId": "T1",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 237815,
+      "cachedTokens": 218111,
+      "completionTokens": 1580,
+      "totalTokens": 239395,
+      "readFileCalls": 5,
+      "searchTextCalls": 1,
+      "totalToolCalls": 17,
+      "filesReadInBrief": 1,
+      "filesReadOutsideBrief": 4,
+      "flaHit": true,
+      "flaToolIndex": 8,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 80530
+    },
+    {
+      "runId": "T1-B-r01",
+      "taskId": "T1",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 625,
+      "promptTokens": 105516,
+      "cachedTokens": null,
+      "completionTokens": 1505,
+      "totalTokens": 107021,
+      "readFileCalls": 5,
+      "searchTextCalls": 0,
+      "totalToolCalls": 16,
+      "filesReadInBrief": 2,
+      "filesReadOutsideBrief": 3,
+      "flaHit": true,
+      "flaToolIndex": 4,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 63191
+    },
+    {
+      "runId": "T1-B-r02",
+      "taskId": "T1",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 625,
+      "promptTokens": 119202,
+      "cachedTokens": null,
+      "completionTokens": 1544,
+      "totalTokens": 120746,
+      "readFileCalls": 5,
+      "searchTextCalls": 0,
+      "totalToolCalls": 17,
+      "filesReadInBrief": 2,
+      "filesReadOutsideBrief": 3,
+      "flaHit": true,
+      "flaToolIndex": 4,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 73035
+    },
+    {
+      "runId": "T2-A-r01",
+      "taskId": "T2",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 445551,
+      "cachedTokens": null,
+      "completionTokens": 3155,
+      "totalTokens": 448706,
+      "readFileCalls": 12,
+      "searchTextCalls": 1,
+      "totalToolCalls": 28,
+      "filesReadInBrief": 1,
+      "filesReadOutsideBrief": 11,
+      "flaHit": true,
+      "flaToolIndex": 7,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 109575
+    },
+    {
+      "runId": "T2-A-r02",
+      "taskId": "T2",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 395076,
+      "cachedTokens": 322030,
+      "completionTokens": 2751,
+      "totalTokens": 397827,
+      "readFileCalls": 12,
+      "searchTextCalls": 0,
+      "totalToolCalls": 25,
+      "filesReadInBrief": 0,
+      "filesReadOutsideBrief": 12,
+      "flaHit": true,
+      "flaToolIndex": 6,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 109592
+    },
+    {
+      "runId": "T2-B-r01",
+      "taskId": "T2",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 2807,
+      "promptTokens": 266199,
+      "cachedTokens": null,
+      "completionTokens": 2782,
+      "totalTokens": 268981,
+      "readFileCalls": 13,
+      "searchTextCalls": 0,
+      "totalToolCalls": 28,
+      "filesReadInBrief": 5,
+      "filesReadOutsideBrief": 8,
+      "flaHit": true,
+      "flaToolIndex": 5,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 179711
+    },
+    {
+      "runId": "T2-B-r02",
+      "taskId": "T2",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 2807,
+      "promptTokens": 290606,
+      "cachedTokens": 210086,
+      "completionTokens": 2274,
+      "totalTokens": 292880,
+      "readFileCalls": 15,
+      "searchTextCalls": 0,
+      "totalToolCalls": 28,
+      "filesReadInBrief": 5,
+      "filesReadOutsideBrief": 10,
+      "flaHit": false,
+      "flaToolIndex": 4,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 118035
+    },
+    {
+      "runId": "T3-A-r01",
+      "taskId": "T3",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 684430,
+      "cachedTokens": null,
+      "completionTokens": 5645,
+      "totalTokens": 690075,
+      "readFileCalls": 16,
+      "searchTextCalls": 0,
+      "totalToolCalls": 37,
+      "filesReadInBrief": 5,
+      "filesReadOutsideBrief": 11,
+      "flaHit": true,
+      "flaToolIndex": 13,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 168627
+    },
+    {
+      "runId": "T3-A-r02",
+      "taskId": "T3",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 633219,
+      "cachedTokens": 491798,
+      "completionTokens": 5322,
+      "totalTokens": 638541,
+      "readFileCalls": 17,
+      "searchTextCalls": 0,
+      "totalToolCalls": 38,
+      "filesReadInBrief": 6,
+      "filesReadOutsideBrief": 11,
+      "flaHit": false,
+      "flaToolIndex": 12,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 168735
+    },
+    {
+      "runId": "T3-B-r01",
+      "taskId": "T3",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 2934,
+      "promptTokens": 737023,
+      "cachedTokens": null,
+      "completionTokens": 6519,
+      "totalTokens": 743542,
+      "readFileCalls": 25,
+      "searchTextCalls": 0,
+      "totalToolCalls": 47,
+      "filesReadInBrief": 13,
+      "filesReadOutsideBrief": 12,
+      "flaHit": true,
+      "flaToolIndex": 6,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 186236
+    },
+    {
+      "runId": "T3-B-r02",
+      "taskId": "T3",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 2934,
+      "promptTokens": 603707,
+      "cachedTokens": 507313,
+      "completionTokens": 6012,
+      "totalTokens": 609719,
+      "readFileCalls": 24,
+      "searchTextCalls": 0,
+      "totalToolCalls": 44,
+      "filesReadInBrief": 13,
+      "filesReadOutsideBrief": 11,
+      "flaHit": true,
+      "flaToolIndex": 5,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 175206
+    },
+    {
+      "runId": "T4-A-r01",
+      "taskId": "T4",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 9112,
+      "promptTokens": 523509,
+      "cachedTokens": null,
+      "completionTokens": 5275,
+      "totalTokens": 528784,
+      "readFileCalls": 15,
+      "searchTextCalls": 1,
+      "totalToolCalls": 33,
+      "filesReadInBrief": 3,
+      "filesReadOutsideBrief": 10,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 160735
+    },
+    {
+      "runId": "T4-A-r02",
+      "taskId": "T4",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 9112,
+      "promptTokens": 647289,
+      "cachedTokens": 541114,
+      "completionTokens": 7840,
+      "totalTokens": 655129,
+      "readFileCalls": 13,
+      "searchTextCalls": 0,
+      "totalToolCalls": 34,
+      "filesReadInBrief": 3,
+      "filesReadOutsideBrief": 9,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 195976
+    },
+    {
+      "runId": "T4-B-r01",
+      "taskId": "T4",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 2270,
+      "promptTokens": 440739,
+      "cachedTokens": null,
+      "completionTokens": 5785,
+      "totalTokens": 446524,
+      "readFileCalls": 15,
+      "searchTextCalls": 0,
+      "totalToolCalls": 36,
+      "filesReadInBrief": 6,
+      "filesReadOutsideBrief": 7,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 156783
+    },
+    {
+      "runId": "T4-B-r02",
+      "taskId": "T4",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 2270,
+      "promptTokens": 1039462,
+      "cachedTokens": 920418,
+      "completionTokens": 7484,
+      "totalTokens": 1046946,
+      "readFileCalls": 15,
+      "searchTextCalls": 1,
+      "totalToolCalls": 50,
+      "filesReadInBrief": 5,
+      "filesReadOutsideBrief": 9,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 235791
+    },
+    {
+      "runId": "T5-A-r01",
+      "taskId": "T5",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 13203,
+      "promptTokens": 843209,
+      "cachedTokens": null,
+      "completionTokens": 6113,
+      "totalTokens": 849322,
+      "readFileCalls": 16,
+      "searchTextCalls": 0,
+      "totalToolCalls": 37,
+      "filesReadInBrief": 5,
+      "filesReadOutsideBrief": 11,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 203891
+    },
+    {
+      "runId": "T5-A-r02",
+      "taskId": "T5",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 13203,
+      "promptTokens": 740387,
+      "cachedTokens": 547829,
+      "completionTokens": 5554,
+      "totalTokens": 745941,
+      "readFileCalls": 13,
+      "searchTextCalls": 0,
+      "totalToolCalls": 31,
+      "filesReadInBrief": 2,
+      "filesReadOutsideBrief": 11,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 180169
+    },
+    {
+      "runId": "T5-B-r01",
+      "taskId": "T5",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 2895,
+      "promptTokens": 750862,
+      "cachedTokens": null,
+      "completionTokens": 6381,
+      "totalTokens": 757243,
+      "readFileCalls": 19,
+      "searchTextCalls": 1,
+      "totalToolCalls": 42,
+      "filesReadInBrief": 12,
+      "filesReadOutsideBrief": 7,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 211407
+    },
+    {
+      "runId": "T5-B-r02",
+      "taskId": "T5",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 2895,
+      "promptTokens": 703306,
+      "cachedTokens": 563421,
+      "completionTokens": 6595,
+      "totalTokens": 709901,
+      "readFileCalls": 20,
+      "searchTextCalls": 0,
+      "totalToolCalls": 40,
+      "filesReadInBrief": 13,
+      "filesReadOutsideBrief": 7,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 193608
+    },
+    {
+      "runId": "T6-A-r01",
+      "taskId": "T6",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 14657,
+      "promptTokens": 542162,
+      "cachedTokens": null,
+      "completionTokens": 8033,
+      "totalTokens": 550195,
+      "readFileCalls": 12,
+      "searchTextCalls": 0,
+      "totalToolCalls": 26,
+      "filesReadInBrief": 0,
+      "filesReadOutsideBrief": 12,
+      "flaHit": false,
+      "flaToolIndex": 5,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 202637
+    },
+    {
+      "runId": "T6-A-r02",
+      "taskId": "T6",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 14657,
+      "promptTokens": 566227,
+      "cachedTokens": 456700,
+      "completionTokens": 8055,
+      "totalTokens": 574282,
+      "readFileCalls": 14,
+      "searchTextCalls": 0,
+      "totalToolCalls": 29,
+      "filesReadInBrief": 2,
+      "filesReadOutsideBrief": 12,
+      "flaHit": false,
+      "flaToolIndex": 6,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 190952
+    },
+    {
+      "runId": "T6-B-r01",
+      "taskId": "T6",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 3740,
+      "promptTokens": 825488,
+      "cachedTokens": null,
+      "completionTokens": 8670,
+      "totalTokens": 834158,
+      "readFileCalls": 21,
+      "searchTextCalls": 0,
+      "totalToolCalls": 43,
+      "filesReadInBrief": 10,
+      "filesReadOutsideBrief": 11,
+      "flaHit": true,
+      "flaToolIndex": 4,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 232613
+    },
+    {
+      "runId": "T6-B-r02",
+      "taskId": "T6",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "gpt-6.1-sol",
+      "status": "completed",
+      "initialContextEstTokens": 3740,
+      "promptTokens": 742994,
+      "cachedTokens": 578686,
+      "completionTokens": 8957,
+      "totalTokens": 751951,
+      "readFileCalls": 20,
+      "searchTextCalls": 0,
+      "totalToolCalls": 41,
+      "filesReadInBrief": 10,
+      "filesReadOutsideBrief": 10,
+      "flaHit": true,
+      "flaToolIndex": 4,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 226294
+    }
+  ]
+}

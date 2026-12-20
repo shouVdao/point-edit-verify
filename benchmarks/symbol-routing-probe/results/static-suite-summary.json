@@ -1,0 +1,316 @@
+{
+  "schemaVersion": "pev-symbol-routing-static-suite/v1",
+  "staticMetricsOnly": true,
+  "workerPilot": {
+    "status": "not_run_in_static_suite",
+    "note": "This file reports deterministic zero-LLM static routing metrics only. Live LLM A/B worker results are analyzed separately by pilot/analyze-pilot.mjs."
+  },
+  "allDeterministic": true,
+  "comparison": {
+    "dev_v1_baseline": {
+      "routerVersion": "symbol-routing-probe-router/1",
+      "queries": 20,
+      "primaryCount": 10,
+      "adversarialCount": 10,
+      "weightedCompressionRatio": 4.505,
+      "weightedSavingsPct": 77.8,
+      "totalBaselineEstTokens": 124958,
+      "totalSymbolEstTokens": 27739,
+      "symbolRecallAt5": 0.7774,
+      "symbolRecallAt10": 0.9298,
+      "symbolRecallAt20": 1,
+      "contractRecallAt10": 1,
+      "testRecallAt10": 1,
+      "importRecall": 1,
+      "goldItemCoverage": 1,
+      "firstFileAt1Rate": 1,
+      "firstSymbolAt1Rate": 0.8,
+      "firstSymbolInTop3Rate": 1,
+      "symbolNoiseRatioMean": 0.5096,
+      "mustPurityMean": 0.2575,
+      "usableContextRate": 1,
+      "strictPassRate": 1,
+      "adversarialPassRate": 1,
+      "p01Symbols": 17,
+      "p01EstTokens": 2622,
+      "p01NoiseRatio": 0.8824
+    },
+    "dev_v2": {
+      "id": "dev_v2",
+      "label": "S0 Frozen Dev Set (v2 router)",
+      "repo": "benchmarks/midsize-commerce-probe",
+      "queriesFile": "queries.json",
+      "routerVersion": "symbol-routing-probe-router/2",
+      "queries": 20,
+      "primaryCount": 10,
+      "adversarialCount": 10,
+      "deterministic": true,
+      "contextDigest": "84a7cd069e6c0fe5cb918dcb8f86029d04691ad2c50f939648cd4c0ca010f8a3",
+      "resultDigest": "6b000d12a270070b07bbe1f9e8360a19a194bc354e3a8f39d6ba7f95ff5ae90f",
+      "weightedCompressionRatio": 4.838,
+      "weightedSavingsPct": 79.3,
+      "totalBaselineEstTokens": 124958,
+      "totalSymbolEstTokens": 25830,
+      "symbolRecallAt5": 0.8345,
+      "symbolRecallAt10": 0.9833,
+      "symbolRecallAt20": 1,
+      "contractRecallAt10": 1,
+      "testRecallAt10": 1,
+      "importRecall": 1,
+      "goldItemCoverage": 1,
+      "firstFileAt1Rate": 1,
+      "focusFileInTop3Rate": 1,
+      "firstSymbolAt1Rate": 1,
+      "firstSymbolInTop3Rate": 1,
+      "symbolNoiseRatioMean": 0.4344,
+      "mustPurityMean": 0.3423,
+      "usableContextRate": 1,
+      "usableQueries": "10/10",
+      "strictPassRate": 1,
+      "strictPassQueries": "10/10",
+      "adversarialPassRate": 1,
+      "adversarialPassed": "10/10",
+      "adversarialFailures": [],
+      "p01Symbols": 2,
+      "p01EstTokens": 544,
+      "p01NoiseRatio": 0,
+      "primaryMisses": []
+    },
+    "s0_heldout": {
+      "id": "s0_heldout",
+      "label": "S0 Held-Out Natural-Language Set (0 symbol/file names)",
+      "repo": "benchmarks/midsize-commerce-probe",
+      "queriesFile": "queries-heldout.json",
+      "routerVersion": "symbol-routing-probe-router/2",
+      "queries": 16,
+      "primaryCount": 10,
+      "adversarialCount": 6,
+      "deterministic": true,
+      "contextDigest": "17040fb6ee4a4afcdba0fae4150c33608eb445f0926b0143c48a19daa74c5743",
+      "resultDigest": "1499699c672214ca7c06fe6e4851b38a3bd81bc110970b4666a851e4dcdf00c9",
+      "weightedCompressionRatio": 6.852,
+      "weightedSavingsPct": 85.4,
+      "totalBaselineEstTokens": 123575,
+      "totalSymbolEstTokens": 18034,
+      "symbolRecallAt5": 0.5233,
+      "symbolRecallAt10": 0.6133,
+      "symbolRecallAt20": 0.68,
+      "contractRecallAt10": 0.75,
+      "testRecallAt10": 0.8,
+      "importRecall": 0.8,
+      "goldItemCoverage": 0.7659,
+      "firstFileAt1Rate": 0.7,
+      "focusFileInTop3Rate": 0.8,
+      "firstSymbolAt1Rate": 0.6,
+      "firstSymbolInTop3Rate": 0.7,
+      "symbolNoiseRatioMean": 0.4113,
+      "mustPurityMean": 0.3617,
+      "usableContextRate": 0.6,
+      "usableQueries": "6/10",
+      "strictPassRate": 0.6,
+      "strictPassQueries": "6/10",
+      "adversarialPassRate": 0.8333,
+      "adversarialPassed": "5/6",
+      "adversarialFailures": [
+        {
+          "id": "HA06-oov-apple-pay-biometric",
+          "type": "not-found",
+          "failedChecks": [
+            "status: expected=not_found got=ok",
+            "empty_rules: ",
+            "empty_files: ",
+            "empty_symbols: ",
+            "empty_contracts: ",
+            "empty_tests: ",
+            "empty_onehop: "
+          ]
+        }
+      ],
+      "primaryMisses": [
+        {
+          "id": "H03-backend-inventory-stock-validation",
+          "rule": null,
+          "status": "ambiguous",
+          "symbolRecallAt10": 0,
+          "missingSymbols": [
+            "server/domains/inventory/reservation-policy.ts#assertReservableQuantity",
+            "server/domains/inventory/reservation-policy.ts#canReserve",
+            "server/domains/inventory/service.ts#InventoryService.reserve"
+          ],
+          "missingContracts": [
+            "POST /api/inventory/reservations",
+            "Reservation"
+          ],
+          "missingTests": [
+            "test/invariants/inventory.reserve-once.test.ts::inventory.reserve-once",
+            "test/unit/inventory.test.ts::rejects insufficient stock and invalid quantities without partial deduction"
+          ],
+          "missingImports": [
+            "server/domains/inventory/service.ts->server/domains/inventory/reservation-policy.ts"
+          ]
+        },
+        {
+          "id": "H06-crosslayer-payment-retry-deduct-once",
+          "rule": "checkout-payments",
+          "status": "ok",
+          "symbolRecallAt10": 0,
+          "missingSymbols": [
+            "server/domains/checkout/service.ts#CheckoutService.payOrder",
+            "server/domains/checkout/service.ts#CheckoutService.findCompletedReplay"
+          ],
+          "missingContracts": [],
+          "missingTests": [],
+          "missingImports": []
+        },
+        {
+          "id": "H07-crosslayer-refund-atomic-boundary",
+          "rule": "refund-lifecycle",
+          "status": "ok",
+          "symbolRecallAt10": 0.8,
+          "missingSymbols": [
+            "server/infra/unit-of-work.ts#createUnitOfWork"
+          ],
+          "missingContracts": [],
+          "missingTests": [],
+          "missingImports": []
+        },
+        {
+          "id": "H09-api-refund-creation-validation",
+          "rule": null,
+          "status": "ambiguous",
+          "symbolRecallAt10": 0,
+          "missingSymbols": [
+            "server/domains/refund/service.ts#RefundService.createRefund",
+            "server/domains/refund/policy.ts#assertRefundAmount",
+            "server/domains/refund/schemas.ts#parseCreateRefundRequest",
+            "server/domains/refund/schemas.ts#toRefundResponse"
+          ],
+          "missingContracts": [
+            "POST /api/refunds",
+            "CreateRefundRequest"
+          ],
+          "missingTests": [
+            "test/unit/refund.test.ts::validates refund creation against the order, payment and prior refunds",
+            "test/api/refund.api.test.ts::returns structured validation and state errors without side effects"
+          ],
+          "missingImports": []
+        }
+      ]
+    },
+    "pev_monorepo": {
+      "id": "pev_monorepo",
+      "label": "Second Repo: PEV Monorepo (7 FeatureMap rules, dir prefixes, 0 OpenAPI)",
+      "repo": ".",
+      "queriesFile": "queries-second-repo.json",
+      "routerVersion": "symbol-routing-probe-router/2",
+      "queries": 16,
+      "primaryCount": 10,
+      "adversarialCount": 6,
+      "deterministic": true,
+      "contextDigest": "cabe8e098be8aed45c3dc3fbaa6f56a85f1cc560d120a95293ee9b9c6c2fdedb",
+      "resultDigest": "383c36e1cbc9d9207d2469920a61537ddc0a96345ecc6dea8f973d0bd3177643",
+      "weightedCompressionRatio": 35.881,
+      "weightedSavingsPct": 97.2,
+      "totalBaselineEstTokens": 853716,
+      "totalSymbolEstTokens": 23793,
+      "symbolRecallAt5": 0.6167,
+      "symbolRecallAt10": 0.7083,
+      "symbolRecallAt20": 0.775,
+      "contractRecallAt10": null,
+      "testRecallAt10": 0.875,
+      "importRecall": null,
+      "goldItemCoverage": 0.805,
+      "firstFileAt1Rate": 0.8,
+      "focusFileInTop3Rate": 1,
+      "firstSymbolAt1Rate": 0.6,
+      "firstSymbolInTop3Rate": 0.9,
+      "symbolNoiseRatioMean": 0.6754,
+      "mustPurityMean": 0.1154,
+      "usableContextRate": 0.4,
+      "usableQueries": "4/10",
+      "strictPassRate": 0.4,
+      "strictPassQueries": "4/10",
+      "adversarialPassRate": 1,
+      "adversarialPassed": "6/6",
+      "adversarialFailures": [],
+      "primaryMisses": [
+        {
+          "id": "M03-anchor-utf16-crlf-drift",
+          "rule": "anchor-utf16-patcher",
+          "status": "ok",
+          "symbolRecallAt10": 0.5,
+          "missingSymbols": [
+            "packages/core/src/patcher/transaction-engine.ts#EditTransactionEngine",
+            "packages/core/src/patcher/transaction-engine.ts#EditTransactionEngine.apply"
+          ],
+          "missingContracts": [],
+          "missingTests": [],
+          "missingImports": []
+        },
+        {
+          "id": "M05-security-loopback-dns-rebinding",
+          "rule": "security-loopback-auth",
+          "status": "ok",
+          "symbolRecallAt10": 0.75,
+          "missingSymbols": [
+            "packages/daemon/src/security.ts#isLoopbackAddress"
+          ],
+          "missingContracts": [],
+          "missingTests": [
+            "packages/daemon/test/security-negative.test.ts::enforces strict loopback remoteAddress validation and ignores X-Forwarded-* headers"
+          ],
+          "missingImports": []
+        },
+        {
+          "id": "M06-verifier-hmr-attribution",
+          "rule": "verifier-7-states",
+          "status": "ok",
+          "symbolRecallAt10": 0.3333333333333333,
+          "missingSymbols": [
+            "packages/core/src/verifier/change-verifier.ts#ChangeVerifier",
+            "packages/core/src/verifier/change-verifier.ts#ChangeVerifier.evaluate"
+          ],
+          "missingContracts": [],
+          "missingTests": [],
+          "missingImports": []
+        },
+        {
+          "id": "M07-verifier-crash-rescue",
+          "rule": "verifier-7-states",
+          "status": "ok",
+          "symbolRecallAt10": 0.6666666666666666,
+          "missingSymbols": [
+            "packages/overlay/src/crash-rescue.ts#CrashRescueBar.mount"
+          ],
+          "missingContracts": [],
+          "missingTests": [],
+          "missingImports": []
+        },
+        {
+          "id": "M09-adapters-vue-multi-root",
+          "rule": "framework-adapters",
+          "status": "ok",
+          "symbolRecallAt10": 0.5,
+          "missingSymbols": [
+            "packages/adapters/vue/src/instrument.ts#instrumentVueSfc"
+          ],
+          "missingContracts": [],
+          "missingTests": [],
+          "missingImports": []
+        },
+        {
+          "id": "M10-mcp-discovery-and-write-audit",
+          "rule": "mcp-and-audit",
+          "status": "ok",
+          "symbolRecallAt10": 0.6666666666666666,
+          "missingSymbols": [],
+          "missingContracts": [],
+          "missingTests": [
+            "packages/integrations/mcp/test/discovery.test.ts::discovers and verifies a healthy daemon strictly on 127.0.0.1 loopback"
+          ],
+          "missingImports": []
+        }
+      ]
+    }
+  }
+}

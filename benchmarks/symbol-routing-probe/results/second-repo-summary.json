@@ -1,0 +1,615 @@
+{
+  "schemaVersion": "pev-symbol-routing-probe/v1",
+  "meta": {
+    "schemaVersion": "pev-symbol-routing-probe/v1",
+    "tool": "benchmarks/symbol-routing-probe/evaluate.mjs",
+    "routerVersion": "symbol-routing-probe-router/2",
+    "repo": ".",
+    "sourceDigest": "9f90f622106c690efa690cf338e06eba6dfc8122ee5b1be416e4cb90885ebbba",
+    "queriesFile": "queries-second-repo.json",
+    "queriesSha256": "d08714367482cf2b26490b9bca4cfb11abdac2648c0298878a560679178539ee",
+    "queryCount": 16,
+    "primaryQueryCount": 10,
+    "adversarialQueryCount": 6,
+    "routerConstants": {
+      "minRuleScore": 3,
+      "ruleDominance": 1.25,
+      "maxTargetSymbols": 14,
+      "maxNonTargetSymbols": 20,
+      "primaryFileCap": 6,
+      "relatedFileCap": 2,
+      "relatedMinQueryScore": 6.5,
+      "primaryMinQueryScore": 4.5,
+      "primaryMinTotal": 5,
+      "relatedMinTotal": 7.5,
+      "hubReferrerThreshold": 25,
+      "maxTests": 10,
+      "maxImportedSymbols": 14
+    },
+    "tokenEstimator": {
+      "name": "ceil(utf8ByteLength / 4)",
+      "unit": "estimated tokens",
+      "warning": "Heuristic estimate only, NOT a tokenizer count; chars are JS UTF-16 code units. Chinese text would need a different estimator; all rendered text here is ASCII/English."
+    },
+    "runtime": {
+      "node": "v26.9.0",
+      "oxcParserVersion": "0.163.0",
+      "coreDist": {
+        "index": "packages/core/dist/index.js",
+        "indexSha256": "3db28ae52e3f80f8afdd90f60b36b16427b1ff1f885b759ac0df5cf3191ec224",
+        "importGraphSha256": "b587f4fffe97994be41060ee043de386832d1bc4cf71829922efe92b5c911c36"
+      }
+    },
+    "workerPilot": {
+      "status": "not_run",
+      "reason": "No worker/LLM calls were made. Completion rate, agent first-location accuracy and real LLM token usage are NOT measured; this probe reports static localization coverage/availability instead."
+    },
+    "staticMetricsOnly": true,
+    "limitations": [
+      "Self-authored 20-query set on one self-built 79-file repo; not held out, small n, same author as router.",
+      "Gold rules/files/contracts/tests derive from the same FeatureMap/OpenAPI/test files the router reads; these are fidelity-to-declared-map metrics, not independent ground truth.",
+      "Symbols are manually annotated as essential; a different annotator could choose a different must set.",
+      "Token figures are byte/4 estimates, not tokenizer counts; compression compares rendered text against plain full-file text.",
+      "No LLM/worker pilot: no completion rate, no first-location-by-agent, no downstream success measurement."
+    ]
+  },
+  "digest": {
+    "contextDigest": "cabe8e098be8aed45c3dc3fbaa6f56a85f1cc560d120a95293ee9b9c6c2fdedb",
+    "resultDigest": "383c36e1cbc9d9207d2469920a61537ddc0a96345ecc6dea8f973d0bd3177643"
+  },
+  "metrics": {
+    "primary": {
+      "count": 10,
+      "compression": {
+        "ruleFileBaseline": {
+          "totalBaselineEstTokens": 853716,
+          "totalSymbolEstTokens": 23793,
+          "weightedCompressionRatio": 35.881,
+          "weightedSavingsPct": 97.2,
+          "medianCompressionRatio": 31.2795,
+          "meanCompressionRatio": 32.1923,
+          "medianSavingsPct": 96.75,
+          "minRatio": 11.217,
+          "maxRatio": 60.701
+        },
+        "matchedFilesBaseline": {
+          "totalBaselineEstTokens": 516340,
+          "totalSymbolEstTokens": 23793,
+          "weightedCompressionRatio": 21.701,
+          "weightedSavingsPct": 95.4,
+          "medianCompressionRatio": 25.097,
+          "meanCompressionRatio": 20.4829,
+          "medianSavingsPct": 96,
+          "minRatio": 9.042,
+          "maxRatio": 26.393
+        }
+      },
+      "symbolRecall": {
+        "at5": 0.6167,
+        "at10": 0.7083,
+        "at20": 0.775
+      },
+      "contractRecallAt10": null,
+      "testRecallAt10": 0.875,
+      "importRecall": null,
+      "goldItemCoverage": 0.805,
+      "firstFileAt1Rate": 0.8,
+      "focusFileInTop3Rate": 1,
+      "focusFileRecallAt3": 0.85,
+      "focusFileRecallAt5": 0.8833,
+      "firstSymbolAt1Rate": 0.6,
+      "firstSymbolInTop3Rate": 0.9,
+      "noise": {
+        "symbolNoiseRatioMean": 0.6754,
+        "symbolNoiseRatioMedian": 0.725,
+        "mustPurityMean": 0.1154,
+        "focusSymbolShareMean": 0.3796,
+        "baselineGoldSpanShareMean": 0.0592,
+        "baselineNoiseProxyMean": 0.9408
+      },
+      "usableContextRate": 0.4,
+      "strictPassRate": 0.4,
+      "usableQueries": 4,
+      "strictPassQueries": 4
+    },
+    "adversarial": {
+      "count": 6,
+      "passed": 6,
+      "passRate": 1,
+      "byType": {
+        "same-name-file": {
+          "count": 2,
+          "passed": 2,
+          "passRate": 1
+        },
+        "test-only": {
+          "count": 1,
+          "passed": 1,
+          "passRate": 1
+        },
+        "not-found": {
+          "count": 2,
+          "passed": 2,
+          "passRate": 1
+        },
+        "disambiguated-same-name": {
+          "count": 1,
+          "passed": 1,
+          "passRate": 1
+        }
+      },
+      "failures": [],
+      "compressionOnIsolatedQueries": {
+        "totalBaselineEstTokens": 100868,
+        "totalSymbolEstTokens": 1046,
+        "weightedCompressionRatio": 96.432,
+        "weightedSavingsPct": 99,
+        "medianCompressionRatio": 96.432,
+        "meanCompressionRatio": 96.432,
+        "medianSavingsPct": 99,
+        "minRatio": 96.432,
+        "maxRatio": 96.432
+      }
+    },
+    "byTaskBucket": {
+      "layer-boundaries": {
+        "queries": [
+          "M01-layer-prod-zero-leak",
+          "M02-layer-vite-supervisor"
+        ],
+        "symbolRecallAt10Mean": 0.8333,
+        "firstSymbolInTop3Rate": 1
+      },
+      "anchor-utf16-patcher": {
+        "queries": [
+          "M03-anchor-utf16-crlf-drift",
+          "M04-anchor-tailwind-capability"
+        ],
+        "symbolRecallAt10Mean": 0.75,
+        "firstSymbolInTop3Rate": 1
+      },
+      "security-loopback-auth": {
+        "queries": [
+          "M05-security-loopback-dns-rebinding"
+        ],
+        "symbolRecallAt10Mean": 0.75,
+        "firstSymbolInTop3Rate": 1
+      },
+      "verifier-7-states": {
+        "queries": [
+          "M06-verifier-hmr-attribution",
+          "M07-verifier-crash-rescue"
+        ],
+        "symbolRecallAt10Mean": 0.5,
+        "firstSymbolInTop3Rate": 0.5
+      },
+      "rollback-and-permissions": {
+        "queries": [
+          "M08-rollback-worktree-permissions"
+        ],
+        "symbolRecallAt10Mean": 1,
+        "firstSymbolInTop3Rate": 1
+      },
+      "framework-adapters": {
+        "queries": [
+          "M09-adapters-vue-multi-root"
+        ],
+        "symbolRecallAt10Mean": 0.5,
+        "firstSymbolInTop3Rate": 1
+      },
+      "mcp-and-audit": {
+        "queries": [
+          "M10-mcp-discovery-and-write-audit"
+        ],
+        "symbolRecallAt10Mean": 0.6667,
+        "firstSymbolInTop3Rate": 1
+      }
+    }
+  },
+  "queryTable": [
+    {
+      "id": "M01-layer-prod-zero-leak",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "layer-boundaries",
+      "status": "ok",
+      "rule": "layer-boundaries",
+      "symbolCount": 16,
+      "symbolEstTokens": 1917,
+      "baselineRuleEstTokens": 55378,
+      "compressionRatio": 28.888,
+      "savingsPct": 96.5,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.875,
+      "mustSymbolRanks": [
+        1
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "M02-layer-vite-supervisor",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "layer-boundaries",
+      "status": "ok",
+      "rule": "layer-boundaries",
+      "symbolCount": 20,
+      "symbolEstTokens": 2367,
+      "baselineRuleEstTokens": 55378,
+      "compressionRatio": 23.396,
+      "savingsPct": 95.7,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 0.6666666666666666,
+      "symbolRecallAt10": 0.6666666666666666,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.55,
+      "mustSymbolRanks": [
+        2,
+        1,
+        18
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "M03-anchor-utf16-crlf-drift",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "anchor-utf16-patcher",
+      "status": "ok",
+      "rule": "anchor-utf16-patcher",
+      "symbolCount": 12,
+      "symbolEstTokens": 1406,
+      "baselineRuleEstTokens": 23746,
+      "compressionRatio": 16.889,
+      "savingsPct": 94.1,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0.5,
+      "symbolRecallAt10": 0.5,
+      "symbolRecallAt20": 0.5,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.6667,
+      "mustSymbolRanks": [
+        null,
+        null,
+        2,
+        3
+      ],
+      "missingSymbols": [
+        "packages/core/src/patcher/transaction-engine.ts#EditTransactionEngine",
+        "packages/core/src/patcher/transaction-engine.ts#EditTransactionEngine.apply"
+      ],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "M04-anchor-tailwind-capability",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "anchor-utf16-patcher",
+      "status": "ok",
+      "rule": "anchor-utf16-patcher",
+      "symbolCount": 16,
+      "symbolEstTokens": 2079,
+      "baselineRuleEstTokens": 23746,
+      "compressionRatio": 11.422,
+      "savingsPct": 91.2,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.8125,
+      "mustSymbolRanks": [
+        1,
+        2
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "M05-security-loopback-dns-rebinding",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "security-loopback-auth",
+      "status": "ok",
+      "rule": "security-loopback-auth",
+      "symbolCount": 20,
+      "symbolEstTokens": 2677,
+      "baselineRuleEstTokens": 100868,
+      "compressionRatio": 37.679,
+      "savingsPct": 97.3,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0.5,
+      "symbolRecallAt10": 0.75,
+      "symbolRecallAt20": 0.75,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.5,
+      "mustSymbolRanks": [
+        null,
+        6,
+        1,
+        4
+      ],
+      "missingSymbols": [
+        "packages/daemon/src/security.ts#isLoopbackAddress"
+      ],
+      "missingContracts": [],
+      "missingTests": [
+        "packages/daemon/test/security-negative.test.ts::enforces strict loopback remoteAddress validation and ignores X-Forwarded-* headers"
+      ],
+      "missingImports": []
+    },
+    {
+      "id": "M06-verifier-hmr-attribution",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "verifier-7-states",
+      "status": "ok",
+      "rule": "verifier-7-states",
+      "symbolCount": 20,
+      "symbolEstTokens": 3220,
+      "baselineRuleEstTokens": 195456,
+      "compressionRatio": 60.701,
+      "savingsPct": 98.4,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0,
+      "symbolRecallAt10": 0.3333333333333333,
+      "symbolRecallAt20": 0.3333333333333333,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": false,
+      "focusFileAt1": false,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.8,
+      "mustSymbolRanks": [
+        6,
+        null,
+        null
+      ],
+      "missingSymbols": [
+        "packages/core/src/verifier/change-verifier.ts#ChangeVerifier",
+        "packages/core/src/verifier/change-verifier.ts#ChangeVerifier.evaluate"
+      ],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "M07-verifier-crash-rescue",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "verifier-7-states",
+      "status": "ok",
+      "rule": "verifier-7-states",
+      "symbolCount": 20,
+      "symbolEstTokens": 3625,
+      "baselineRuleEstTokens": 195456,
+      "compressionRatio": 53.919,
+      "savingsPct": 98.1,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0.3333333333333333,
+      "symbolRecallAt10": 0.6666666666666666,
+      "symbolRecallAt20": 0.6666666666666666,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.75,
+      "mustSymbolRanks": [
+        1,
+        null,
+        6
+      ],
+      "missingSymbols": [
+        "packages/overlay/src/crash-rescue.ts#CrashRescueBar.mount"
+      ],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "M08-rollback-worktree-permissions",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "rollback-and-permissions",
+      "status": "ok",
+      "rule": "rollback-and-permissions",
+      "symbolCount": 20,
+      "symbolEstTokens": 1859,
+      "baselineRuleEstTokens": 20853,
+      "compressionRatio": 11.217,
+      "savingsPct": 91.1,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.3,
+      "mustSymbolRanks": [
+        5,
+        1,
+        3
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "M09-adapters-vue-multi-root",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "framework-adapters",
+      "status": "ok",
+      "rule": "framework-adapters",
+      "symbolCount": 20,
+      "symbolEstTokens": 2112,
+      "baselineRuleEstTokens": 71113,
+      "compressionRatio": 33.671,
+      "savingsPct": 97,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0.5,
+      "symbolRecallAt10": 0.5,
+      "symbolRecallAt20": 0.5,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": false,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.8,
+      "mustSymbolRanks": [
+        null,
+        3
+      ],
+      "missingSymbols": [
+        "packages/adapters/vue/src/instrument.ts#instrumentVueSfc"
+      ],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "M10-mcp-discovery-and-write-audit",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "mcp-and-audit",
+      "status": "ok",
+      "rule": "mcp-and-audit",
+      "symbolCount": 20,
+      "symbolEstTokens": 2531,
+      "baselineRuleEstTokens": 111722,
+      "compressionRatio": 44.141,
+      "savingsPct": 97.7,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0.6666666666666666,
+      "symbolRecallAt10": 0.6666666666666666,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.7,
+      "mustSymbolRanks": [
+        4,
+        2,
+        11
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [
+        "packages/integrations/mcp/test/discovery.test.ts::discovers and verifies a healthy daemon strictly on 127.0.0.1 loopback"
+      ],
+      "missingImports": []
+    },
+    {
+      "id": "MA01-ambiguous-bare-security",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "bucket": "ADV",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "MA02-ambiguous-bare-index",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "bucket": "ADV",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "MA03-test-only-security-negative",
+      "category": "adversarial",
+      "adversarialType": "test-only",
+      "bucket": "ADV",
+      "status": "test_only",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "MA04-nonexistent-graphql-server",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "bucket": "ADV",
+      "status": "not_found",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "MA05-oov-kubernetes-helm",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "bucket": "ADV",
+      "status": "not_found",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "MA06-path-qualified-vite-security",
+      "category": "adversarial",
+      "adversarialType": "disambiguated-same-name",
+      "bucket": "ADV",
+      "status": "ok",
+      "rule": "security-loopback-auth",
+      "symbolCount": 10,
+      "symbolEstTokens": 1046,
+      "baselineRuleEstTokens": 100868,
+      "compressionRatio": 96.432,
+      "savingsPct": 99,
+      "passed": true,
+      "failedChecks": []
+    }
+  ]
+}

@@ -1,0 +1,451 @@
+{
+  "schemaVersion": "pev-symbol-routing-queries/v1",
+  "repoLayout": "monorepo",
+  "purpose": "Second-repository generalization evaluation on the PEV monorepo itself ('.') using its real .agent/skill/feature-map.json (7 rules, directory-prefix entries, zero OpenAPI contracts, test_command verification). 16 queries: 10 primary natural-language queries with ZERO explicit symbol/class/function/file names covering all 7 rules + 6 adversarial queries.",
+  "goldMethod": {
+    "ruleAndFiles": "PEV monorepo .agent/skill/feature-map.json (7 declared rules with directory prefixes and invariant verification commands) + live Oxc AST of packages/**/src and packages/**/test.",
+    "symbols": "Real Oxc AST exported declarations/methods in the owning rule's source files.",
+    "tests": "Real Vitest test cases extracted by Oxc from packages/**/test and examples/**/test.",
+    "adversarial": "Fixed before running: ambiguous duplicate basenames (security.ts, index.ts), test-only file, nonexistent source path, out-of-vocabulary text, and path-qualified disambiguation."
+  },
+  "goldLimitations": [
+    "PEV monorepo FeatureMap declares 0 OpenAPI contracts and uses test_command verification strings instead of per-test testIds.",
+    "Static localization metrics only; no LLM/worker runs on the PEV monorepo."
+  ],
+  "queries": [
+    {
+      "id": "M01-layer-prod-zero-leak",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "layer-boundaries",
+      "title": "Production Vite build zero-leak isolation (no symbol or file names)",
+      "query": {
+        "kind": "text",
+        "input": "Where does the Vite plugin ensure production builds emit zero development instrumentation attributes or dev scripts so nothing leaks into release bundles?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "layer-boundaries",
+        "focusFiles": ["packages/vite/src/plugin.ts"],
+        "mustSymbols": [
+          { "file": "packages/vite/src/plugin.ts", "name": "pevVitePlugin" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "examples/react-vite-tw/test/prod-zero-leak.test.ts", "nameIncludes": "emits non-empty HTML, JS, and Tailwind CSS bundles with ZERO Point. Edit. Verify. development traces" }
+        ]
+      },
+      "goldBasis": "layer-boundaries prod-zero-leak invariant is enforced in packages/vite/src/plugin.ts (apply: 'serve') and verified by examples/react-vite-tw/test/prod-zero-leak.test.ts.",
+      "goldSources": ["feature-map:layer-boundaries", "Oxc-exports:packages/vite/src/plugin.ts", "public-test:examples/react-vite-tw/test/prod-zero-leak.test.ts"]
+    },
+    {
+      "id": "M02-layer-vite-supervisor",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "layer-boundaries",
+      "title": "Single managed Vite process supervisor lifecycle and port parsing",
+      "query": {
+        "kind": "text",
+        "input": "How does the single pev dev CLI supervisor spawn the managed Vite child process and parse its listening port from stdout?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "layer-boundaries",
+        "focusFiles": [
+          "packages/daemon/src/vite-supervisor.ts",
+          "packages/daemon/src/cli.ts"
+        ],
+        "mustSymbols": [
+          { "file": "packages/daemon/src/vite-supervisor.ts", "name": "ViteProcessSupervisor" },
+          { "file": "packages/daemon/src/vite-supervisor.ts", "name": "parseViteListeningPort" },
+          { "file": "packages/daemon/src/vite-supervisor.ts", "name": "resolveViteBinPath" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": []
+      },
+      "goldBasis": "layer-boundaries governs the single pev dev lifecycle implemented by ViteProcessSupervisor, parseViteListeningPort, and resolveViteBinPath.",
+      "goldSources": ["feature-map:layer-boundaries", "Oxc-exports:packages/daemon/src/vite-supervisor.ts"]
+    },
+    {
+      "id": "M03-anchor-utf16-crlf-drift",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "anchor-utf16-patcher",
+      "title": "UTF-16 range patch transactions on CRLF files with CJK and Emoji",
+      "query": {
+        "kind": "text",
+        "input": "Why could UTF-16 localized patch replacements drift on CRLF files containing CJK characters and Emoji, and where are byte-to-UTF-16 conversions and anchor relocation executed?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "anchor-utf16-patcher",
+        "focusFiles": [
+          "packages/core/src/patcher/transaction-engine.ts",
+          "packages/core/src/utils/hash.ts",
+          "packages/core/src/locator/anchor-guard.ts"
+        ],
+        "mustSymbols": [
+          { "file": "packages/core/src/patcher/transaction-engine.ts", "name": "EditTransactionEngine" },
+          { "file": "packages/core/src/patcher/transaction-engine.ts", "name": "EditTransactionEngine.apply" },
+          { "file": "packages/core/src/utils/hash.ts", "name": "utf8ByteOffsetToUtf16Index" },
+          { "file": "packages/core/src/locator/anchor-guard.ts", "name": "verifyOrRelocateAnchor" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "packages/core/test/utf16-and-path-guard.test.ts", "nameIncludes": "converts UTF-8 byte offsets accurately across ASCII, CJK, Emoji surrogate pairs, and CRLF" },
+          { "file": "packages/core/test/transaction-engine.test.ts", "nameIncludes": "applies minimal UTF-16 MagicString patch preserving CJK, Emoji, comments, and CRLF verbatim, then undoes cleanly" }
+        ]
+      },
+      "goldBasis": "anchor-utf16-patcher invariant utf16-crlf-cjk-zero-drift spans transaction-engine.ts, utils/hash.ts, and locator/anchor-guard.ts, verified by utf16-and-path-guard.test.ts and transaction-engine.test.ts.",
+      "goldSources": ["feature-map:anchor-utf16-patcher", "Oxc-exports:packages/core/src/patcher/transaction-engine.ts,packages/core/src/utils/hash.ts,packages/core/src/locator/anchor-guard.ts"]
+    },
+    {
+      "id": "M04-anchor-tailwind-capability",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "anchor-utf16-patcher",
+      "title": "Edit capability and Tailwind responsive boundary planning",
+      "query": {
+        "kind": "text",
+        "input": "Where does the edit planner evaluate Tailwind capability boundaries and build an edit plan from a localized source anchor?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "anchor-utf16-patcher",
+        "focusFiles": [
+          "packages/core/src/planner/capability.ts",
+          "packages/core/src/planner/edit-planner.ts"
+        ],
+        "mustSymbols": [
+          { "file": "packages/core/src/planner/capability.ts", "name": "evaluateEditCapability" },
+          { "file": "packages/core/src/planner/edit-planner.ts", "name": "createEditPlan" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": []
+      },
+      "goldBasis": "anchor-utf16-patcher owns packages/core/src/planner/ with evaluateEditCapability and createEditPlan.",
+      "goldSources": ["feature-map:anchor-utf16-patcher", "Oxc-exports:packages/core/src/planner/capability.ts,packages/core/src/planner/edit-planner.ts"]
+    },
+    {
+      "id": "M05-security-loopback-dns-rebinding",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "security-loopback-auth",
+      "title": "Loopback TCP enforcement, DNS rebinding rejection, and dual-channel auth",
+      "query": {
+        "kind": "text",
+        "input": "Where does the server reject non-loopback TCP connections, DNS rebinding Host headers, evil Origins, and cross-channel authentication credentials?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "security-loopback-auth",
+        "focusFiles": [
+          "packages/daemon/src/security.ts",
+          "packages/vite/src/security.ts"
+        ],
+        "mustSymbols": [
+          { "file": "packages/daemon/src/security.ts", "name": "isLoopbackAddress" },
+          { "file": "packages/daemon/src/security.ts", "name": "isLoopbackRequest" },
+          { "file": "packages/daemon/src/security.ts", "name": "isLoopbackHostHeader" },
+          { "file": "packages/daemon/src/security.ts", "name": "validateOriginHeader" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "packages/daemon/test/security-negative.test.ts", "nameIncludes": "enforces strict loopback remoteAddress validation and ignores X-Forwarded-* headers" },
+          { "file": "packages/vite/test/security.test.ts", "nameIncludes": "rejects DNS-rebinding hosts, invalid ports, subdomains, and malformed values" }
+        ]
+      },
+      "goldBasis": "security-loopback-auth enforces loopback remoteAddress, Host header DNS rebinding protection, and Origin validation across daemon and vite security modules.",
+      "goldSources": ["feature-map:security-loopback-auth", "Oxc-exports:packages/daemon/src/security.ts,packages/vite/src/security.ts"]
+    },
+    {
+      "id": "M06-verifier-hmr-attribution",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "verifier-7-states",
+      "title": "Preventing unrelated HMR updates from falsely confirming verification passed",
+      "query": {
+        "kind": "text",
+        "input": "How are unrelated hot module replacement updates prevented from falsely confirming verification passed for an active change, and where are expected files attributed against the baseline?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "verifier-7-states",
+        "focusFiles": [
+          "packages/core/src/verifier/hmr-attribution.ts",
+          "packages/core/src/verifier/change-verifier.ts"
+        ],
+        "mustSymbols": [
+          { "file": "packages/core/src/verifier/hmr-attribution.ts", "name": "evaluateHmrFileAttribution" },
+          { "file": "packages/core/src/verifier/change-verifier.ts", "name": "ChangeVerifier" },
+          { "file": "packages/core/src/verifier/change-verifier.ts", "name": "ChangeVerifier.evaluate" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "packages/core/test/verifier/change-verifier-hmr-attribution.test.ts", "nameIncludes": "refuses to mark checks_passed or attribute errors when appliedFiles does not overlap baseline.expectedFiles" }
+        ]
+      },
+      "goldBasis": "verifier-7-states invariant hmr-expected-files-attribution is implemented in hmr-attribution.ts and change-verifier.ts.",
+      "goldSources": ["feature-map:verifier-7-states", "Oxc-exports:packages/core/src/verifier/hmr-attribution.ts,packages/core/src/verifier/change-verifier.ts"]
+    },
+    {
+      "id": "M07-verifier-crash-rescue",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "verifier-7-states",
+      "title": "Top-layer crash rescue UI surviving body wipe and triggering undo",
+      "query": {
+        "kind": "text",
+        "input": "When a compile error wipes the page body during verification, where does the top-layer crash rescue bar mount outside the body and trigger an undo?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "verifier-7-states",
+        "focusFiles": ["packages/overlay/src/crash-rescue.ts"],
+        "mustSymbols": [
+          { "file": "packages/overlay/src/crash-rescue.ts", "name": "CrashRescueBar" },
+          { "file": "packages/overlay/src/crash-rescue.ts", "name": "CrashRescueBar.mount" },
+          { "file": "packages/overlay/src/crash-rescue.ts", "name": "CrashRescueBar.triggerUndo" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "packages/overlay/test/crash-rescue.test.ts", "nameIncludes": "mounts as a direct sibling of <body> on <html> with popover='manual' and survives document.body.innerHTML = ''" }
+        ]
+      },
+      "goldBasis": "verifier-7-states includes packages/overlay/src/crash-rescue.ts implementing Top-Layer Crash Rescue and L1 Undo trigger.",
+      "goldSources": ["feature-map:verifier-7-states", "Oxc-exports:packages/overlay/src/crash-rescue.ts", "public-test:packages/overlay/test/crash-rescue.test.ts"]
+    },
+    {
+      "id": "M08-rollback-worktree-permissions",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "rollback-and-permissions",
+      "title": "Dual-author worktree isolation and 3-layer permission claim honesty",
+      "query": {
+        "kind": "text",
+        "input": "How does concurrent dual-author rollback protect user edits using Git worktree isolation and honestly validate three-layer permission claims before running an agent?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "rollback-and-permissions",
+        "focusFiles": [
+          "packages/core/src/journal/worktree-isolation.ts",
+          "packages/integrations/agent-runner/src/permissions.ts",
+          "packages/integrations/agent-runner/src/worktree-backend.ts"
+        ],
+        "mustSymbols": [
+          { "file": "packages/core/src/journal/worktree-isolation.ts", "name": "GitWorktreeIsolator" },
+          { "file": "packages/integrations/agent-runner/src/permissions.ts", "name": "validatePermissionClaim" },
+          { "file": "packages/integrations/agent-runner/src/worktree-backend.ts", "name": "WorktreeIsolatedAgentBackend" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "packages/core/test/dual-author-isolation-probe.test.ts", "nameIncludes": "isolates concurrent Agent edits (A -> B -> D) in an L3 Git worktree while preserving User edit C in main workspace untouched" },
+          { "file": "packages/integrations/agent-runner/test/agent-runner.test.ts", "nameIncludes": "enforces Section 6 honesty rules across all three permission layers" }
+        ]
+      },
+      "goldBasis": "rollback-and-permissions governs L3 Git worktree isolation and 3-layer permission claim validation across core/journal and agent-runner.",
+      "goldSources": ["feature-map:rollback-and-permissions", "Oxc-exports:packages/core/src/journal/worktree-isolation.ts,packages/integrations/agent-runner/src/permissions.ts"]
+    },
+    {
+      "id": "M09-adapters-vue-multi-root",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "framework-adapters",
+      "title": "Vue 3 native-HTML-only instrumentation without multi-root warnings",
+      "query": {
+        "kind": "text",
+        "input": "Where does the Vue instrumentation inject location attributes only on native HTML tags while avoiding attribute warnings on multi-root components?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "framework-adapters",
+        "focusFiles": ["packages/adapters/vue/src/instrument.ts"],
+        "mustSymbols": [
+          { "file": "packages/adapters/vue/src/instrument.ts", "name": "instrumentVueSfc" },
+          { "file": "packages/adapters/vue/src/instrument.ts", "name": "collectVueNativeElements" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "packages/adapters/vue/test/instrument.test.ts", "nameIncludes": "instruments multi-root SFCs and native children while never touching custom components or Vue built-ins" }
+        ]
+      },
+      "goldBasis": "framework-adapters invariant native-html-only-zero-vue-warnings maps directly to packages/adapters/vue/src/instrument.ts and its Vitest suite.",
+      "goldSources": ["feature-map:framework-adapters", "Oxc-exports:packages/adapters/vue/src/instrument.ts", "public-test:packages/adapters/vue/test/instrument.test.ts"]
+    },
+    {
+      "id": "M10-mcp-discovery-and-write-audit",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "mcp-and-audit",
+      "title": "Read-only MCP daemon discovery, feature context routing, and post-hoc write audit",
+      "query": {
+        "kind": "text",
+        "input": "Where does the read-only MCP bridge discover the running daemon, resolve feature skill context with quotas, and perform post-hoc workspace write auditing?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "mcp-and-audit",
+        "focusFiles": [
+          "packages/integrations/mcp/src/discovery.ts",
+          "packages/daemon/src/context-router.ts",
+          "packages/core/src/journal/write-audit.ts"
+        ],
+        "mustSymbols": [
+          { "file": "packages/integrations/mcp/src/discovery.ts", "name": "discoverRunningDaemon" },
+          { "file": "packages/daemon/src/context-router.ts", "name": "resolveFeatureContext" },
+          { "file": "packages/core/src/journal/write-audit.ts", "name": "auditWorkspaceChanges" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "packages/integrations/mcp/test/discovery.test.ts", "nameIncludes": "discovers and verifies a healthy daemon strictly on 127.0.0.1 loopback" },
+          { "file": "packages/core/test/workspace-snapshot-and-audit.test.ts", "nameIncludes": "passes cleanly for valid in-scope edits with unchanged legacy escapes and always includes post-hoc disclaimer" }
+        ]
+      },
+      "goldBasis": "mcp-and-audit spans MCP daemon discovery, ContextRouter feature context resolution, and post-hoc workspace write auditing.",
+      "goldSources": ["feature-map:mcp-and-audit", "Oxc-exports:packages/integrations/mcp/src/discovery.ts,packages/daemon/src/context-router.ts,packages/core/src/journal/write-audit.ts"]
+    },
+    {
+      "id": "MA01-ambiguous-bare-security",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "taskBucket": "ADV",
+      "title": "Bare security.ts exists in both daemon and vite packages",
+      "query": {
+        "kind": "file",
+        "input": "security.ts"
+      },
+      "gold": {
+        "expectedStatus": "ambiguous",
+        "expectedCandidateFiles": [
+          "packages/daemon/src/security.ts",
+          "packages/vite/src/security.ts"
+        ],
+        "expectedCandidateRules": ["security-loopback-auth"]
+      },
+      "goldBasis": "Both packages/daemon/src/security.ts and packages/vite/src/security.ts share the basename security.ts; bare filename must return ambiguous.",
+      "goldSources": ["monorepo-file-listing:packages/*/src/security.ts"]
+    },
+    {
+      "id": "MA02-ambiguous-bare-index",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "taskBucket": "ADV",
+      "title": "Bare index.ts exists across nine monorepo packages",
+      "query": {
+        "kind": "file",
+        "input": "index.ts"
+      },
+      "gold": {
+        "expectedStatus": "ambiguous",
+        "expectedCandidateFiles": [
+          "packages/adapters/react/src/index.ts",
+          "packages/adapters/vue/src/index.ts",
+          "packages/core/src/index.ts",
+          "packages/daemon/src/index.ts",
+          "packages/integrations/agent-runner/src/index.ts",
+          "packages/integrations/mcp/src/index.ts",
+          "packages/overlay/src/index.ts",
+          "packages/protocol/src/index.ts",
+          "packages/vite/src/index.ts"
+        ]
+      },
+      "goldBasis": "Nine packages declare src/index.ts; bare index.ts must return ambiguous listing all nine files without choosing one.",
+      "goldSources": ["monorepo-file-listing:packages/**/src/index.ts"]
+    },
+    {
+      "id": "MA03-test-only-security-negative",
+      "category": "adversarial",
+      "adversarialType": "test-only",
+      "taskBucket": "ADV",
+      "title": "Test-only daemon security negative test file",
+      "query": {
+        "kind": "file",
+        "input": "packages/daemon/test/security-negative.test.ts"
+      },
+      "gold": {
+        "expectedStatus": "test_only",
+        "expectedTargetFile": "packages/daemon/test/security-negative.test.ts",
+        "expectedOwnerRule": "security-loopback-auth",
+        "mustTests": [
+          { "file": "packages/daemon/test/security-negative.test.ts", "nameIncludes": "enforces strict loopback remoteAddress validation and ignores X-Forwarded-* headers" }
+        ]
+      },
+      "goldBasis": "Querying a monorepo test file must return test_only with owner hint security-loopback-auth, its own test cases, and zero production symbols.",
+      "goldSources": ["feature-map:security-loopback-auth", "Oxc-test-calls:packages/daemon/test/security-negative.test.ts"]
+    },
+    {
+      "id": "MA04-nonexistent-graphql-server",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "taskBucket": "ADV",
+      "title": "Nonexistent packages/daemon/src/graphql-server.ts",
+      "query": {
+        "kind": "file",
+        "input": "packages/daemon/src/graphql-server.ts"
+      },
+      "gold": {
+        "expectedStatus": "not_found"
+      },
+      "goldBasis": "No graphql-server.ts exists in the PEV monorepo; must return not_found with empty context.",
+      "goldSources": ["monorepo-file-listing"]
+    },
+    {
+      "id": "MA05-oov-kubernetes-helm",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "taskBucket": "ADV",
+      "title": "Out-of-vocabulary query (Kubernetes Helm ingress controller)",
+      "query": {
+        "kind": "text",
+        "input": "configure Kubernetes Helm ingress controller autoscaling"
+      },
+      "gold": {
+        "expectedStatus": "not_found"
+      },
+      "goldBasis": "Kubernetes/Helm/ingress/autoscaling do not appear in any PEV FeatureMap rule; must return not_found.",
+      "goldSources": ["manual:out-of-vocabulary"]
+    },
+    {
+      "id": "MA06-path-qualified-vite-security",
+      "category": "adversarial",
+      "adversarialType": "disambiguated-same-name",
+      "taskBucket": "ADV",
+      "title": "Path-qualified packages/vite/src/security.ts disambiguates from daemon security.ts",
+      "query": {
+        "kind": "file",
+        "input": "packages/vite/src/security.ts"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "security-loopback-auth",
+        "focusFiles": ["packages/vite/src/security.ts"],
+        "mustSymbols": [
+          { "file": "packages/vite/src/security.ts", "name": "isLoopbackAddress" },
+          { "file": "packages/vite/src/security.ts", "name": "isLoopbackHostHeader" },
+          { "file": "packages/vite/src/security.ts", "name": "assertLoopbackRequest" }
+        ],
+        "mustTests": [
+          { "file": "packages/vite/test/security.test.ts", "nameIncludes": "rejects DNS-rebinding hosts, invalid ports, subdomains, and malformed values" }
+        ],
+        "forbidden": {
+          "rules": ["framework-adapters", "anchor-utf16-patcher", "rollback-and-permissions"],
+          "filePrefixes": ["packages/adapters/", "packages/integrations/"],
+          "testPathPrefixes": ["packages/adapters/", "packages/integrations/"]
+        }
+      },
+      "goldBasis": "Path-qualifying packages/vite/src/security.ts resolves cleanly to security-loopback-auth without leaking unrelated packages.",
+      "goldSources": ["feature-map:security-loopback-auth", "Oxc-exports:packages/vite/src/security.ts", "public-test:packages/vite/test/security.test.ts"]
+    }
+  ]
+}

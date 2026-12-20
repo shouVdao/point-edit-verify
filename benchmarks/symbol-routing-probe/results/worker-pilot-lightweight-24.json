@@ -1,0 +1,1371 @@
+{
+  "schemaVersion": "pev-symbol-routing-worker-pilot-summary/v1",
+  "generatedAt": "2026-12-20T22:19:18.256Z",
+  "runsDir": "C:\\Users\\33434\\AppData\\Local\\Temp\\pev-m2-5-worker-pilot-20261220\\lightweight",
+  "totalDiscoveredRuns": 24,
+  "validRuns": 24,
+  "excludedInfraRuns": 0,
+  "pairedTaskCount": 6,
+  "models": [
+    "deepseek-v4.1-flash-1214"
+  ],
+  "armA_file_baseline": {
+    "count": 12,
+    "initialContextEstTokens": {
+      "mean": 12833.5,
+      "median": 13343,
+      "total": 154002
+    },
+    "apiTokens": {
+      "promptMean": 1834210.17,
+      "promptTotal": 22010522,
+      "cachedMean": 1323406.22,
+      "cachedTotal": 11910656,
+      "uncachedMean": 57127.67,
+      "completionMean": 18857.08,
+      "completionTotal": 226285,
+      "totalMean": 1853067.25,
+      "totalMedian": 1621978.5,
+      "totalSum": 22236807,
+      "usageCompleteRate": 0
+    },
+    "tools": {
+      "readFileMean": 15,
+      "searchTextMean": 1.42,
+      "listFilesMean": 3.08,
+      "totalCallsMean": 47.17,
+      "totalCallsMedian": 44,
+      "uniqueFilesReadMean": 13.75,
+      "filesReadInBriefMean": 0.67,
+      "filesReadOutsideBriefMean": 13.08
+    },
+    "fla": {
+      "eligibleCount": 8,
+      "hitRate": 0.5,
+      "toolIndexMean": 7.75,
+      "toolIndexMedian": 7,
+      "timeToFlaMsMean": 12975.88
+    },
+    "oracle": {
+      "taskSuccessCount": 10,
+      "taskSuccessRate": 0.8333,
+      "productFalsePassCount": 2,
+      "productFalsePassRate": 0.1667,
+      "scopeViolationsTotal": 2,
+      "integrityViolationsCount": 0
+    },
+    "wallTimeMs": {
+      "mean": 212849.75,
+      "median": 169617
+    }
+  },
+  "armB_symbol_routed": {
+    "count": 12,
+    "initialContextEstTokens": {
+      "mean": 2545.17,
+      "median": 2851,
+      "total": 30542
+    },
+    "apiTokens": {
+      "promptMean": 1878558.83,
+      "promptTotal": 22542706,
+      "cachedMean": 1707804.44,
+      "cachedTotal": 15370240,
+      "uncachedMean": 71127.33,
+      "completionMean": 18147,
+      "completionTotal": 217764,
+      "totalMean": 1896705.83,
+      "totalMedian": 1930932,
+      "totalSum": 22760470,
+      "usageCompleteRate": 0
+    },
+    "tools": {
+      "readFileMean": 21.08,
+      "searchTextMean": 2.5,
+      "listFilesMean": 1.58,
+      "totalCallsMean": 54.17,
+      "totalCallsMedian": 56.5,
+      "uniqueFilesReadMean": 19.58,
+      "filesReadInBriefMean": 8.17,
+      "filesReadOutsideBriefMean": 11.42
+    },
+    "fla": {
+      "eligibleCount": 8,
+      "hitRate": 0.75,
+      "toolIndexMean": 3.5,
+      "toolIndexMedian": 3.5,
+      "timeToFlaMsMean": 3125.63
+    },
+    "oracle": {
+      "taskSuccessCount": 10,
+      "taskSuccessRate": 0.8333,
+      "productFalsePassCount": 2,
+      "productFalsePassRate": 0.1667,
+      "scopeViolationsTotal": 2,
+      "integrityViolationsCount": 0
+    },
+    "wallTimeMs": {
+      "mean": 213920.25,
+      "median": 211886.5
+    }
+  },
+  "deltas_B_vs_A": {
+    "initialContextSavingsPct": 80.2,
+    "realPromptTokenSavingsPct": -2.4,
+    "realCompletionTokenSavingsPct": 3.8,
+    "realTotalTokenSavingsPct": -2.4,
+    "readFileCallsDeltaMean": 6.08,
+    "searchTextCallsDeltaMean": 1.08,
+    "totalToolCallsDeltaMean": 7,
+    "flaHitRateDelta": 0.25,
+    "taskSuccessRateDelta": 0,
+    "productFalsePassDelta": 0,
+    "wallTimeMeanDeltaPct": 0.5
+  },
+  "verdict": {
+    "decision": "do_not_adopt",
+    "reasons": [
+      "Arm B did not save real API total tokens vs Arm A (-2.4% savings; multi-turn read_file follow-ups erased upfront savings)."
+    ]
+  },
+  "perTask": {
+    "T1": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 13343,
+          "median": 13343,
+          "total": 26686
+        },
+        "apiTokens": {
+          "promptMean": 922095,
+          "promptTotal": 1844190,
+          "cachedMean": 881664,
+          "cachedTotal": 1763328,
+          "uncachedMean": 40431,
+          "completionMean": 8375.5,
+          "completionTotal": 16751,
+          "totalMean": 930470.5,
+          "totalMedian": 930470.5,
+          "totalSum": 1860941,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 8,
+          "searchTextMean": 4,
+          "listFilesMean": 3.5,
+          "totalCallsMean": 39.5,
+          "totalCallsMedian": 39.5,
+          "uniqueFilesReadMean": 8,
+          "filesReadInBriefMean": 1,
+          "filesReadOutsideBriefMean": 7
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 11,
+          "toolIndexMedian": 11,
+          "timeToFlaMsMean": 24813.5
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 147596.5,
+          "median": 147596.5
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 625,
+          "median": 625,
+          "total": 1250
+        },
+        "apiTokens": {
+          "promptMean": 698713.5,
+          "promptTotal": 1397427,
+          "cachedMean": 312832,
+          "cachedTotal": 312832,
+          "uncachedMean": 26855,
+          "completionMean": 8027,
+          "completionTotal": 16054,
+          "totalMean": 706740.5,
+          "totalMedian": 706740.5,
+          "totalSum": 1413481,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 9.5,
+          "searchTextMean": 4.5,
+          "listFilesMean": 1.5,
+          "totalCallsMean": 39,
+          "totalCallsMedian": 39,
+          "uniqueFilesReadMean": 8.5,
+          "filesReadInBriefMean": 2,
+          "filesReadOutsideBriefMean": 6.5
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 3,
+          "toolIndexMedian": 3,
+          "timeToFlaMsMean": 3936
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 136121.5,
+          "median": 136121.5
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 95.3,
+        "realPromptTokenSavingsPct": 24.2,
+        "realTotalTokenSavingsPct": 24,
+        "readFileDelta": 1.5,
+        "totalToolsDelta": -0.5,
+        "wallTimeDeltaPct": -7.8
+      }
+    },
+    "T2": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 13343,
+          "median": 13343,
+          "total": 26686
+        },
+        "apiTokens": {
+          "promptMean": 1073660.5,
+          "promptTotal": 2147321,
+          "cachedMean": 1023744,
+          "cachedTotal": 2047488,
+          "uncachedMean": 49916.5,
+          "completionMean": 12479.5,
+          "completionTotal": 24959,
+          "totalMean": 1086140,
+          "totalMedian": 1086140,
+          "totalSum": 2172280,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 12.5,
+          "searchTextMean": 1,
+          "listFilesMean": 2.5,
+          "totalCallsMean": 35.5,
+          "totalCallsMedian": 35.5,
+          "uniqueFilesReadMean": 10.5,
+          "filesReadInBriefMean": 0,
+          "filesReadOutsideBriefMean": 10.5
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 4,
+          "toolIndexMedian": 4,
+          "timeToFlaMsMean": 4365
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 153346,
+          "median": 153346
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 2807,
+          "median": 2807,
+          "total": 5614
+        },
+        "apiTokens": {
+          "promptMean": 1240439.5,
+          "promptTotal": 2480879,
+          "cachedMean": 1180416,
+          "cachedTotal": 2360832,
+          "uncachedMean": 60023.5,
+          "completionMean": 19199,
+          "completionTotal": 38398,
+          "totalMean": 1259638.5,
+          "totalMedian": 1259638.5,
+          "totalSum": 2519277,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 19,
+          "searchTextMean": 4,
+          "listFilesMean": 1.5,
+          "totalCallsMean": 48.5,
+          "totalCallsMedian": 48.5,
+          "uniqueFilesReadMean": 18.5,
+          "filesReadInBriefMean": 6.5,
+          "filesReadOutsideBriefMean": 12
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 0,
+          "toolIndexMean": 4,
+          "toolIndexMedian": 4,
+          "timeToFlaMsMean": 2668
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 181726,
+          "median": 181726
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 79,
+        "realPromptTokenSavingsPct": -15.5,
+        "realTotalTokenSavingsPct": -16,
+        "readFileDelta": 6.5,
+        "totalToolsDelta": 13,
+        "wallTimeDeltaPct": 18.5
+      }
+    },
+    "T3": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 13343,
+          "median": 13343,
+          "total": 26686
+        },
+        "apiTokens": {
+          "promptMean": 2381037.5,
+          "promptTotal": 4762075,
+          "cachedMean": 1754624,
+          "cachedTotal": 1754624,
+          "uncachedMean": 59961,
+          "completionMean": 25378,
+          "completionTotal": 50756,
+          "totalMean": 2406415.5,
+          "totalMedian": 2406415.5,
+          "totalSum": 4812831,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 19,
+          "searchTextMean": 0,
+          "listFilesMean": 4.5,
+          "totalCallsMean": 56.5,
+          "totalCallsMedian": 56.5,
+          "uniqueFilesReadMean": 18.5,
+          "filesReadInBriefMean": 1,
+          "filesReadOutsideBriefMean": 17.5
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 0,
+          "toolIndexMean": 13,
+          "toolIndexMedian": 13,
+          "timeToFlaMsMean": 18022
+        },
+        "oracle": {
+          "taskSuccessCount": 0,
+          "taskSuccessRate": 0,
+          "productFalsePassCount": 2,
+          "productFalsePassRate": 1,
+          "scopeViolationsTotal": 2,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 266383.5,
+          "median": 266383.5
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 2934,
+          "median": 2934,
+          "total": 5868
+        },
+        "apiTokens": {
+          "promptMean": 2509589,
+          "promptTotal": 5019178,
+          "cachedMean": 2417920,
+          "cachedTotal": 4835840,
+          "uncachedMean": 91669,
+          "completionMean": 21853.5,
+          "completionTotal": 43707,
+          "totalMean": 2531442.5,
+          "totalMedian": 2531442.5,
+          "totalSum": 5062885,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 28.5,
+          "searchTextMean": 2,
+          "listFilesMean": 1,
+          "totalCallsMean": 63,
+          "totalCallsMedian": 63,
+          "uniqueFilesReadMean": 26,
+          "filesReadInBriefMean": 12,
+          "filesReadOutsideBriefMean": 14
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 3.5,
+          "toolIndexMedian": 3.5,
+          "timeToFlaMsMean": 2944
+        },
+        "oracle": {
+          "taskSuccessCount": 0,
+          "taskSuccessRate": 0,
+          "productFalsePassCount": 2,
+          "productFalsePassRate": 1,
+          "scopeViolationsTotal": 2,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 234312,
+          "median": 234312
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 78,
+        "realPromptTokenSavingsPct": -5.4,
+        "realTotalTokenSavingsPct": -5.2,
+        "readFileDelta": 9.5,
+        "totalToolsDelta": 6.5,
+        "wallTimeDeltaPct": -12
+      }
+    },
+    "T4": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 9112,
+          "median": 9112,
+          "total": 18224
+        },
+        "apiTokens": {
+          "promptMean": 897177,
+          "promptTotal": 1794354,
+          "cachedMean": 839680,
+          "cachedTotal": 1679360,
+          "uncachedMean": 57497,
+          "completionMean": 12836,
+          "completionTotal": 25672,
+          "totalMean": 910013,
+          "totalMedian": 910013,
+          "totalSum": 1820026,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 7.5,
+          "searchTextMean": 0.5,
+          "listFilesMean": 2.5,
+          "totalCallsMean": 35.5,
+          "totalCallsMedian": 35.5,
+          "uniqueFilesReadMean": 6,
+          "filesReadInBriefMean": 0,
+          "filesReadOutsideBriefMean": 6
+        },
+        "fla": {
+          "eligibleCount": 0,
+          "hitRate": null,
+          "toolIndexMean": null,
+          "toolIndexMedian": null,
+          "timeToFlaMsMean": null
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 123202.5,
+          "median": 123202.5
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 2270,
+          "median": 2270,
+          "total": 4540
+        },
+        "apiTokens": {
+          "promptMean": 980177.5,
+          "promptTotal": 1960355,
+          "cachedMean": 925184,
+          "cachedTotal": 1850368,
+          "uncachedMean": 54993.5,
+          "completionMean": 10055.5,
+          "completionTotal": 20111,
+          "totalMean": 990233,
+          "totalMedian": 990233,
+          "totalSum": 1980466,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 10.5,
+          "searchTextMean": 1,
+          "listFilesMean": 2,
+          "totalCallsMean": 41,
+          "totalCallsMedian": 41,
+          "uniqueFilesReadMean": 10,
+          "filesReadInBriefMean": 4,
+          "filesReadOutsideBriefMean": 6
+        },
+        "fla": {
+          "eligibleCount": 0,
+          "hitRate": null,
+          "toolIndexMean": null,
+          "toolIndexMedian": null,
+          "timeToFlaMsMean": null
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 117092.5,
+          "median": 117092.5
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 75.1,
+        "realPromptTokenSavingsPct": -9.3,
+        "realTotalTokenSavingsPct": -8.8,
+        "readFileDelta": 3,
+        "totalToolsDelta": 5.5,
+        "wallTimeDeltaPct": -5
+      }
+    },
+    "T5": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 13203,
+          "median": 13203,
+          "total": 26406
+        },
+        "apiTokens": {
+          "promptMean": 2864161,
+          "promptTotal": 5728322,
+          "cachedMean": 2106368,
+          "cachedTotal": 2106368,
+          "uncachedMean": 75566,
+          "completionMean": 27173,
+          "completionTotal": 54346,
+          "totalMean": 2891334,
+          "totalMedian": 2891334,
+          "totalSum": 5782668,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 20.5,
+          "searchTextMean": 1.5,
+          "listFilesMean": 3,
+          "totalCallsMean": 58,
+          "totalCallsMedian": 58,
+          "uniqueFilesReadMean": 18.5,
+          "filesReadInBriefMean": 1,
+          "filesReadOutsideBriefMean": 17.5
+        },
+        "fla": {
+          "eligibleCount": 0,
+          "hitRate": null,
+          "toolIndexMean": null,
+          "toolIndexMedian": null,
+          "timeToFlaMsMean": null
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 300586,
+          "median": 300586
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 2895,
+          "median": 2895,
+          "total": 5790
+        },
+        "apiTokens": {
+          "promptMean": 2717527,
+          "promptTotal": 5435054,
+          "cachedMean": 2445824,
+          "cachedTotal": 2445824,
+          "uncachedMean": 87456,
+          "completionMean": 22604,
+          "completionTotal": 45208,
+          "totalMean": 2740131,
+          "totalMedian": 2740131,
+          "totalSum": 5480262,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 23.5,
+          "searchTextMean": 2,
+          "listFilesMean": 2,
+          "totalCallsMean": 66,
+          "totalCallsMedian": 66,
+          "uniqueFilesReadMean": 22,
+          "filesReadInBriefMean": 12,
+          "filesReadOutsideBriefMean": 10
+        },
+        "fla": {
+          "eligibleCount": 0,
+          "hitRate": null,
+          "toolIndexMean": null,
+          "toolIndexMedian": null,
+          "timeToFlaMsMean": null
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 317119,
+          "median": 317119
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 78.1,
+        "realPromptTokenSavingsPct": 5.1,
+        "realTotalTokenSavingsPct": 5.2,
+        "readFileDelta": 3,
+        "totalToolsDelta": 8,
+        "wallTimeDeltaPct": 5.5
+      }
+    },
+    "T6": {
+      "armA": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 14657,
+          "median": 14657,
+          "total": 29314
+        },
+        "apiTokens": {
+          "promptMean": 2867130,
+          "promptTotal": 5734260,
+          "cachedMean": 2559488,
+          "cachedTotal": 2559488,
+          "uncachedMean": 82933,
+          "completionMean": 26900.5,
+          "completionTotal": 53801,
+          "totalMean": 2894030.5,
+          "totalMedian": 2894030.5,
+          "totalSum": 5788061,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 22.5,
+          "searchTextMean": 1.5,
+          "listFilesMean": 2.5,
+          "totalCallsMean": 58,
+          "totalCallsMedian": 58,
+          "uniqueFilesReadMean": 21,
+          "filesReadInBriefMean": 1,
+          "filesReadOutsideBriefMean": 20
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 0,
+          "toolIndexMean": 3,
+          "toolIndexMedian": 3,
+          "timeToFlaMsMean": 4703
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 285984,
+          "median": 285984
+        }
+      },
+      "armB": {
+        "count": 2,
+        "initialContextEstTokens": {
+          "mean": 3740,
+          "median": 3740,
+          "total": 7480
+        },
+        "apiTokens": {
+          "promptMean": 3124906.5,
+          "promptTotal": 6249813,
+          "cachedMean": 3564544,
+          "cachedTotal": 3564544,
+          "uncachedMean": 112463,
+          "completionMean": 27143,
+          "completionTotal": 54286,
+          "totalMean": 3152049.5,
+          "totalMedian": 3152049.5,
+          "totalSum": 6304099,
+          "usageCompleteRate": 0
+        },
+        "tools": {
+          "readFileMean": 35.5,
+          "searchTextMean": 1.5,
+          "listFilesMean": 1.5,
+          "totalCallsMean": 67.5,
+          "totalCallsMedian": 67.5,
+          "uniqueFilesReadMean": 32.5,
+          "filesReadInBriefMean": 12.5,
+          "filesReadOutsideBriefMean": 20
+        },
+        "fla": {
+          "eligibleCount": 2,
+          "hitRate": 1,
+          "toolIndexMean": 3.5,
+          "toolIndexMedian": 3.5,
+          "timeToFlaMsMean": 2954.5
+        },
+        "oracle": {
+          "taskSuccessCount": 2,
+          "taskSuccessRate": 1,
+          "productFalsePassCount": 0,
+          "productFalsePassRate": 0,
+          "scopeViolationsTotal": 0,
+          "integrityViolationsCount": 0
+        },
+        "wallTimeMs": {
+          "mean": 297150.5,
+          "median": 297150.5
+        }
+      },
+      "deltas": {
+        "initialBriefSavingsPct": 74.5,
+        "realPromptTokenSavingsPct": -9,
+        "realTotalTokenSavingsPct": -8.9,
+        "readFileDelta": 13,
+        "totalToolsDelta": 9.5,
+        "wallTimeDeltaPct": 3.9
+      }
+    }
+  },
+  "runs": [
+    {
+      "runId": "T1-A-r01",
+      "taskId": "T1",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 962973,
+      "cachedTokens": 916480,
+      "completionTokens": 8014,
+      "totalTokens": 970987,
+      "readFileCalls": 8,
+      "searchTextCalls": 3,
+      "totalToolCalls": 42,
+      "filesReadInBrief": 1,
+      "filesReadOutsideBrief": 7,
+      "flaHit": true,
+      "flaToolIndex": 10,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 130529
+    },
+    {
+      "runId": "T1-A-r02",
+      "taskId": "T1",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 881217,
+      "cachedTokens": 846848,
+      "completionTokens": 8737,
+      "totalTokens": 889954,
+      "readFileCalls": 8,
+      "searchTextCalls": 5,
+      "totalToolCalls": 37,
+      "filesReadInBrief": 1,
+      "filesReadOutsideBrief": 7,
+      "flaHit": true,
+      "flaToolIndex": 12,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 164664
+    },
+    {
+      "runId": "T1-B-r01",
+      "taskId": "T1",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 625,
+      "promptTokens": 1057740,
+      "cachedTokens": null,
+      "completionTokens": 10008,
+      "totalTokens": 1067748,
+      "readFileCalls": 10,
+      "searchTextCalls": 6,
+      "totalToolCalls": 49,
+      "filesReadInBrief": 2,
+      "filesReadOutsideBrief": 7,
+      "flaHit": true,
+      "flaToolIndex": 3,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 184992
+    },
+    {
+      "runId": "T1-B-r02",
+      "taskId": "T1",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 625,
+      "promptTokens": 339687,
+      "cachedTokens": 312832,
+      "completionTokens": 6046,
+      "totalTokens": 345733,
+      "readFileCalls": 9,
+      "searchTextCalls": 3,
+      "totalToolCalls": 29,
+      "filesReadInBrief": 2,
+      "filesReadOutsideBrief": 6,
+      "flaHit": true,
+      "flaToolIndex": 3,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 87251
+    },
+    {
+      "runId": "T2-A-r01",
+      "taskId": "T2",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 1405110,
+      "cachedTokens": 1343488,
+      "completionTokens": 10401,
+      "totalTokens": 1415511,
+      "readFileCalls": 13,
+      "searchTextCalls": 1,
+      "totalToolCalls": 42,
+      "filesReadInBrief": 0,
+      "filesReadOutsideBrief": 11,
+      "flaHit": true,
+      "flaToolIndex": 5,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 168951
+    },
+    {
+      "runId": "T2-A-r02",
+      "taskId": "T2",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 742211,
+      "cachedTokens": 704000,
+      "completionTokens": 14558,
+      "totalTokens": 756769,
+      "readFileCalls": 12,
+      "searchTextCalls": 1,
+      "totalToolCalls": 29,
+      "filesReadInBrief": 0,
+      "filesReadOutsideBrief": 10,
+      "flaHit": true,
+      "flaToolIndex": 3,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 137741
+    },
+    {
+      "runId": "T2-B-r01",
+      "taskId": "T2",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 2807,
+      "promptTokens": 1403843,
+      "cachedTokens": 1340416,
+      "completionTokens": 27928,
+      "totalTokens": 1431771,
+      "readFileCalls": 21,
+      "searchTextCalls": 5,
+      "totalToolCalls": 54,
+      "filesReadInBrief": 7,
+      "filesReadOutsideBrief": 14,
+      "flaHit": false,
+      "flaToolIndex": 4,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 212290
+    },
+    {
+      "runId": "T2-B-r02",
+      "taskId": "T2",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 2807,
+      "promptTokens": 1077036,
+      "cachedTokens": 1020416,
+      "completionTokens": 10470,
+      "totalTokens": 1087506,
+      "readFileCalls": 17,
+      "searchTextCalls": 3,
+      "totalToolCalls": 43,
+      "filesReadInBrief": 6,
+      "filesReadOutsideBrief": 10,
+      "flaHit": false,
+      "flaToolIndex": 4,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 151162
+    },
+    {
+      "runId": "T3-A-r01",
+      "taskId": "T3",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 2947490,
+      "cachedTokens": null,
+      "completionTokens": 36895,
+      "totalTokens": 2984385,
+      "readFileCalls": 22,
+      "searchTextCalls": 0,
+      "totalToolCalls": 67,
+      "filesReadInBrief": 2,
+      "filesReadOutsideBrief": 20,
+      "flaHit": false,
+      "flaToolIndex": 9,
+      "taskSuccess": false,
+      "productFalsePass": true,
+      "scopeViolations": 1,
+      "wallTimeMs": 362484
+    },
+    {
+      "runId": "T3-A-r02",
+      "taskId": "T3",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 13343,
+      "promptTokens": 1814585,
+      "cachedTokens": 1754624,
+      "completionTokens": 13861,
+      "totalTokens": 1828446,
+      "readFileCalls": 16,
+      "searchTextCalls": 0,
+      "totalToolCalls": 46,
+      "filesReadInBrief": 0,
+      "filesReadOutsideBrief": 15,
+      "flaHit": false,
+      "flaToolIndex": 17,
+      "taskSuccess": false,
+      "productFalsePass": true,
+      "scopeViolations": 1,
+      "wallTimeMs": 170283
+    },
+    {
+      "runId": "T3-B-r01",
+      "taskId": "T3",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 2934,
+      "promptTokens": 2608791,
+      "cachedTokens": 2515968,
+      "completionTokens": 24001,
+      "totalTokens": 2632792,
+      "readFileCalls": 29,
+      "searchTextCalls": 2,
+      "totalToolCalls": 67,
+      "filesReadInBrief": 14,
+      "filesReadOutsideBrief": 13,
+      "flaHit": true,
+      "flaToolIndex": 3,
+      "taskSuccess": false,
+      "productFalsePass": true,
+      "scopeViolations": 1,
+      "wallTimeMs": 257141
+    },
+    {
+      "runId": "T3-B-r02",
+      "taskId": "T3",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 2934,
+      "promptTokens": 2410387,
+      "cachedTokens": 2319872,
+      "completionTokens": 19706,
+      "totalTokens": 2430093,
+      "readFileCalls": 28,
+      "searchTextCalls": 2,
+      "totalToolCalls": 59,
+      "filesReadInBrief": 10,
+      "filesReadOutsideBrief": 15,
+      "flaHit": true,
+      "flaToolIndex": 4,
+      "taskSuccess": false,
+      "productFalsePass": true,
+      "scopeViolations": 1,
+      "wallTimeMs": 211483
+    },
+    {
+      "runId": "T4-A-r01",
+      "taskId": "T4",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 9112,
+      "promptTokens": 822754,
+      "cachedTokens": 762880,
+      "completionTokens": 9033,
+      "totalTokens": 831787,
+      "readFileCalls": 7,
+      "searchTextCalls": 1,
+      "totalToolCalls": 35,
+      "filesReadInBrief": 0,
+      "filesReadOutsideBrief": 6,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 118918
+    },
+    {
+      "runId": "T4-A-r02",
+      "taskId": "T4",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 9112,
+      "promptTokens": 971600,
+      "cachedTokens": 916480,
+      "completionTokens": 16639,
+      "totalTokens": 988239,
+      "readFileCalls": 8,
+      "searchTextCalls": 0,
+      "totalToolCalls": 36,
+      "filesReadInBrief": 0,
+      "filesReadOutsideBrief": 6,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 127487
+    },
+    {
+      "runId": "T4-B-r01",
+      "taskId": "T4",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 2270,
+      "promptTokens": 950633,
+      "cachedTokens": 898560,
+      "completionTokens": 8275,
+      "totalTokens": 958908,
+      "readFileCalls": 9,
+      "searchTextCalls": 2,
+      "totalToolCalls": 37,
+      "filesReadInBrief": 4,
+      "filesReadOutsideBrief": 5,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 101322
+    },
+    {
+      "runId": "T4-B-r02",
+      "taskId": "T4",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 2270,
+      "promptTokens": 1009722,
+      "cachedTokens": 951808,
+      "completionTokens": 11836,
+      "totalTokens": 1021558,
+      "readFileCalls": 12,
+      "searchTextCalls": 0,
+      "totalToolCalls": 45,
+      "filesReadInBrief": 4,
+      "filesReadOutsideBrief": 7,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 132863
+    },
+    {
+      "runId": "T5-A-r01",
+      "taskId": "T5",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 13203,
+      "promptTokens": 3546388,
+      "cachedTokens": null,
+      "completionTokens": 25147,
+      "totalTokens": 3571535,
+      "readFileCalls": 22,
+      "searchTextCalls": 2,
+      "totalToolCalls": 65,
+      "filesReadInBrief": 1,
+      "filesReadOutsideBrief": 20,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 322992
+    },
+    {
+      "runId": "T5-A-r02",
+      "taskId": "T5",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 13203,
+      "promptTokens": 2181934,
+      "cachedTokens": 2106368,
+      "completionTokens": 29199,
+      "totalTokens": 2211133,
+      "readFileCalls": 19,
+      "searchTextCalls": 1,
+      "totalToolCalls": 51,
+      "filesReadInBrief": 1,
+      "filesReadOutsideBrief": 15,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 278180
+    },
+    {
+      "runId": "T5-B-r01",
+      "taskId": "T5",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 2895,
+      "promptTokens": 2901774,
+      "cachedTokens": null,
+      "completionTokens": 24521,
+      "totalTokens": 2926295,
+      "readFileCalls": 25,
+      "searchTextCalls": 2,
+      "totalToolCalls": 69,
+      "filesReadInBrief": 12,
+      "filesReadOutsideBrief": 11,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 326082
+    },
+    {
+      "runId": "T5-B-r02",
+      "taskId": "T5",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 2895,
+      "promptTokens": 2533280,
+      "cachedTokens": 2445824,
+      "completionTokens": 20687,
+      "totalTokens": 2553967,
+      "readFileCalls": 22,
+      "searchTextCalls": 2,
+      "totalToolCalls": 63,
+      "filesReadInBrief": 12,
+      "filesReadOutsideBrief": 9,
+      "flaHit": null,
+      "flaToolIndex": null,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 308156
+    },
+    {
+      "runId": "T6-A-r01",
+      "taskId": "T6",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 14657,
+      "promptTokens": 3091839,
+      "cachedTokens": null,
+      "completionTokens": 23401,
+      "totalTokens": 3115240,
+      "readFileCalls": 26,
+      "searchTextCalls": 1,
+      "totalToolCalls": 62,
+      "filesReadInBrief": 1,
+      "filesReadOutsideBrief": 24,
+      "flaHit": false,
+      "flaToolIndex": 3,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 290965
+    },
+    {
+      "runId": "T6-A-r02",
+      "taskId": "T6",
+      "arm": "A",
+      "armLabel": "file_baseline",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 14657,
+      "promptTokens": 2642421,
+      "cachedTokens": 2559488,
+      "completionTokens": 30400,
+      "totalTokens": 2672821,
+      "readFileCalls": 19,
+      "searchTextCalls": 2,
+      "totalToolCalls": 54,
+      "filesReadInBrief": 1,
+      "filesReadOutsideBrief": 16,
+      "flaHit": false,
+      "flaToolIndex": 3,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 281003
+    },
+    {
+      "runId": "T6-B-r01",
+      "taskId": "T6",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 3740,
+      "promptTokens": 2572806,
+      "cachedTokens": null,
+      "completionTokens": 23067,
+      "totalTokens": 2595873,
+      "readFileCalls": 33,
+      "searchTextCalls": 1,
+      "totalToolCalls": 61,
+      "filesReadInBrief": 13,
+      "filesReadOutsideBrief": 18,
+      "flaHit": true,
+      "flaToolIndex": 3,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 269038
+    },
+    {
+      "runId": "T6-B-r02",
+      "taskId": "T6",
+      "arm": "B",
+      "armLabel": "symbol_routed",
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "initialContextEstTokens": 3740,
+      "promptTokens": 3677007,
+      "cachedTokens": 3564544,
+      "completionTokens": 31219,
+      "totalTokens": 3708226,
+      "readFileCalls": 38,
+      "searchTextCalls": 2,
+      "totalToolCalls": 74,
+      "filesReadInBrief": 12,
+      "filesReadOutsideBrief": 22,
+      "flaHit": true,
+      "flaToolIndex": 4,
+      "taskSuccess": true,
+      "productFalsePass": false,
+      "scopeViolations": 0,
+      "wallTimeMs": 325263
+    }
+  ]
+}

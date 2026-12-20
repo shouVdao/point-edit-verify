@@ -32,16 +32,20 @@ const queries = queriesFile.queries;
 if (!Array.isArray(queries) || queries.length < 12 || queries.length > 20) throw new Error(`Expected 12-20 queries, got ${queries?.length}`);
 const adversarial = queries.filter((q) => q.category === "adversarial");
 if (adversarial.length < 4) throw new Error("At least 4 adversarial queries are required");
-const advTypes = new Set(adversarial.map((q) => q.adversarialType));
-for (const required of ["same-name-file", "test-only", "cross-domain-route", "not-found"]) {
-  if (!advTypes.has(required)) throw new Error(`Missing adversarial type: ${required}`);
-}
 const ids = new Set(queries.map((q) => q.id));
 if (ids.size !== queries.length) throw new Error("Duplicate query ids");
 
 const index = await buildIndex({ repoArg });
 if (index.parseFailures.length > 0) throw new Error(`Oxc parse failures: ${JSON.stringify(index.parseFailures)}`);
 if (index.featureMapValidation.issues.length > 0) throw new Error(`FeatureMap validation issues: ${index.featureMapValidation.issues.join("; ")}`);
+
+const advTypes = new Set(adversarial.map((q) => q.adversarialType));
+const requiredAdvTypes = index.scanned.layout === "monorepo"
+  ? ["same-name-file", "test-only", "not-found"]
+  : ["same-name-file", "test-only", "cross-domain-route", "not-found"];
+for (const required of requiredAdvTypes) {
+  if (!advTypes.has(required)) throw new Error(`Missing adversarial type: ${required}`);
+}
 
 // ---- validate every gold expectation against real source / contracts / tests ----
 const goldProblems = [];

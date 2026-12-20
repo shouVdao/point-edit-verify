@@ -1,0 +1,645 @@
+{
+  "schemaVersion": "pev-symbol-routing-probe/v1",
+  "meta": {
+    "schemaVersion": "pev-symbol-routing-probe/v1",
+    "tool": "benchmarks/symbol-routing-probe/evaluate.mjs",
+    "routerVersion": "symbol-routing-probe-router/2",
+    "repo": "benchmarks/midsize-commerce-probe",
+    "sourceDigest": "b3179f9a331529670aa247af2de8d18830e5133f81ba64513ff918476083e7a5",
+    "queriesFile": "queries-heldout.json",
+    "queriesSha256": "a57dd54f35ddd467caa0944144c6e0eae1ea64df3106c112ac8d3ba63fd3119c",
+    "queryCount": 16,
+    "primaryQueryCount": 10,
+    "adversarialQueryCount": 6,
+    "routerConstants": {
+      "minRuleScore": 3,
+      "ruleDominance": 1.25,
+      "maxTargetSymbols": 14,
+      "maxNonTargetSymbols": 20,
+      "primaryFileCap": 6,
+      "relatedFileCap": 2,
+      "relatedMinQueryScore": 6.5,
+      "primaryMinQueryScore": 4.5,
+      "primaryMinTotal": 5,
+      "relatedMinTotal": 7.5,
+      "hubReferrerThreshold": 25,
+      "maxTests": 10,
+      "maxImportedSymbols": 14
+    },
+    "tokenEstimator": {
+      "name": "ceil(utf8ByteLength / 4)",
+      "unit": "estimated tokens",
+      "warning": "Heuristic estimate only, NOT a tokenizer count; chars are JS UTF-16 code units. Chinese text would need a different estimator; all rendered text here is ASCII/English."
+    },
+    "runtime": {
+      "node": "v26.9.0",
+      "oxcParserVersion": "0.163.0",
+      "coreDist": {
+        "index": "packages/core/dist/index.js",
+        "indexSha256": "3db28ae52e3f80f8afdd90f60b36b16427b1ff1f885b759ac0df5cf3191ec224",
+        "importGraphSha256": "b587f4fffe97994be41060ee043de386832d1bc4cf71829922efe92b5c911c36"
+      }
+    },
+    "workerPilot": {
+      "status": "not_run",
+      "reason": "No worker/LLM calls were made. Completion rate, agent first-location accuracy and real LLM token usage are NOT measured; this probe reports static localization coverage/availability instead."
+    },
+    "staticMetricsOnly": true,
+    "limitations": [
+      "Self-authored 20-query set on one self-built 79-file repo; not held out, small n, same author as router.",
+      "Gold rules/files/contracts/tests derive from the same FeatureMap/OpenAPI/test files the router reads; these are fidelity-to-declared-map metrics, not independent ground truth.",
+      "Symbols are manually annotated as essential; a different annotator could choose a different must set.",
+      "Token figures are byte/4 estimates, not tokenizer counts; compression compares rendered text against plain full-file text.",
+      "No LLM/worker pilot: no completion rate, no first-location-by-agent, no downstream success measurement."
+    ]
+  },
+  "digest": {
+    "contextDigest": "17040fb6ee4a4afcdba0fae4150c33608eb445f0926b0143c48a19daa74c5743",
+    "resultDigest": "1499699c672214ca7c06fe6e4851b38a3bd81bc110970b4666a851e4dcdf00c9"
+  },
+  "metrics": {
+    "primary": {
+      "count": 10,
+      "compression": {
+        "ruleFileBaseline": {
+          "totalBaselineEstTokens": 123575,
+          "totalSymbolEstTokens": 18034,
+          "weightedCompressionRatio": 6.852,
+          "weightedSavingsPct": 85.4,
+          "medianCompressionRatio": 4.8515,
+          "meanCompressionRatio": 25.1666,
+          "medianSavingsPct": 79.4,
+          "minRatio": 3.378,
+          "maxRatio": 102.257
+        },
+        "matchedFilesBaseline": {
+          "totalBaselineEstTokens": 97278,
+          "totalSymbolEstTokens": 18034,
+          "weightedCompressionRatio": 5.394,
+          "weightedSavingsPct": 81.5,
+          "medianCompressionRatio": 4.7365,
+          "meanCompressionRatio": 4.0902,
+          "medianSavingsPct": 78.9,
+          "minRatio": 0,
+          "maxRatio": 7.703
+        }
+      },
+      "symbolRecall": {
+        "at5": 0.5233,
+        "at10": 0.6133,
+        "at20": 0.68
+      },
+      "contractRecallAt10": 0.75,
+      "testRecallAt10": 0.8,
+      "importRecall": 0.8,
+      "goldItemCoverage": 0.7659,
+      "firstFileAt1Rate": 0.7,
+      "focusFileInTop3Rate": 0.8,
+      "focusFileRecallAt3": 0.6417,
+      "focusFileRecallAt5": 0.725,
+      "firstSymbolAt1Rate": 0.6,
+      "firstSymbolInTop3Rate": 0.7,
+      "noise": {
+        "symbolNoiseRatioMean": 0.4113,
+        "symbolNoiseRatioMedian": 0.4559,
+        "mustPurityMean": 0.3617,
+        "focusSymbolShareMean": 0.6199,
+        "baselineGoldSpanShareMean": 0.0606,
+        "baselineNoiseProxyMean": 0.9394
+      },
+      "usableContextRate": 0.6,
+      "strictPassRate": 0.6,
+      "usableQueries": 6,
+      "strictPassQueries": 6
+    },
+    "adversarial": {
+      "count": 6,
+      "passed": 5,
+      "passRate": 0.8333,
+      "byType": {
+        "same-name-text": {
+          "count": 1,
+          "passed": 1,
+          "passRate": 1
+        },
+        "same-name-file": {
+          "count": 2,
+          "passed": 2,
+          "passRate": 1
+        },
+        "test-only": {
+          "count": 1,
+          "passed": 1,
+          "passRate": 1
+        },
+        "cross-domain-route": {
+          "count": 1,
+          "passed": 1,
+          "passRate": 1
+        },
+        "not-found": {
+          "count": 1,
+          "passed": 0,
+          "passRate": 0
+        }
+      },
+      "failures": [
+        {
+          "id": "HA06-oov-apple-pay-biometric",
+          "type": "not-found",
+          "failedChecks": [
+            "status: expected=not_found got=ok",
+            "empty_rules: ",
+            "empty_files: ",
+            "empty_symbols: ",
+            "empty_contracts: ",
+            "empty_tests: ",
+            "empty_onehop: "
+          ]
+        }
+      ],
+      "compressionOnIsolatedQueries": {
+        "totalBaselineEstTokens": 13343,
+        "totalSymbolEstTokens": 2585,
+        "weightedCompressionRatio": 5.162,
+        "weightedSavingsPct": 80.6,
+        "medianCompressionRatio": 5.162,
+        "meanCompressionRatio": 5.162,
+        "medianSavingsPct": 80.6,
+        "minRatio": 5.162,
+        "maxRatio": 5.162
+      }
+    },
+    "byTaskBucket": {
+      "UI-NARROW": {
+        "queries": [
+          "H01-ui-checkout-button-padding",
+          "H02-ui-refund-button-spacing"
+        ],
+        "symbolRecallAt10Mean": 1,
+        "firstSymbolInTop3Rate": 1
+      },
+      "BACKEND": {
+        "queries": [
+          "H03-backend-inventory-stock-validation",
+          "H04-backend-billing-per-line-rounding"
+        ],
+        "symbolRecallAt10Mean": 0.5,
+        "firstSymbolInTop3Rate": 0.5
+      },
+      "CROSS-LAYER": {
+        "queries": [
+          "H05-crosslayer-checkout-receipt-timestamp",
+          "H06-crosslayer-payment-retry-deduct-once",
+          "H07-crosslayer-refund-atomic-boundary"
+        ],
+        "symbolRecallAt10Mean": 0.6,
+        "firstSymbolInTop3Rate": 0.6667
+      },
+      "API-BEHAVIOR": {
+        "queries": [
+          "H08-api-billing-invoice-endpoint",
+          "H09-api-refund-creation-validation"
+        ],
+        "symbolRecallAt10Mean": 0.5,
+        "firstSymbolInTop3Rate": 0.5
+      },
+      "OUTBOX": {
+        "queries": [
+          "H10-outbox-retry-dedupe"
+        ],
+        "symbolRecallAt10Mean": 0.3333,
+        "firstSymbolInTop3Rate": 1
+      }
+    }
+  },
+  "queryTable": [
+    {
+      "id": "H01-ui-checkout-button-padding",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "UI-NARROW",
+      "status": "ok",
+      "rule": "checkout-payments",
+      "symbolCount": 2,
+      "symbolEstTokens": 549,
+      "baselineRuleEstTokens": 13343,
+      "compressionRatio": 24.304,
+      "savingsPct": 95.9,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0,
+      "mustSymbolRanks": [
+        1,
+        2
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "H02-ui-refund-button-spacing",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "UI-NARROW",
+      "status": "ok",
+      "rule": "refund-lifecycle",
+      "symbolCount": 2,
+      "symbolEstTokens": 566,
+      "baselineRuleEstTokens": 14725,
+      "compressionRatio": 26.016,
+      "savingsPct": 96.2,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0,
+      "mustSymbolRanks": [
+        1,
+        2
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "H03-backend-inventory-stock-validation",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "BACKEND",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "symbolEstTokens": 143,
+      "baselineRuleEstTokens": 10505,
+      "compressionRatio": 73.462,
+      "savingsPct": 98.6,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0,
+      "symbolRecallAt10": 0,
+      "symbolRecallAt20": 0,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": false,
+      "focusFileAt1": false,
+      "focusFileInTop3": false,
+      "noiseRatio": null,
+      "mustSymbolRanks": [
+        null,
+        null,
+        null
+      ],
+      "missingSymbols": [
+        "server/domains/inventory/reservation-policy.ts#assertReservableQuantity",
+        "server/domains/inventory/reservation-policy.ts#canReserve",
+        "server/domains/inventory/service.ts#InventoryService.reserve"
+      ],
+      "missingContracts": [
+        "POST /api/inventory/reservations",
+        "Reservation"
+      ],
+      "missingTests": [
+        "test/invariants/inventory.reserve-once.test.ts::inventory.reserve-once",
+        "test/unit/inventory.test.ts::rejects insufficient stock and invalid quantities without partial deduction"
+      ],
+      "missingImports": [
+        "server/domains/inventory/service.ts->server/domains/inventory/reservation-policy.ts"
+      ]
+    },
+    {
+      "id": "H04-backend-billing-per-line-rounding",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "BACKEND",
+      "status": "ok",
+      "rule": "billing-invoices",
+      "symbolCount": 17,
+      "symbolEstTokens": 2117,
+      "baselineRuleEstTokens": 9122,
+      "compressionRatio": 4.309,
+      "savingsPct": 76.8,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 0.5,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.4118,
+      "mustSymbolRanks": [
+        3,
+        1,
+        8,
+        9
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "H05-crosslayer-checkout-receipt-timestamp",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "CROSS-LAYER",
+      "status": "ok",
+      "rule": "checkout-payments",
+      "symbolCount": 20,
+      "symbolEstTokens": 2822,
+      "baselineRuleEstTokens": 13343,
+      "compressionRatio": 4.728,
+      "savingsPct": 78.9,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.55,
+      "mustSymbolRanks": [
+        5,
+        1,
+        2
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "H06-crosslayer-payment-retry-deduct-once",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "CROSS-LAYER",
+      "status": "ok",
+      "rule": "checkout-payments",
+      "symbolCount": 20,
+      "symbolEstTokens": 2682,
+      "baselineRuleEstTokens": 13343,
+      "compressionRatio": 4.975,
+      "savingsPct": 79.9,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0,
+      "symbolRecallAt10": 0,
+      "symbolRecallAt20": 0,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": false,
+      "focusFileAt1": false,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.85,
+      "mustSymbolRanks": [
+        null,
+        null
+      ],
+      "missingSymbols": [
+        "server/domains/checkout/service.ts#CheckoutService.payOrder",
+        "server/domains/checkout/service.ts#CheckoutService.findCompletedReplay"
+      ],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "H07-crosslayer-refund-atomic-boundary",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "CROSS-LAYER",
+      "status": "ok",
+      "rule": "refund-lifecycle",
+      "symbolCount": 20,
+      "symbolEstTokens": 3751,
+      "baselineRuleEstTokens": 14725,
+      "compressionRatio": 3.926,
+      "savingsPct": 74.5,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0.4,
+      "symbolRecallAt10": 0.8,
+      "symbolRecallAt20": 0.8,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.4,
+      "mustSymbolRanks": [
+        6,
+        3,
+        4,
+        null,
+        7
+      ],
+      "missingSymbols": [
+        "server/infra/unit-of-work.ts#createUnitOfWork"
+      ],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "H08-api-billing-invoice-endpoint",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "API-BEHAVIOR",
+      "status": "ok",
+      "rule": "billing-invoices",
+      "symbolCount": 19,
+      "symbolEstTokens": 2116,
+      "baselineRuleEstTokens": 9122,
+      "compressionRatio": 4.311,
+      "savingsPct": 76.8,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 1,
+      "symbolRecallAt10": 1,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.5789,
+      "mustSymbolRanks": [
+        3,
+        1,
+        2
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "H09-api-refund-creation-validation",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "API-BEHAVIOR",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "symbolEstTokens": 144,
+      "baselineRuleEstTokens": 14725,
+      "compressionRatio": 102.257,
+      "savingsPct": 99,
+      "passed": false,
+      "corePass": false,
+      "symbolRecallAt5": 0,
+      "symbolRecallAt10": 0,
+      "symbolRecallAt20": 0,
+      "firstSymbolAt1": false,
+      "firstSymbolInTop3": false,
+      "focusFileAt1": false,
+      "focusFileInTop3": false,
+      "noiseRatio": null,
+      "mustSymbolRanks": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "missingSymbols": [
+        "server/domains/refund/service.ts#RefundService.createRefund",
+        "server/domains/refund/policy.ts#assertRefundAmount",
+        "server/domains/refund/schemas.ts#parseCreateRefundRequest",
+        "server/domains/refund/schemas.ts#toRefundResponse"
+      ],
+      "missingContracts": [
+        "POST /api/refunds",
+        "CreateRefundRequest"
+      ],
+      "missingTests": [
+        "test/unit/refund.test.ts::validates refund creation against the order, payment and prior refunds",
+        "test/api/refund.api.test.ts::returns structured validation and state errors without side effects"
+      ],
+      "missingImports": []
+    },
+    {
+      "id": "H10-outbox-retry-dedupe",
+      "category": "primary",
+      "adversarialType": null,
+      "bucket": "OUTBOX",
+      "status": "ok",
+      "rule": "notifications-outbox",
+      "symbolCount": 20,
+      "symbolEstTokens": 3144,
+      "baselineRuleEstTokens": 10622,
+      "compressionRatio": 3.378,
+      "savingsPct": 70.4,
+      "passed": true,
+      "corePass": true,
+      "symbolRecallAt5": 0.3333333333333333,
+      "symbolRecallAt10": 0.3333333333333333,
+      "symbolRecallAt20": 1,
+      "firstSymbolAt1": true,
+      "firstSymbolInTop3": true,
+      "focusFileAt1": true,
+      "focusFileInTop3": true,
+      "noiseRatio": 0.5,
+      "mustSymbolRanks": [
+        19,
+        14,
+        1
+      ],
+      "missingSymbols": [],
+      "missingContracts": [],
+      "missingTests": [],
+      "missingImports": []
+    },
+    {
+      "id": "HA01-ambiguous-nl-order-summary-spacing",
+      "category": "adversarial",
+      "adversarialType": "same-name-text",
+      "bucket": "ADV",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "HA02-ambiguous-bare-repository",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "bucket": "ADV",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "HA03-ambiguous-bare-schemas",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "bucket": "ADV",
+      "status": "ambiguous",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "HA04-test-only-billing-fee-rounding",
+      "category": "adversarial",
+      "adversarialType": "test-only",
+      "bucket": "ADV",
+      "status": "test_only",
+      "rule": null,
+      "symbolCount": 0,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "HA05-cross-domain-route-get-order",
+      "category": "adversarial",
+      "adversarialType": "cross-domain-route",
+      "bucket": "ADV",
+      "status": "ok",
+      "rule": "checkout-payments",
+      "symbolCount": 14,
+      "symbolEstTokens": 2585,
+      "baselineRuleEstTokens": 13343,
+      "compressionRatio": 5.162,
+      "savingsPct": 80.6,
+      "passed": true,
+      "failedChecks": []
+    },
+    {
+      "id": "HA06-oov-apple-pay-biometric",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "bucket": "ADV",
+      "status": "ok",
+      "rule": "checkout-payments",
+      "symbolCount": 9,
+      "passed": false,
+      "failedChecks": [
+        "status: expected=not_found got=ok",
+        "empty_rules: ",
+        "empty_files: ",
+        "empty_symbols: ",
+        "empty_contracts: ",
+        "empty_tests: ",
+        "empty_onehop: "
+      ]
+    }
+  ]
+}

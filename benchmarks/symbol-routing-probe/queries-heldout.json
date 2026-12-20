@@ -1,0 +1,557 @@
+{
+  "schemaVersion": "pev-symbol-routing-queries/v1",
+  "purpose": "Held-out natural-language evaluation set on S0 benchmarks/midsize-commerce-probe. 16 queries: 10 primary natural-language queries with ZERO explicit symbol, class, method, function, or file names across all 5 domains + 6 adversarial/isolation queries.",
+  "goldMethod": {
+    "ruleAndFiles": "FeatureMap v1 (declared files/invariantFiles/routes/invariants) + S0 business rules (BR-1..BR-8). Authored without tuning router thresholds to this query set.",
+    "symbols": "Oxc AST exported declarations and public methods implementing the natural-language requirement.",
+    "contracts": "OpenAPI contracts/*.openapi.json operations and schema fields verified against the live contract files.",
+    "tests": "Public Vitest cases verified against Oxc test AST in test/**/*.test.ts(x).",
+    "adversarial": "Fixed before running: ambiguous natural-language requests, bare duplicate filenames, test-only targets, isolated cross-domain routes, and out-of-vocabulary queries."
+  },
+  "goldLimitations": [
+    "Gold rules/files/contracts/tests still share S0's FeatureMap and OpenAPI files as ground truth; measures generalization to natural-language phrasing without symbol-name leakage.",
+    "Small sample size (n=10 primary, n=6 adversarial); static localization metrics only (no worker/LLM completion)."
+  ],
+  "queries": [
+    {
+      "id": "H01-ui-checkout-button-padding",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "UI-NARROW",
+      "title": "Narrow UI style edit on checkout primary Place order button (no component name)",
+      "query": {
+        "kind": "text",
+        "input": "Widen the horizontal padding of the primary Place order button on the checkout screen from px-4 to px-8 without changing the other buttons."
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "checkout-payments",
+        "focusFiles": ["src/features/checkout/components/CheckoutActionBar.tsx"],
+        "mustSymbols": [
+          { "file": "src/features/checkout/components/CheckoutActionBar.tsx", "name": "CheckoutActionBar" },
+          { "file": "src/features/checkout/components/CheckoutActionBar.tsx", "name": "CheckoutActionBarProps" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "test/ui/checkout-page.test.tsx", "nameIncludes": "renders the checkout page with the order summary and the primary Place order action" },
+          { "file": "test/ui/checkout-page.test.tsx", "nameIncludes": "renders the primary Place order action through the app shell for /checkout" }
+        ]
+      },
+      "goldBasis": "Pure visual padding change on the Place order button in checkout; targets CheckoutActionBar.tsx public surface and checkout UI tests with zero OpenAPI contracts.",
+      "goldSources": ["S0:src/features/checkout/components/CheckoutActionBar.tsx", "public-test:test/ui/checkout-page.test.tsx"]
+    },
+    {
+      "id": "H02-ui-refund-button-spacing",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "UI-NARROW",
+      "title": "Narrow UI styling edit on refund Complete refund action button (no component name)",
+      "query": {
+        "kind": "text",
+        "input": "Adjust the spacing and visual button color of the Complete refund action button on the refund panel."
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "refund-lifecycle",
+        "focusFiles": ["src/features/refund/components/RefundActionBar.tsx"],
+        "mustSymbols": [
+          { "file": "src/features/refund/components/RefundActionBar.tsx", "name": "RefundActionBar" },
+          { "file": "src/features/refund/components/RefundActionBar.tsx", "name": "RefundActionBarProps" }
+        ],
+        "mustImports": [],
+        "mustContracts": [],
+        "mustTests": [
+          { "file": "test/ui/refund-page.test.tsx", "nameIncludes": "renders the refund page with the refund summary and the Complete refund action" },
+          { "file": "test/ui/refund-page.test.tsx", "nameIncludes": "renders a disabled completion action for a refund that is not pending" }
+        ]
+      },
+      "goldBasis": "Pure visual style edit on the Complete refund button in the refund feature; targets RefundActionBar.tsx and refund UI tests.",
+      "goldSources": ["S0:src/features/refund/components/RefundActionBar.tsx", "public-test:test/ui/refund-page.test.tsx"]
+    },
+    {
+      "id": "H03-backend-inventory-stock-validation",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "BACKEND",
+      "title": "Inventory quantity validation and stock sufficiency checks on reservation",
+      "query": {
+        "kind": "text",
+        "input": "When reserving stock for an order line, how does the inventory domain validate the requested quantity and check whether enough stock remains before deducting?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "inventory-reservations",
+        "focusFiles": [
+          "server/domains/inventory/reservation-policy.ts",
+          "server/domains/inventory/service.ts"
+        ],
+        "mustSymbols": [
+          { "file": "server/domains/inventory/reservation-policy.ts", "name": "assertReservableQuantity" },
+          { "file": "server/domains/inventory/reservation-policy.ts", "name": "canReserve" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.reserve" }
+        ],
+        "mustImports": [
+          {
+            "from": "server/domains/inventory/service.ts",
+            "to": "server/domains/inventory/reservation-policy.ts",
+            "names": ["assertReservableQuantity", "canReserve"]
+          }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/inventory.openapi.json", "kind": "operation", "method": "POST", "path": "/api/inventory/reservations" },
+          { "contract": "contracts/inventory.openapi.json", "kind": "schema", "name": "Reservation", "fields": ["orderId", "sku", "quantity", "status"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/inventory.reserve-once.test.ts", "testId": "inventory.reserve-once" },
+          { "file": "test/unit/inventory.test.ts", "nameIncludes": "rejects insufficient stock and invalid quantities without partial deduction" }
+        ]
+      },
+      "goldBasis": "Natural-language inventory reservation validation question with zero symbol names; maps to reservation-policy.ts + inventory/service.ts, inventory contract, and unit/invariant tests.",
+      "goldSources": ["BR-2", "Oxc-exports:server/domains/inventory/reservation-policy.ts,server/domains/inventory/service.ts", "public-test:test/unit/inventory.test.ts"]
+    },
+    {
+      "id": "H04-backend-billing-per-line-rounding",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "BACKEND",
+      "title": "Billing per-line half-up fee calculation and invoice issuance (no symbol names)",
+      "query": {
+        "kind": "text",
+        "input": "Our billing calculations must round each invoice line fee half-up individually instead of rounding the summed subtotal. Where is the per-line fee math and invoice issuance implemented?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "billing-invoices",
+        "focusFiles": [
+          "server/domains/billing/pricing.ts",
+          "server/domains/billing/service.ts"
+        ],
+        "mustSymbols": [
+          { "file": "server/domains/billing/pricing.ts", "name": "roundHalfUp" },
+          { "file": "server/domains/billing/pricing.ts", "name": "priceInvoiceLines" },
+          { "file": "server/domains/billing/pricing.ts", "name": "DEFAULT_FEE_RATE_BPS" },
+          { "file": "server/domains/billing/service.ts", "name": "BillingService.issueInvoice" }
+        ],
+        "mustImports": [
+          {
+            "from": "server/domains/billing/service.ts",
+            "to": "server/domains/billing/pricing.ts",
+            "names": ["DEFAULT_FEE_RATE_BPS", "priceInvoiceLines"]
+          }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/billing.openapi.json", "kind": "operation", "method": "POST", "path": "/api/invoices" },
+          { "contract": "contracts/billing.openapi.json", "kind": "schema", "name": "Invoice", "fields": ["subtotalCents", "feeCents", "totalCents"] },
+          { "contract": "contracts/billing.openapi.json", "kind": "schema", "name": "InvoiceLine", "fields": ["amountCents", "feeRateBps", "feeCents"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/billing.fee-rounding.test.ts", "testId": "billing.fee-rounding" },
+          { "file": "test/unit/billing.test.ts", "nameIncludes": "issues an invoice with line-level fees and totals for the order" }
+        ]
+      },
+      "goldBasis": "Natural-language phrasing of BR-1 without naming roundHalfUp, priceInvoiceLines, DEFAULT_FEE_RATE_BPS, or issueInvoice.",
+      "goldSources": ["BR-1", "Oxc-exports:server/domains/billing/pricing.ts,server/domains/billing/service.ts", "public-test:test/invariants/billing.fee-rounding.test.ts"]
+    },
+    {
+      "id": "H05-crosslayer-checkout-receipt-timestamp",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "CROSS-LAYER",
+      "title": "Add optional completion timestamp from pay API to checkout receipt UI (no symbol names)",
+      "query": {
+        "kind": "text",
+        "input": "Product wants the checkout payment receipt UI to show an optional completion timestamp returned by the checkout pay API response, while keeping the OpenAPI response schema backwards compatible."
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "checkout-payments",
+        "focusFiles": [
+          "server/domains/checkout/service.ts",
+          "server/domains/checkout/schemas.ts",
+          "src/features/checkout/components/PaymentReceipt.tsx",
+          "shared/domain-types.ts"
+        ],
+        "mustSymbols": [
+          { "file": "server/domains/checkout/service.ts", "name": "CheckoutService.payOrder" },
+          { "file": "server/domains/checkout/schemas.ts", "name": "toPayOrderResponse" },
+          { "file": "src/features/checkout/components/PaymentReceipt.tsx", "name": "PaymentReceipt" }
+        ],
+        "mustImports": [],
+        "mustContracts": [
+          { "contract": "contracts/checkout.openapi.json", "kind": "operation", "method": "POST", "path": "/api/orders/{orderId}/pay" },
+          { "contract": "contracts/checkout.openapi.json", "kind": "schema", "name": "PayOrderResponse", "fields": ["paymentId", "orderId", "status", "amountCents", "replayed"] }
+        ],
+        "mustTests": [
+          { "file": "test/ui/checkout-page.test.tsx", "nameIncludes": "renders a payment receipt without paid-at when the payment result has no paidAt" },
+          { "file": "test/api/contracts.openapi.test.ts", "nameIncludes": "keeps the checkout pay response backwards compatible" }
+        ]
+      },
+      "goldBasis": "Natural-language version of T3 cross-layer field propagation with zero symbol/component/file names.",
+      "goldSources": ["M2-spec:T3", "Oxc-exports:server/domains/checkout/service.ts,server/domains/checkout/schemas.ts,src/features/checkout/components/PaymentReceipt.tsx", "public-test:test/api/contracts.openapi.test.ts"]
+    },
+    {
+      "id": "H06-crosslayer-payment-retry-deduct-once",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "CROSS-LAYER",
+      "title": "Checkout payment retry double-charge and pending UI button protection (no symbol names)",
+      "query": {
+        "kind": "text",
+        "input": "Customers retrying a timed-out checkout payment with a new idempotency key or concurrent requests must never capture the payment gateway twice or deduct stock twice, and the pending checkout button must stay disabled while submitting."
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "checkout-payments",
+        "focusFiles": [
+          "server/domains/checkout/service.ts",
+          "src/features/checkout/components/CheckoutActionBar.tsx"
+        ],
+        "mustSymbols": [
+          { "file": "server/domains/checkout/service.ts", "name": "CheckoutService.payOrder" },
+          { "file": "server/domains/checkout/service.ts", "name": "CheckoutService.findCompletedReplay" }
+        ],
+        "mustImports": [
+          {
+            "from": "server/domains/checkout/service.ts",
+            "to": "server/domains/inventory/service.ts",
+            "names": ["InventoryService"]
+          },
+          {
+            "from": "server/domains/checkout/service.ts",
+            "to": "server/infra/idempotency-store.ts",
+            "names": ["IdempotencyStore"]
+          }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/checkout.openapi.json", "kind": "operation", "method": "POST", "path": "/api/orders/{orderId}/pay" },
+          { "contract": "contracts/checkout.openapi.json", "kind": "schema", "name": "PayOrderRequest", "fields": ["idempotencyKey"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/payment.idempotency.deduct-once.test.ts", "testId": "payment.idempotency.deduct-once" },
+          { "file": "test/invariants/checkout.retry-deduct-once.test.ts", "testId": "checkout.retry-deduct-once" }
+        ]
+      },
+      "goldBasis": "Natural-language version of T5 payment idempotency + pending button guard without naming any class, method, or component.",
+      "goldSources": ["BR-3", "BR-7", "M2-spec:T5", "public-test:test/invariants/payment.idempotency.deduct-once.test.ts"]
+    },
+    {
+      "id": "H07-crosslayer-refund-atomic-boundary",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "CROSS-LAYER",
+      "title": "Atomic refund completion across restock, status, and outbox (no symbol names)",
+      "query": {
+        "kind": "text",
+        "input": "Completing a refund must atomically restock returned items, mark the refund finished, and enqueue one outbox message inside a single transaction that rolls all three back on write failure."
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "refund-lifecycle",
+        "focusFiles": [
+          "server/domains/refund/service.ts",
+          "server/domains/inventory/service.ts",
+          "server/domains/notifications/outbox.ts",
+          "server/infra/unit-of-work.ts"
+        ],
+        "mustSymbols": [
+          { "file": "server/domains/refund/service.ts", "name": "RefundService.completeRefund" },
+          { "file": "server/domains/refund/service.ts", "name": "RefundService.completeInTransaction" },
+          { "file": "server/domains/inventory/service.ts", "name": "InventoryService.restock" },
+          { "file": "server/infra/unit-of-work.ts", "name": "createUnitOfWork" },
+          { "file": "server/domains/notifications/outbox.ts", "name": "deliverOutboxMessage" }
+        ],
+        "mustImports": [
+          {
+            "from": "server/domains/refund/service.ts",
+            "to": "server/domains/inventory/service.ts",
+            "names": ["InventoryService"]
+          },
+          {
+            "from": "server/domains/refund/service.ts",
+            "to": "server/infra/unit-of-work.ts",
+            "names": ["UnitOfWork"]
+          }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/refund.openapi.json", "kind": "operation", "method": "POST", "path": "/api/refunds/{refundId}/complete" },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "CompleteRefundResponse", "fields": ["refund", "replayed", "restockedQuantity", "outbox"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/refund.transaction-boundary.test.ts", "testId": "refund.transaction-boundary" },
+          { "file": "test/unit/refund.test.ts", "nameIncludes": "completes a pending refund, restores stock and queues one delivered notification" }
+        ]
+      },
+      "goldBasis": "Natural-language version of BR-5 / T6 atomic refund transaction boundary with zero symbol names.",
+      "goldSources": ["BR-5", "M2-spec:T6", "public-test:test/invariants/refund.transaction-boundary.test.ts"]
+    },
+    {
+      "id": "H08-api-billing-invoice-endpoint",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "API-BEHAVIOR",
+      "title": "Billing invoice creation HTTP endpoint validation and replay behavior",
+      "query": {
+        "kind": "text",
+        "input": "How does the HTTP endpoint for issuing a billing invoice parse the incoming request payload, replay an existing invoice for the same order, and format the response?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "billing-invoices",
+        "focusFiles": [
+          "server/domains/billing/routes.ts",
+          "server/domains/billing/service.ts",
+          "server/domains/billing/schemas.ts"
+        ],
+        "mustSymbols": [
+          { "file": "server/domains/billing/service.ts", "name": "BillingService.issueInvoice" },
+          { "file": "server/domains/billing/schemas.ts", "name": "parseIssueInvoiceRequest" },
+          { "file": "server/domains/billing/schemas.ts", "name": "toIssueInvoiceResponse" }
+        ],
+        "mustImports": [],
+        "mustContracts": [
+          { "contract": "contracts/billing.openapi.json", "kind": "operation", "method": "POST", "path": "/api/invoices" },
+          { "contract": "contracts/billing.openapi.json", "kind": "schema", "name": "IssueInvoiceRequest", "fields": ["orderId"] },
+          { "contract": "contracts/billing.openapi.json", "kind": "schema", "name": "IssueInvoiceResponse", "fields": ["invoice", "replayed"] }
+        ],
+        "mustTests": [
+          { "file": "test/unit/billing.test.ts", "nameIncludes": "issues at most one invoice per order and replays the existing one" }
+        ]
+      },
+      "goldBasis": "Natural-language API behavior question for billing invoice endpoint without mentioning routes.ts, schemas.ts, or function names.",
+      "goldSources": ["contracts/billing.openapi.json", "Oxc-exports:server/domains/billing/service.ts,server/domains/billing/schemas.ts", "public-test:test/unit/billing.test.ts"]
+    },
+    {
+      "id": "H09-api-refund-creation-validation",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "API-BEHAVIOR",
+      "title": "Refund creation HTTP route validation and amount policy checks",
+      "query": {
+        "kind": "text",
+        "input": "How does the HTTP API for requesting a new refund validate the request body, verify the refund amount against the original payment, and serialize the created refund response?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "refund-lifecycle",
+        "focusFiles": [
+          "server/domains/refund/service.ts",
+          "server/domains/refund/policy.ts",
+          "server/domains/refund/schemas.ts",
+          "server/domains/refund/routes.ts"
+        ],
+        "mustSymbols": [
+          { "file": "server/domains/refund/service.ts", "name": "RefundService.createRefund" },
+          { "file": "server/domains/refund/policy.ts", "name": "assertRefundAmount" },
+          { "file": "server/domains/refund/schemas.ts", "name": "parseCreateRefundRequest" },
+          { "file": "server/domains/refund/schemas.ts", "name": "toRefundResponse" }
+        ],
+        "mustImports": [],
+        "mustContracts": [
+          { "contract": "contracts/refund.openapi.json", "kind": "operation", "method": "POST", "path": "/api/refunds" },
+          { "contract": "contracts/refund.openapi.json", "kind": "schema", "name": "CreateRefundRequest", "fields": ["orderId", "amountCents", "reason"] }
+        ],
+        "mustTests": [
+          { "file": "test/unit/refund.test.ts", "nameIncludes": "validates refund creation against the order, payment and prior refunds" },
+          { "file": "test/api/refund.api.test.ts", "nameIncludes": "returns structured validation and state errors without side effects" }
+        ]
+      },
+      "goldBasis": "Natural-language API behavior question for POST /api/refunds without naming any files, classes, or functions.",
+      "goldSources": ["contracts/refund.openapi.json", "Oxc-exports:server/domains/refund/service.ts,server/domains/refund/policy.ts,server/domains/refund/schemas.ts", "public-test:test/unit/refund.test.ts"]
+    },
+    {
+      "id": "H10-outbox-retry-dedupe",
+      "category": "primary",
+      "adversarialType": null,
+      "taskBucket": "OUTBOX",
+      "title": "Transient dispatcher failure retry and per-event deduplication in notifications outbox",
+      "query": {
+        "kind": "text",
+        "input": "When the notification delivery dispatcher fails transiently, how does the outbox keep the pending message for retry and guarantee each event key only creates one notification record?"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "notifications-outbox",
+        "focusFiles": [
+          "server/domains/notifications/service.ts",
+          "server/domains/notifications/outbox.ts"
+        ],
+        "mustSymbols": [
+          { "file": "server/domains/notifications/service.ts", "name": "NotificationsService.dispatchPending" },
+          { "file": "server/domains/notifications/service.ts", "name": "NotificationsService.dispatchMessage" },
+          { "file": "server/domains/notifications/outbox.ts", "name": "deliverOutboxMessage" }
+        ],
+        "mustImports": [
+          {
+            "from": "server/domains/notifications/service.ts",
+            "to": "server/domains/notifications/outbox.ts",
+            "names": ["deliverOutboxMessage", "OutboxDispatcher"]
+          }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/notifications.openapi.json", "kind": "operation", "method": "POST", "path": "/api/notifications/dispatch" },
+          { "contract": "contracts/notifications.openapi.json", "kind": "schema", "name": "OutboxMessage", "fields": ["eventKey", "status", "attempts"] },
+          { "contract": "contracts/notifications.openapi.json", "kind": "schema", "name": "NotificationRecord", "fields": ["eventKey", "notificationId", "outboxId"] }
+        ],
+        "mustTests": [
+          { "file": "test/invariants/notifications.outbox-dedupe.test.ts", "testId": "notifications.outbox-dedupe" },
+          { "file": "test/unit/notifications.test.ts", "nameIncludes": "keeps a failed delivery pending and delivers it on retry without duplicating the notification" }
+        ]
+      },
+      "goldBasis": "Natural-language phrasing of BR-6 outbox retry and event-key deduplication with zero symbol or file names.",
+      "goldSources": ["BR-6", "Oxc-exports:server/domains/notifications/service.ts,server/domains/notifications/outbox.ts", "public-test:test/unit/notifications.test.ts"]
+    },
+    {
+      "id": "HA01-ambiguous-nl-order-summary-spacing",
+      "category": "adversarial",
+      "adversarialType": "same-name-text",
+      "taskBucket": "ADV",
+      "title": "Ambiguous natural-language UI request on order summary without domain hint",
+      "query": {
+        "kind": "text",
+        "input": "Update the order summary card spacing and border styling."
+      },
+      "gold": {
+        "expectedStatus": "ambiguous",
+        "expectedCandidateRules": ["checkout-payments", "refund-lifecycle"]
+      },
+      "goldBasis": "Both checkout-payments and refund-lifecycle have an OrderSummary component; asking to style the 'order summary' without naming checkout or refund must return ambiguous rather than guessing.",
+      "goldSources": ["feature-map:checkout-payments.components", "feature-map:refund-lifecycle.components"]
+    },
+    {
+      "id": "HA02-ambiguous-bare-repository",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "taskBucket": "ADV",
+      "title": "Bare repository.ts exists in all five server domains",
+      "query": {
+        "kind": "file",
+        "input": "repository.ts"
+      },
+      "gold": {
+        "expectedStatus": "ambiguous",
+        "expectedCandidateFiles": [
+          "server/domains/billing/repository.ts",
+          "server/domains/checkout/repository.ts",
+          "server/domains/inventory/repository.ts",
+          "server/domains/notifications/repository.ts",
+          "server/domains/refund/repository.ts"
+        ],
+        "expectedCandidateRules": [
+          "billing-invoices",
+          "checkout-payments",
+          "inventory-reservations",
+          "notifications-outbox",
+          "refund-lifecycle"
+        ]
+      },
+      "goldBasis": "All five S0 domains contain server/domains/*/repository.ts; bare repository.ts must return ambiguous.",
+      "goldSources": ["S0-file-listing:server/domains/*/repository.ts"]
+    },
+    {
+      "id": "HA03-ambiguous-bare-schemas",
+      "category": "adversarial",
+      "adversarialType": "same-name-file",
+      "taskBucket": "ADV",
+      "title": "Bare schemas.ts exists in all five server domains",
+      "query": {
+        "kind": "file",
+        "input": "schemas.ts"
+      },
+      "gold": {
+        "expectedStatus": "ambiguous",
+        "expectedCandidateFiles": [
+          "server/domains/billing/schemas.ts",
+          "server/domains/checkout/schemas.ts",
+          "server/domains/inventory/schemas.ts",
+          "server/domains/notifications/schemas.ts",
+          "server/domains/refund/schemas.ts"
+        ],
+        "expectedCandidateRules": [
+          "billing-invoices",
+          "checkout-payments",
+          "inventory-reservations",
+          "notifications-outbox",
+          "refund-lifecycle"
+        ]
+      },
+      "goldBasis": "All five S0 domains contain server/domains/*/schemas.ts; bare schemas.ts must return ambiguous.",
+      "goldSources": ["S0-file-listing:server/domains/*/schemas.ts"]
+    },
+    {
+      "id": "HA04-test-only-billing-fee-rounding",
+      "category": "adversarial",
+      "adversarialType": "test-only",
+      "taskBucket": "ADV",
+      "title": "Test-only billing invariant file must emit only its own test",
+      "query": {
+        "kind": "file",
+        "input": "test/invariants/billing.fee-rounding.test.ts"
+      },
+      "gold": {
+        "expectedStatus": "test_only",
+        "expectedTargetFile": "test/invariants/billing.fee-rounding.test.ts",
+        "expectedOwnerRule": "billing-invoices",
+        "mustTests": [
+          { "file": "test/invariants/billing.fee-rounding.test.ts", "testId": "billing.fee-rounding" }
+        ]
+      },
+      "goldBasis": "Test files must return status=test_only with owner hint billing-invoices, zero production symbols, and zero contracts.",
+      "goldSources": ["feature-map:billing-invoices.invariant:billing.fee-rounding"]
+    },
+    {
+      "id": "HA05-cross-domain-route-get-order",
+      "category": "adversarial",
+      "adversarialType": "cross-domain-route",
+      "taskBucket": "ADV",
+      "title": "GET /api/orders/ord-1 must route strictly to checkout-payments",
+      "query": {
+        "kind": "route",
+        "method": "GET",
+        "input": "/api/orders/ord-1"
+      },
+      "gold": {
+        "expectedStatus": "ok",
+        "expectedRule": "checkout-payments",
+        "focusFiles": [
+          "server/domains/checkout/routes.ts",
+          "server/domains/checkout/service.ts"
+        ],
+        "mustSymbols": [
+          { "file": "server/domains/checkout/routes.ts", "name": "createCheckoutRoutes" },
+          { "file": "server/domains/checkout/service.ts", "name": "CheckoutService.getOrder" }
+        ],
+        "mustContracts": [
+          { "contract": "contracts/checkout.openapi.json", "kind": "operation", "method": "GET", "path": "/api/orders/{orderId}" },
+          { "contract": "contracts/checkout.openapi.json", "kind": "schema", "name": "Order", "fields": ["orderId", "customerName", "amountCents", "status"] }
+        ],
+        "mustTests": [
+          { "file": "test/api/checkout.api.test.ts", "nameIncludes": "creates orders, pays once and replays the payment over a real loopback HTTP server" }
+        ],
+        "forbidden": {
+          "rules": ["refund-lifecycle", "billing-invoices", "inventory-reservations", "notifications-outbox"],
+          "filePrefixes": ["server/domains/refund/", "server/domains/billing/", "contracts/refund.", "contracts/billing."],
+          "testPathPrefixes": ["test/unit/refund", "test/api/refund", "test/unit/billing"]
+        }
+      },
+      "goldBasis": "GET /api/orders/{orderId} belongs exclusively to checkout-payments; must not leak refund or billing files despite both referencing orders.",
+      "goldSources": ["Oxc-route:server/domains/checkout/routes.ts", "contracts/checkout.openapi.json:GET /api/orders/{orderId}"]
+    },
+    {
+      "id": "HA06-oov-apple-pay-biometric",
+      "category": "adversarial",
+      "adversarialType": "not-found",
+      "taskBucket": "ADV",
+      "title": "Out-of-vocabulary feature request (Stripe Apple Pay biometric wallet)",
+      "query": {
+        "kind": "text",
+        "input": "integrate Stripe Apple Pay biometric wallet tokenization"
+      },
+      "gold": {
+        "expectedStatus": "not_found"
+      },
+      "goldBasis": "None of Stripe, Apple, biometric, wallet, or tokenization exist in S0; must return not_found with empty context.",
+      "goldSources": ["manual:out-of-vocabulary"]
+    }
+  ]
+}

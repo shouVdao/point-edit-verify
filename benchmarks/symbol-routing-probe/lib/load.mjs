@@ -21,6 +21,7 @@ export const DEFAULT_REPO_REL = "benchmarks/midsize-commerce-probe";
 
 const EXCLUDED_DIRS = new Set([
   "node_modules", "dist", "coverage", "test-results", ".pev", "artifacts", ".git",
+  "benchmarks", "docs", ".vite", ".vite-temp", ".cache",
 ]);
 
 export function sha256(text) {
@@ -30,7 +31,8 @@ export function sha256(text) {
 export function resolveProbeRoots({ repoArg } = {}) {
   const repoRoot = path.resolve(import.meta.dirname, "../../..");
   const s0Dir = repoArg ? path.resolve(process.cwd(), repoArg) : path.join(repoRoot, DEFAULT_REPO_REL);
-  const s0Rel = path.relative(repoRoot, s0Dir).replaceAll("\\", "/");
+  const rel = path.relative(repoRoot, s0Dir).replaceAll("\\", "/");
+  const s0Rel = rel === "" ? "." : rel;
   return { repoRoot, s0Dir, s0Rel };
 }
 
@@ -41,20 +43,133 @@ function walk(dir, base = dir, out = []) {
       if (EXCLUDED_DIRS.has(entry.name)) continue;
       walk(path.join(dir, entry.name), base, out);
     } else if (entry.isFile()) {
+      if (entry.name.endsWith(".tsbuildinfo")) continue;
       out.push(path.relative(base, path.join(dir, entry.name)).replaceAll("\\", "/"));
     }
   }
   return out;
 }
 
-export function scanS0(s0Dir) {
-  const all = walk(s0Dir).sort(byPath);
-  const sourceFiles = all.filter((f) => /^(server|shared|src)\/.*\.(ts|tsx)$/.test(f));
-  const testFiles = all.filter((f) => /^test\/.*\.test\.tsx?$/.test(f));
-  const testCodeFiles = all.filter((f) => /^test\/.*\.(ts|tsx)$/.test(f));
-  const contractFiles = all.filter((f) => /^contracts\/.*\.openapi\.json$/.test(f));
+export function scanRepo(repoDir) {
+  const all = walk(repoDir).sort(byPath);
+  const isMonorepo = fs.existsSync(path.join(repoDir, "packages"));
+  let sourceFiles;
+  let testFiles;
+  let testCodeFiles;
+  let contractFiles;
+  if (isMonorepo) {
+    sourceFiles = all.filter(
+      (f) =>
+        /^(packages|examples)\/.*\/src\/.*\.(ts|tsx)$/.test(f) ||
+        /^(packages\/.*\/)?scripts\/.*\.mjs$/.test(f) ||
+        /^(server|shared|src)\/.*\.(ts|tsx)$/.test(f)
+    );
+    testFiles = all.filter((f) => /^((packages|examples)\/.*\/)?test\/.*\.test\.tsx?$/.test(f));
+    testCodeFiles = all.filter((f) => /^((packages|examples)\/.*\/)?test\/.*\.(ts|tsx)$/.test(f));
+    contractFiles = all.filter((f) => /^((packages|examples)\/.*\/)?contracts\/.*\.openapi\.json$/.test(f));
+  } else {
+    sourceFiles = all.filter((f) => /^(server|shared|src)\/.*\.(ts|tsx)$/.test(f));
+    testFiles = all.filter((f) => /^test\/.*\.test\.tsx?$/.test(f));
+    testCodeFiles = all.filter((f) => /^test\/.*\.(ts|tsx)$/.test(f));
+    contractFiles = all.filter((f) => /^contracts\/.*\.openapi\.json$/.test(f));
+  }
   const skillFiles = all.filter((f) => /^\.agent\/skill\/.*\.(json|md)$/.test(f));
-  return { all, sourceFiles, testFiles, testCodeFiles, contractFiles, skillFiles };
+  return { layout: isMonorepo ? "monorepo" : "s0", all, sourceFiles, testFiles, testCodeFiles, contractFiles, skillFiles };
+}
+
+export const scanS0 = scanRepo;
+
+function loadWorkspacePackages(repoDir, scanned) {
+  const byName = new Map();
+  if (scanned.layout !== "monorepo") return byName;
+  for (const file of scanned.all) {
+    if (!/^(packages|examples)\/.*\/package\.json$/.test(file)) continue;
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(repoDir, file), "utf8"));
+      if (typeof pkg?.name === "string" && pkg.name.length > 0) {
+        const dir = path.posix.dirname(file);
+        byName.set(pkg.name, dir);
+      }
+    } catch {
+      // ignore invalid package.json
+    }
+  }
+  return byName;
+}
+
+/**
+ * Expand FeatureMap file entries, supporting both exact file paths and
+ * directory-prefix entries ending with "/".
+ */
+export function expandFeaturePaths(entries, scanned, { includeTests = true, indexedOnly = false } = {}) {
+  const out = [];
+  const seen = new Set();
+  const knownAll = new Set(scanned.all);
+  const indexedPool = includeTests
+    ? [...scanned.sourceFiles, ...scanned.testFiles, ...scanned.contractFiles, ...scanned.skillFiles]
+    : [...scanned.sourceFiles, ...scanned.contractFiles];
+  const prefixPool = indexedOnly ? indexedPool : [...indexedPool];
+  const push = (f) => {
+    if (!seen.has(f)) {
+      seen.add(f);
+      out.push(f);
+    }
+  };
+  for (const raw of entries ?? []) {
+    if (typeof raw !== "string" || !raw) continue;
+    const entry = raw.replaceAll("\\", "/").replace(/^\.\//, "");
+    if (entry.endsWith("/")) {
+      for (const f of prefixPool) {
+        if (f.startsWith(entry)) push(f);
+      }
+    } else if (knownAll.has(entry)) {
+      push(entry);
+    }
+  }
+  return out;
+}
+
+/**
+ * Resolve `verification.command` (e.g. `pnpm --filter @pev/core test -- test/verifier/`)
+ * into real indexed test files without hardcoding repository paths.
+ */
+export function resolveTestCommandFiles(command, workspacePackages, scanned) {
+  if (typeof command !== "string" || !command.trim()) return [];
+  const found = [];
+  const seen = new Set();
+  const push = (f) => {
+    if (!seen.has(f)) {
+      seen.add(f);
+      found.push(f);
+    }
+  };
+  const segments = command.split(/&&|;/).map((s) => s.trim()).filter(Boolean);
+  for (const seg of segments) {
+    const filterMatch = /--filter\s+([^\s]+)/.exec(seg);
+    const pkgName = filterMatch?.[1]?.replace(/^["']|["']$/g, "") ?? null;
+    const pkgDir = pkgName ? workspacePackages.get(pkgName) ?? null : null;
+    if (!/\btest\b/.test(seg)) continue;
+    const dashDashIdx = seg.indexOf(" -- ");
+    if (dashDashIdx >= 0) {
+      const rest = seg.slice(dashDashIdx + 4).trim().split(/\s+/).filter((t) => t && !t.startsWith("-"));
+      for (const relArg of rest) {
+        const cleaned = relArg.replace(/^["']|["']$/g, "").replaceAll("\\", "/").replace(/^\.\//, "");
+        const candidate = pkgDir ? `${pkgDir}/${cleaned}` : cleaned;
+        if (candidate.endsWith("/")) {
+          for (const tf of scanned.testFiles) if (tf.startsWith(candidate)) push(tf);
+        } else {
+          for (const tf of scanned.testFiles) {
+            if (tf === candidate || tf.startsWith(`${candidate}/`)) push(tf);
+          }
+        }
+      }
+    } else if (pkgDir) {
+      for (const tf of scanned.testFiles) {
+        if (tf.startsWith(`${pkgDir}/test/`)) push(tf);
+      }
+    }
+  }
+  return found.sort(byPath);
 }
 
 export function loadRuntime(repoRoot) {
@@ -151,7 +266,7 @@ export function resolveSpecifier(fromFile, specifier, knownFiles) {
   return null;
 }
 
-function validateFeatureMap(s0Dir, map, extracted, contractsByFile, scanned) {
+function validateFeatureMap(s0Dir, map, extracted, contractsByFile, scanned, strictS0) {
   const issues = [];
   const checks = [];
   const check = (name, ok, detail = "") => {
@@ -162,7 +277,11 @@ function validateFeatureMap(s0Dir, map, extracted, contractsByFile, scanned) {
   check("skillDir is .agent/skill", map?.skillDir === ".agent/skill", String(map?.skillDir));
   check("rules is an array", Array.isArray(map?.rules));
   const rules = Array.isArray(map?.rules) ? map.rules : [];
-  check("rule count is 5", rules.length === 5, `got ${rules.length}`);
+  if (strictS0) {
+    check("rule count is 5", rules.length === 5, `got ${rules.length}`);
+  } else {
+    check("rule count >= 1", rules.length >= 1, `got ${rules.length}`);
+  }
   const ids = rules.map((r) => r?.id);
   check("rule ids unique and non-empty", ids.every((id) => typeof id === "string" && id.length > 0) && new Set(ids).size === ids.length, ids.join(","));
   const knownFiles = new Set(scanned.all);
@@ -172,16 +291,29 @@ function validateFeatureMap(s0Dir, map, extracted, contractsByFile, scanned) {
   const missingTests = [];
   const missingTestIds = [];
   const invalidRules = [];
+  const requiredFields = strictS0
+    ? ["files", "invariantFiles", "components", "routes", "invariants", "skills"]
+    : ["files", "invariantFiles", "invariants", "skills"];
+  const optionalArrayFields = strictS0 ? [] : ["components", "routes"];
   for (const rule of rules) {
     if (!rule || typeof rule !== "object") {
       invalidRules.push("non-object rule");
       continue;
     }
-    for (const field of ["files", "invariantFiles", "components", "routes", "invariants", "skills"]) {
+    for (const field of requiredFields) {
       if (!Array.isArray(rule[field])) invalidRules.push(`${rule.id}.${field} is not an array`);
     }
+    for (const field of optionalArrayFields) {
+      if (rule[field] !== undefined && !Array.isArray(rule[field])) {
+        invalidRules.push(`${rule.id}.${field} must be an array if present`);
+      }
+    }
     for (const file of [...(rule.files ?? []), ...(rule.invariantFiles ?? [])]) {
-      if (!knownFiles.has(file)) missingFiles.push(`${rule.id}:${file}`);
+      if (typeof file === "string" && file.endsWith("/")) {
+        if (!scanned.all.some((f) => f.startsWith(file))) missingFiles.push(`${rule.id}:${file}`);
+      } else if (!knownFiles.has(file)) {
+        missingFiles.push(`${rule.id}:${file}`);
+      }
     }
     for (const skill of rule.skills ?? []) {
       if (!knownFiles.has(skill)) missingFiles.push(`${rule.id}:${skill}`);
@@ -196,6 +328,10 @@ function validateFeatureMap(s0Dir, map, extracted, contractsByFile, scanned) {
         if (!fileTests.some((t) => t.testId === testId || t.name.startsWith(`${testId}:`))) {
           missingTestIds.push(`${testId} in ${testFile}`);
         }
+      } else if (!strictS0 && inv?.verification?.type === "test_command") {
+        if (typeof inv.verification.command !== "string" || inv.verification.command.trim().length === 0) {
+          invalidRules.push(`${rule.id}.${inv.id}.verification.command is empty`);
+        }
       }
     }
   }
@@ -207,8 +343,10 @@ function validateFeatureMap(s0Dir, map, extracted, contractsByFile, scanned) {
 
   const contractRefs = [];
   for (const rule of rules) {
-    const contractFiles = [...(rule.files ?? []), ...(rule.invariantFiles ?? [])].filter((f) => /^contracts\/.*\.openapi\.json$/.test(f));
-    check(`rule ${rule.id} declares exactly one OpenAPI contract`, contractFiles.length === 1, contractFiles.join(","));
+    const contractFiles = [...(rule.files ?? []), ...(rule.invariantFiles ?? [])].filter((f) => /(^|\/)contracts\/.*\.openapi\.json$/.test(f));
+    if (strictS0) {
+      check(`rule ${rule.id} declares exactly one OpenAPI contract`, contractFiles.length === 1, contractFiles.join(","));
+    }
     for (const cf of contractFiles) {
       contractRefs.push(cf);
       check(`contract ${cf} parsed`, contractsByFile.has(cf) && contractsByFile.get(cf).operations.length > 0);
@@ -220,14 +358,35 @@ function validateFeatureMap(s0Dir, map, extracted, contractsByFile, scanned) {
 /**
  * Build the full probe index for an S0 repository.
  */
-export async function buildIndex({ repoArg } = {}) {
+export async function buildIndex({ repoArg, skillSourceDir } = {}) {
   const roots = resolveProbeRoots({ repoArg });
   const { repoRoot, s0Dir, s0Rel } = roots;
   if (!fs.existsSync(s0Dir)) throw new Error(`Repository not found: ${s0Dir}`);
   const mods = await loadModules(repoRoot);
   const { parseSync, StaticImportGraph, runtime } = mods;
   const scanned = scanS0(s0Dir);
-  const read = (rel) => fs.readFileSync(path.join(s0Dir, rel), "utf8");
+  const fallbackSkillRoot = skillSourceDir ? path.resolve(skillSourceDir) : null;
+  if (fallbackSkillRoot && scanned.skillFiles.length === 0) {
+    const skillDir = path.join(fallbackSkillRoot, ".agent", "skill");
+    if (fs.existsSync(skillDir)) {
+      const extraSkills = walk(skillDir, fallbackSkillRoot)
+        .filter((f) => /^\.agent\/skill\/.*\.(json|md)$/.test(f))
+        .sort(byPath);
+      scanned.skillFiles = extraSkills;
+      for (const f of extraSkills) {
+        if (!scanned.all.includes(f)) scanned.all.push(f);
+      }
+      scanned.all.sort(byPath);
+    }
+  }
+  const read = (rel) => {
+    const primaryPath = path.join(s0Dir, rel);
+    if (fs.existsSync(primaryPath)) return fs.readFileSync(primaryPath, "utf8");
+    if (fallbackSkillRoot && /^\.agent\/skill\//.test(rel)) {
+      return fs.readFileSync(path.join(fallbackSkillRoot, rel), "utf8");
+    }
+    return fs.readFileSync(primaryPath, "utf8");
+  };
 
   const sourceTexts = new Map();
   for (const file of scanned.sourceFiles) sourceTexts.set(file, read(file));
@@ -290,7 +449,11 @@ export async function buildIndex({ repoArg } = {}) {
   // FeatureMap.
   const featureMapFile = ".agent/skill/feature-map.json";
   const featureMap = JSON.parse(read(featureMapFile));
-  const featureMapValidation = validateFeatureMap(s0Dir, featureMap, extracted, contracts, scanned);
+  const strictS0 = scanned.layout === "s0" && s0Rel === DEFAULT_REPO_REL;
+  const featureMapValidation = validateFeatureMap(s0Dir, featureMap, extracted, contracts, scanned, strictS0);
+  const workspacePackages = loadWorkspacePackages(s0Dir, scanned);
+  const expandPaths = (entries, opts) => expandFeaturePaths(entries, scanned, opts);
+  const resolveCommandTests = (cmd) => resolveTestCommandFiles(cmd, workspacePackages, scanned);
 
   // Symbol lookup helpers.
   const symbolsByFile = new Map();
@@ -306,9 +469,10 @@ export async function buildIndex({ repoArg } = {}) {
   // Component index from FeatureMap declared components -> real symbol/file.
   const components = new Map();
   for (const rule of featureMap.rules) {
+    const expandedRuleFiles = expandPaths(rule.files ?? []);
     for (const component of rule.components ?? []) {
       const candidates = [];
-      for (const file of rule.files ?? []) {
+      for (const file of expandedRuleFiles) {
         const stem = path.posix.basename(file).replace(/\.(tsx?|jsx?)$/, "");
         if (stem === component) candidates.push(file);
       }
@@ -338,6 +502,9 @@ export async function buildIndex({ repoArg } = {}) {
     featureMap,
     featureMapFile,
     featureMapValidation,
+    workspacePackages,
+    expandPaths,
+    resolveCommandTests,
     contracts,
     contractValidation,
     extracted,

@@ -59,8 +59,22 @@ export function baselineTextForFiles(index, files) {
 export function ruleFileBaseline(index, ruleId) {
   const rule = index.featureMap.rules.find((r) => r.id === ruleId);
   if (!rule) return { files: [], text: "", ...estimateText("") };
-  const declaredTests = (rule.invariants ?? []).map((inv) => inv.verification?.testFile).filter(Boolean);
-  const files = uniq([...(rule.invariantFiles ?? []), ...(rule.files ?? []), ...(rule.skills ?? []), ...declaredTests]).sort(byPath);
+  const expand = typeof index.expandPaths === "function" ? (entries) => index.expandPaths(entries) : (entries) => entries ?? [];
+  const resolveCmd = typeof index.resolveCommandTests === "function" ? (cmd) => index.resolveCommandTests(cmd) : () => [];
+  const declaredTests = (rule.invariants ?? []).flatMap((inv) => {
+    const out = [];
+    if (inv.verification?.testFile) out.push(inv.verification.testFile);
+    if (inv.verification?.type === "test_command" && inv.verification?.command) {
+      out.push(...resolveCmd(inv.verification.command));
+    }
+    return out;
+  });
+  const files = uniq([
+    ...expand(rule.invariantFiles ?? []),
+    ...expand(rule.files ?? []),
+    ...(rule.skills ?? []),
+    ...declaredTests,
+  ]).sort(byPath);
   const { files: present, text } = baselineTextForFiles(index, files);
   return { files: present, text, ...estimateText(text) };
 }
@@ -287,7 +301,9 @@ export function evaluateAdversarial(index, entry, context, renderText) {
   const candidateRules = uniq(candidates.flatMap((c) => c.ruleIds ?? (c.ruleId ? [c.ruleId] : []))).sort();
 
   if (gold.expectedStatus === "ambiguous") {
-    check("candidate_files_exact", JSON.stringify(candidateFiles) === JSON.stringify([...gold.expectedCandidateFiles].sort(byPath)), candidateFiles.join(", "));
+    if (gold.expectedCandidateFiles) {
+      check("candidate_files_exact", JSON.stringify(candidateFiles) === JSON.stringify([...gold.expectedCandidateFiles].sort(byPath)), candidateFiles.join(", "));
+    }
     if (gold.expectedCandidateRules) {
       check("candidate_rules_exact", JSON.stringify(candidateRules) === JSON.stringify([...gold.expectedCandidateRules].sort()), candidateRules.join(", "));
     }
@@ -304,7 +320,7 @@ export function evaluateAdversarial(index, entry, context, renderText) {
     check("no_contracts", context.contracts.length === 0);
     const testHits = gold.mustTests.every((expected) => context.tests.some((t) => testMatches(t, expected)));
     check("own_tests_present", testHits, context.tests.map((t) => t.name.slice(0, 40)).join(" | "));
-    check("only_test_helper_imports", context.oneHop.importedSymbols.every((s) => s.file.startsWith("test/")), context.oneHop.importedSymbols.map((s) => s.file).join(","));
+    check("only_test_helper_imports", context.oneHop.importedSymbols.every((s) => /(^|\/)test\//.test(s.file)), context.oneHop.importedSymbols.map((s) => s.file).join(","));
   } else if (gold.expectedStatus === "not_found") {
     check("no_candidates", candidates.length === 0, JSON.stringify(candidates));
     check("empty_rules", context.rules.length === 0);
@@ -369,20 +385,23 @@ export function evaluateAdversarial(index, entry, context, renderText) {
 }
 
 function aggregateCompression(compressions) {
+  if (compressions.length === 0) return null;
   const baseline = compressions.map((c) => c.baselineEstTokens);
   const symbol = compressions.map((c) => c.symbolEstTokens);
-  const ratios = compressions.map((c) => c.ratio);
-  const savings = compressions.map((c) => c.savingsPct);
+  const ratios = compressions.map((c) => c.ratio).filter((v) => v !== null && v !== undefined);
+  const savings = compressions.map((c) => c.savingsPct).filter((v) => v !== null && v !== undefined);
+  const sumBase = sum(baseline);
+  const sumSym = sum(symbol);
   return {
-    totalBaselineEstTokens: sum(baseline),
-    totalSymbolEstTokens: sum(symbol),
-    weightedCompressionRatio: Number((sum(baseline) / sum(symbol)).toFixed(3)),
-    weightedSavingsPct: Number(((1 - sum(symbol) / sum(baseline)) * 100).toFixed(1)),
+    totalBaselineEstTokens: sumBase,
+    totalSymbolEstTokens: sumSym,
+    weightedCompressionRatio: sumSym === 0 ? null : Number((sumBase / sumSym).toFixed(3)),
+    weightedSavingsPct: sumBase === 0 ? null : Number(((1 - sumSym / sumBase) * 100).toFixed(1)),
     medianCompressionRatio: median(ratios),
     meanCompressionRatio: mean(ratios),
     medianSavingsPct: median(savings),
-    minRatio: Math.min(...ratios),
-    maxRatio: Math.max(...ratios),
+    minRatio: ratios.length ? Math.min(...ratios) : null,
+    maxRatio: ratios.length ? Math.max(...ratios) : null,
   };
 }
 

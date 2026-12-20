@@ -36,9 +36,81 @@ export const NAME_TOKEN_WEIGHT = new Map([
   ["status", 0.6], ["type", 0.4], ["types", 0.4],
 ]);
 
+/**
+ * Lightweight, domain-agnostic CJK-to-English software engineering term bridge.
+ * Only consulted when input text contains CJK Unified Ideographs; zero effect
+ * on ASCII/English queries. Deterministic, zero-LLM, no embeddings.
+ */
+const CJK_TERM_BRIDGE = [
+  ["结账", "checkout"],
+  ["下单", "checkout order"],
+  ["支付", "payment pay"],
+  ["扣款", "capture payment"],
+  ["付款", "payment pay"],
+  ["回执", "receipt"],
+  ["订单", "order"],
+  ["库存", "inventory stock"],
+  ["预留", "reserve reservation"],
+  ["扣减", "deduct"],
+  ["回补", "restock"],
+  ["计费", "billing"],
+  ["账单", "invoice billing"],
+  ["发票", "invoice"],
+  ["费率", "fee"],
+  ["手续费", "fee"],
+  ["四舍五入", "round rounding"],
+  ["舍入", "round rounding"],
+  ["小计", "subtotal"],
+  ["退款", "refund"],
+  ["通知", "notification notifications"],
+  ["投递", "deliver delivery"],
+  ["入队", "enqueue"],
+  ["发件箱", "outbox"],
+  ["去重", "dedupe deduplicate"],
+  ["重试", "retry"],
+  ["重放", "replay"],
+  ["并发", "concurrent"],
+  ["幂等", "idempotency"],
+  ["事务", "transaction"],
+  ["原子", "atomic"],
+  ["回滚", "rollback"],
+  ["超时", "timeout"],
+  ["契约", "contract"],
+  ["按钮", "button"],
+  ["内边距", "padding"],
+  ["外边距", "margin"],
+  ["间距", "spacing"],
+  ["样式", "style"],
+  ["文案", "label text"],
+  ["提交", "submit"],
+  ["禁用", "disabled"],
+  ["渲染", "render"],
+  ["组件", "component"],
+  ["页面", "page"],
+  ["校验", "validation schema"],
+  ["兼容", "compatible"],
+  ["路由", "route"],
+  ["接口", "api endpoint"],
+  ["响应", "response"],
+  ["请求", "request"],
+  ["网关", "gateway"],
+];
+
+const HAS_CJK_RE = /[\u4e00-\u9fff]/;
+
+function expandCjkBridge(text) {
+  if (!HAS_CJK_RE.test(text)) return text;
+  const extras = [];
+  for (const [zh, en] of CJK_TERM_BRIDGE) {
+    if (text.includes(zh)) extras.push(en);
+  }
+  return extras.length > 0 ? `${text} ${extras.join(" ")}` : text;
+}
+
 /** Split camelCase / snake_case / kebab-case / paths into lowercase word tokens. */
 export function rawTokens(text) {
-  const spaced = String(text)
+  const bridged = expandCjkBridge(String(text));
+  const spaced = bridged
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
     .replace(/[^A-Za-z0-9]+/g, " ");

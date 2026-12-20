@@ -13,14 +13,44 @@
 import path from "node:path";
 import { tokenize, overlapScore, byPath, uniqueHits } from "./tokens.mjs";
 
-export const ROUTER_VERSION = "symbol-routing-probe-router/1";
+export const ROUTER_VERSION = "symbol-routing-probe-router/2";
 export const MIN_RULE_SCORE = 3.0;
 export const RULE_DOMINANCE = 1.25;
 
 const GENERIC_PATH_TOKENS = new Set([
   "server", "domains", "shared", "src", "features", "components", "pages", "hooks",
+  "packages", "examples", "scripts", "mjs", "cjs",
   "ts", "tsx", "js", "jsx", "json", "openapi", "contracts", "agent", "skill", "md",
   "test", "tests", "unit", "ui", "index", "app", "readme", "file", "files",
+]);
+
+const VISUAL_STYLE_CUES = new Set([
+  "padding", "px", "py", "pl", "pr", "pt", "pb", "margin", "mx", "my",
+  "color", "colors", "class", "classname", "classes", "style", "styles", "styling",
+  "button", "buttons", "label", "labels", "css", "tailwind", "layout", "text",
+  "font", "icon", "icons", "spacing", "gap", "border", "rounded", "width", "height",
+  "badge", "visual", "appearance", "alignment", "align", "horizontal", "vertical",
+  "bg", "hover", "shadow", "panel", "card", "component", "components", "ui",
+  "copy", "wording", "caption",
+]);
+
+const TAILWIND_CLASS_RE = /\b(?:px|py|pl|pr|pt|pb|mx|my|ml|mr|mt|mb|p|m|gap|w|h|text|bg|border|rounded|font|tracking|leading|shadow)-[a-z0-9[\]./]+\b/gi;
+
+const CROSS_LAYER_CUES = new Set([
+  "api", "endpoint", "endpoints", "route", "routes", "openapi", "contract", "contracts",
+  "schema", "schemas", "service", "services", "repository", "repositories",
+  "database", "db", "transaction", "transactional", "atomic", "atomically", "rollback",
+  "outbox", "idempotency", "idempotencykey", "retry", "retries", "replay", "replayed",
+  "response", "responses", "request", "requests", "payload", "server", "backend",
+  "capture", "gateway", "stock", "deduct", "deducted", "deduction", "restock", "restocked",
+  "reserve", "reservation", "reservations", "fee", "fees", "rounding", "round",
+  "pricing", "subtotal", "dispatch", "dispatcher", "deliver", "delivery", "enqueue",
+  "concurrent", "concurrency", "timeout", "http", "post", "put", "patch", "delete",
+  "mapper", "dto", "ledger", "eventkey", "unit", "work", "hook", "hooks", "fetch",
+  "submit", "submitting", "payment", "payments", "charge", "charged", "persist",
+  "persistence", "store", "storage", "calculation", "calculate", "compute",
+  "invariant", "invariants", "compat", "compatible", "backward", "backwards",
+  "paidat", "iso", "field", "fields", "status", "handler", "webhook",
 ]);
 
 const GENERIC_SYMBOL_NAMES = new Set([
@@ -130,16 +160,54 @@ function roleBase(file) {
   if (/^src\/features\/[^/]+\/pages\//.test(file)) return 50;
   if (/^src\/features\/[^/]+\/api\.ts$/.test(file)) return 48;
   if (/^src\//.test(file)) return 46;
+  if (/^(packages|examples)\/.*\/src\/index\.tsx?$/.test(file)) return 48;
+  if (/^packages\/protocol\/src\//.test(file)) return 55;
+  if (/^packages\/.*\/src\//.test(file)) return 62;
+  if (/^(packages\/.*\/)?scripts\/.*\.mjs$/.test(file)) return 56;
+  if (/^examples\/.*\/src\//.test(file)) return 50;
   return 45;
 }
 
+function packageRootForFile(file) {
+  const m = /^(packages\/(?:adapters|integrations)\/[^/]+|packages\/[^/]+|examples\/[^/]+)\//.exec(file);
+  return m ? m[1] : null;
+}
+
 function buildRuleModel(index, rule) {
-  const files = unique([...(rule.invariantFiles ?? []), ...(rule.files ?? [])]);
-  const sourceFiles = files.filter((f) => /\.(ts|tsx)$/.test(f));
-  const contractFiles = files.filter((f) => /^contracts\/.*\.openapi\.json$/.test(f));
+  const expand = typeof index.expandPaths === "function" ? (entries) => index.expandPaths(entries) : (entries) => entries ?? [];
+  const resolveCmd = typeof index.resolveCommandTests === "function" ? (cmd) => index.resolveCommandTests(cmd) : () => [];
+  const expandedInvariantFiles = expand(rule.invariantFiles ?? []);
+  const expandedRuleFiles = expand(rule.files ?? []);
+  const files = unique([...expandedInvariantFiles, ...expandedRuleFiles]);
+  const sourceFiles = files.filter((f) => index.sourceTexts.has(f));
+  const contractFiles = files.filter((f) => index.contracts.has(f));
+  const testFileSet = new Set(index.scanned.testFiles);
   const domain = rule.id.split("-")[0];
-  const domainKeywords = domain === "notifications" ? ["notifications", "notification"] : [domain];
-  const declaredInvariantTestFiles = unique((rule.invariants ?? []).map((inv) => inv.verification?.testFile).filter(Boolean));
+  let domainKeywords;
+  if (index.scanned.layout === "monorepo") {
+    const parts = rule.id.split("-").filter((w) => w.length >= 3 && !["and", "the", "for", "with"].includes(w));
+    const expanded = [];
+    for (const p of parts) {
+      expanded.push(p);
+      if (p.endsWith("ies") && p.length > 4) expanded.push(`${p.slice(0, -3)}y`);
+      else if (p.endsWith("s") && p.length > 4 && !p.endsWith("ss")) expanded.push(p.slice(0, -1));
+    }
+    domainKeywords = unique(expanded.length ? expanded : [domain]);
+  } else {
+    domainKeywords = domain === "notifications" ? ["notifications", "notification"] : [domain];
+  }
+  const declaredInvariantTestFiles = unique([
+    ...(rule.invariants ?? []).flatMap((inv) => {
+      const out = [];
+      if (inv.verification?.testFile) out.push(inv.verification.testFile);
+      if (inv.verification?.type === "test_command" && inv.verification?.command) {
+        out.push(...resolveCmd(inv.verification.command));
+      }
+      return out;
+    }),
+    ...files.filter((f) => testFileSet.has(f)),
+  ]);
+  const packageDirs = unique(sourceFiles.map(packageRootForFile).filter(Boolean));
 
   // lexically weighted rule document (surface tokens, before IDF)
   const raw = new Map();
@@ -166,10 +234,13 @@ function buildRuleModel(index, rule) {
     rule,
     domain,
     domainKeywords,
+    expandedInvariantFiles,
+    expandedRuleFiles,
     files,
     sourceFiles,
     contractFiles,
     declaredInvariantTestFiles,
+    packageDirs,
     rawWeights: raw,
     weights: null, // filled after IDF pass
     contextTokens: new Set(),
@@ -212,10 +283,14 @@ export function createRouter(index) {
   // declared frontend files. A file merely cross-referenced by another rule's
   // invariantFiles (e.g. inventory/service.ts inside refund-lifecycle) does not
   // steal ownership. Shared hubs produce no unique-symbol bonus.
+  const isMonorepo = index.scanned.layout === "monorepo";
   const modelOwnsSymbolFile = (model, file) => {
     const domainDir = /^server\/domains\/([^/]+)\//.exec(file)?.[1] ?? null;
     if (domainDir) return model.domain === domainDir;
-    return (model.rule.files ?? []).includes(file);
+    if (isMonorepo) {
+      return model.expandedRuleFiles.includes(file) || model.expandedInvariantFiles.includes(file);
+    }
+    return model.expandedRuleFiles.includes(file);
   };
   const nameToRules = new Map();
   for (const model of models) {
@@ -232,14 +307,16 @@ export function createRouter(index) {
 
   const ownerRulesForFile = (file) => {
     const domainDir = /^server\/domains\/([^/]+)\//.exec(file)?.[1] ?? null;
-    return models
-      .filter((m) => {
-        if ((m.rule.files ?? []).includes(file)) return true;
-        if (domainDir && m.domain === domainDir) return true;
-        if (m.contractFiles.includes(file)) return true;
-        return false;
-      })
+    if (domainDir) {
+      return models
+        .filter((m) => m.expandedRuleFiles.includes(file) || m.domain === domainDir || m.contractFiles.includes(file))
+        .map((m) => m.id);
+    }
+    const explicit = models
+      .filter((m) => m.expandedRuleFiles.includes(file) || m.contractFiles.includes(file))
       .map((m) => m.id);
+    if (explicit.length > 0 || !isMonorepo) return explicit;
+    return models.filter((m) => m.expandedInvariantFiles.includes(file)).map((m) => m.id);
   };
   const referencingRulesForFile = (file) => models.filter((m) => m.files.includes(file)).map((m) => m.id);
   const matchesDomainHint = (ruleId, domain) => {
@@ -512,7 +589,7 @@ export function createRouter(index) {
     const file = candidates[0];
     const queryTokens = new Set(tokenize(file));
 
-    if (/^test\/.*\.test\.tsx?$/.test(file)) {
+    if (/(^|\/)test\/.*\.test\.tsx?$/.test(file)) {
       const ownerRules = unique([
         ...models.filter((m) => m.declaredInvariantTestFiles.includes(file)).map((m) => m.id),
         ...models.filter((m) => m.domainKeywords.some((k) => isWordMention(file, k))).map((m) => m.id),
@@ -520,7 +597,7 @@ export function createRouter(index) {
       ]);
       return { status: "test_only", kind: "file", via: "test_file", file, ownerRules, queryTokens };
     }
-    if (file.startsWith("contracts/")) {
+    if (/(^|\/)contracts\/.*\.openapi\.json$/.test(file)) {
       const owners = ownerRulesForFile(file);
       return { status: "ok", kind: "file", via: "contract_file", ruleId: owners[0] ?? null, targetFile: file, contractTarget: true, queryTokens };
     }
@@ -561,7 +638,7 @@ export function createRouter(index) {
       if (/^https?:\/\//i.test(input) || input.startsWith("/")) kind = "route";
       else if (findInvariantExact(input)) kind = "invariant";
       else if (index.components.has(input)) kind = "component";
-      else if (/\.(tsx?|json)$/i.test(input) || input.includes("/")) kind = "file";
+      else if (/\.(tsx?|mjs|cjs|jsx?|json)$/i.test(input) || input.includes("/")) kind = "file";
       else kind = "text";
     }
     let decision;
@@ -584,10 +661,27 @@ export function createRouter(index) {
   // Context building
   // ---------------------------------------------------------------------
 
-  function rankFiles(model, decision, queryTokens) {
+  function isPureVisualUiQuery(input, queryTokens) {
+    const text = String(input ?? "");
+    if (/(?:^|[\s`"'(/])\/api\//i.test(text)) return false;
+    let hasVisualCue = TAILWIND_CLASS_RE.test(text);
+    TAILWIND_CLASS_RE.lastIndex = 0;
+    for (const t of queryTokens) {
+      if (CROSS_LAYER_CUES.has(t)) return false;
+      if (VISUAL_STYLE_CUES.has(t)) hasVisualCue = true;
+    }
+    return hasVisualCue;
+  }
+
+  function rankFiles(model, decision, queryTokens, { pureUi = false } = {}) {
     const targetFile = decision.targetFile ?? null;
     const routeLiteralFile = decision.routeLiterals?.[0]?.file ?? null;
     const handlerRefs = new Set((decision.routeLiterals ?? []).flatMap((l) => l.handlerRefs ?? []));
+    const inputText = String(decision.input ?? "");
+    const twClasses = pureUi ? unique((inputText.match(TAILWIND_CLASS_RE) ?? []).map((s) => s.toLowerCase())) : [];
+    const quotedPhrases = pureUi
+      ? unique([...inputText.matchAll(/["“'`]([^"”'`]{3,40})["”'`]/g)].map((m) => m[1].trim()).filter((s) => /[A-Za-z]/.test(s)))
+      : [];
     const scored = model.sourceFiles.map((file) => {
       let score = roleBase(file);
       const reasons = [];
@@ -598,6 +692,35 @@ export function createRouter(index) {
       if (routeLiteralFile && file === routeLiteralFile) {
         score += 200;
         reasons.push("route_literal_file");
+      }
+      if (pureUi) {
+        if (/^src\/features\/[^/]+\/components\//.test(file)) {
+          score += 35;
+          reasons.push("pure_ui_component");
+          const srcText = index.sourceTexts.get(file) ?? "";
+          const srcLower = srcText.toLowerCase();
+          let srcBonus = 0;
+          for (const cls of twClasses) {
+            if (srcLower.includes(cls)) srcBonus += 12;
+          }
+          for (const phrase of quotedPhrases) {
+            if (srcLower.includes(phrase.toLowerCase())) srcBonus += 10;
+          }
+          const srcToks = new Set(tokenize(srcText));
+          const nonDomainQueryToks = [...queryTokens].filter((t) => !model.domainKeywords.includes(t) && t.length >= 3);
+          let srcTokHits = 0;
+          for (const t of nonDomainQueryToks) {
+            if (srcToks.has(t)) srcTokHits += 1;
+          }
+          srcBonus += Math.min(srcTokHits * 2, 14);
+          if (srcBonus > 0) {
+            score += srcBonus;
+            reasons.push(`ui_src=${srcBonus}`);
+          }
+        } else if (/^src\/features\/[^/]+\/pages\//.test(file)) {
+          score += 10;
+          reasons.push("pure_ui_page");
+        }
       }
       const pathToks = new Set(tokenize(file.replace(/\.[^.]+$/, "")));
       const pathHits = countOverlap(queryTokens, pathToks);
@@ -645,7 +768,30 @@ export function createRouter(index) {
     "disabled", "submitting", "span", "div", "tailwind", "css", "visual", "interface",
   ]);
 
-  function symbolEvidence(sym, file, model, queryTokens, handlerRefs, inputLower = "") {
+  function collectPrimaryImportBoosts(model, primaryFiles) {
+    const modelSourceSet = new Set(model.sourceFiles ?? []);
+    const valueImported = new Set();
+    const typeImportedByFile = new Map();
+    for (const from of primaryFiles) {
+      const info = index.extracted.byFile.get(from);
+      for (const imp of info?.importsResolved ?? []) {
+        const to = imp.resolved;
+        if (!to || to === from || !modelSourceSet.has(to)) continue;
+        // Skip high-fan-in shared type hubs (e.g. shared/domain-types.ts).
+        if (index.graph.getReferrers(to).count > 25) continue;
+        for (const spec of imp.specifiers) {
+          if (!spec.imported || spec.imported === "*" || spec.imported === "default") continue;
+          const isType = spec.kind === "type" || imp.importKind === "type";
+          if (!isType) valueImported.add(`${to}#${spec.imported}`);
+          if (!typeImportedByFile.has(to)) typeImportedByFile.set(to, new Set());
+          typeImportedByFile.get(to).add(spec.imported);
+        }
+      }
+    }
+    return { valueImported, typeImportedByFile };
+  }
+
+  function symbolEvidence(sym, file, model, queryTokens, handlerRefs, inputLower = "", importBoosts = null, { isTarget = false } = {}) {
     const nameTokens = new Set(tokenize(sym.qualifiedName.replaceAll(".", " ")));
     const isMethod = sym.kind === "method" && Boolean(sym.parent);
     const simpleName = sym.qualifiedName.split(".").pop();
@@ -658,32 +804,79 @@ export function createRouter(index) {
     const qPath = uniqueHits(queryTokens, pathTokens);
     const cName = uniqueHits(model.contextTokens, nameTokens);
     const cSig = uniqueHits(model.contextTokens, sigTokens);
-    let qScore = 3.2 * qName.weighted + 1.5 * qSig.count + 1.0 * qPath.count;
+    const explicitMention =
+      simple.length >= 6 &&
+      !GENERIC_SYMBOL_NAMES.has(simple) &&
+      new RegExp(`(?<![a-z0-9_])${escapeRegex(simple.toLowerCase())}(?:s|d|ed|ing)?(?![a-z0-9_])`).test(inputLower);
+    const isPassiveType = sym.kind === "interface" || sym.kind === "type";
+    // Cap passive type/interface signature hits when not explicitly named so
+    // wide DTO definitions do not crowd out executable methods/functions.
+    const effectiveSigCount = !isTarget && isPassiveType && !explicitMention ? Math.min(qSig.count, 3) : qSig.count;
+    let qScore = 3.2 * qName.weighted + 1.5 * effectiveSigCount + 1.0 * qPath.count;
     let cScore = 0.45 * cName.count + 0.2 * cSig.count;
     if (sym.exported) {
       qScore += 0.8;
       cScore += 0.5;
     }
+    if (!isTarget) {
+      if (sym.kind === "function" || sym.kind === "method") qScore += 1.4;
+      else if ((sym.kind === "const" || sym.kind === "enum") && sym.exported) qScore += 1.2;
+      else if (isPassiveType && !explicitMention) qScore -= 1.2;
+    }
     if (handlerRefs.has(simple)) qScore += 8;
     // An explicit mention of the symbol's own name in the query is the
     // strongest deterministic signal available (e.g. "completeRefund",
     // "priceInvoiceLines", "InventoryService.reserve").
-    if (
-      simple.length >= 6 &&
-      !GENERIC_SYMBOL_NAMES.has(simple) &&
-      new RegExp(`(?<![a-z0-9_])${escapeRegex(simple.toLowerCase())}(?:s|d|ed|ing)?(?![a-z0-9_])`).test(inputLower)
-    ) {
+    if (explicitMention) {
       qScore += 6;
     }
-    return { qScore: round(qScore), cScore: round(cScore), total: round(qScore + cScore), qName: qName.count, qSig: qSig.count, qPath: qPath.count, handler: handlerRefs.has(simple) };
+    // Structural relevance from the 1-hop static import graph: symbols
+    // explicitly imported/consumed by primary rule files (or factories
+    // producing an imported interface) receive a moderate structural boost.
+    let importedBoost = false;
+    if (!isTarget && importBoosts) {
+      if (importBoosts.valueImported.has(`${file}#${sym.qualifiedName}`) || importBoosts.valueImported.has(`${file}#${sym.name}`)) {
+        qScore += 3.2;
+        cScore += 0.5;
+        importedBoost = true;
+      } else if (sym.exported && sym.kind === "function") {
+        const importedNames = importBoosts.typeImportedByFile.get(file);
+        if (importedNames) {
+          for (const typeName of importedNames) {
+            if (isWordMention(sym.signature, typeName)) {
+              qScore += 2.8;
+              cScore += 0.5;
+              importedBoost = true;
+              break;
+            }
+          }
+        }
+      } else if (sym.kind === "method" && sym.parent && importBoosts.valueImported.has(`${file}#${sym.parent}`) && qName.count > 0) {
+        qScore += 2.5;
+        cScore += 0.4;
+        importedBoost = true;
+      }
+    }
+    return {
+      qScore: round(qScore),
+      cScore: round(cScore),
+      total: round(qScore + cScore),
+      qName: qName.count,
+      qSig: qSig.count,
+      qPath: qPath.count,
+      handler: handlerRefs.has(simple),
+      explicitMention,
+      importedBoost,
+    };
   }
 
-  function selectSymbols(model, decision, files, queryTokens) {
-    const targetFile = decision.targetFile ?? null;
+  function selectSymbols(model, decision, files, queryTokens, { narrowFastpath = false, targetFileOverride = null } = {}) {
+    const targetFile = targetFileOverride ?? decision.targetFile ?? null;
     const routeLiteralFile = decision.routeLiterals?.[0]?.file ?? null;
     const handlerRefs = new Set((decision.routeLiterals ?? []).flatMap((l) => l.handlerRefs ?? []));
     const primarySet = new Set(files.primary);
     const inputLower = String(decision.input ?? "").toLowerCase();
+    const importBoosts = narrowFastpath ? null : collectPrimaryImportBoosts(model, files.primary);
     const selected = [];
     const seen = new Set();
     const push = (sym, file, role, score, evidence = null) => {
@@ -707,11 +900,11 @@ export function createRouter(index) {
       });
     };
 
-    // 1) Explicit target file (path / component / test-handled elsewhere):
+    // 1) Explicit target file (path / component / narrow UI fastpath):
     //    its full public surface, in source order.
     if (targetFile && index.symbolsByFile.has(targetFile)) {
       const syms = index.symbolsByFile.get(targetFile) ?? [];
-      const scored = syms.map((sym) => ({ sym, ev: symbolEvidence(sym, targetFile, model, queryTokens, handlerRefs, inputLower) }));
+      const scored = syms.map((sym) => ({ sym, ev: symbolEvidence(sym, targetFile, model, queryTokens, handlerRefs, inputLower, null, { isTarget: true }) }));
       const pathOnly = decision.kind === "file" && decision.via === "file_path";
       const exported = scored.filter((x) => x.sym.exported);
       const inner = pathOnly
@@ -744,11 +937,15 @@ export function createRouter(index) {
       for (const x of picked) push(x.sym, targetFile, "target", x.ev.total, x.ev);
     }
 
+    // Narrow single-file UI/component edit fastpath: emit ONLY target component's
+    // public surface; do not pull in the global backend rule pool.
+    if (narrowFastpath) return selected;
+
     // 2) Route-literal handler file: its exported route factory is the entry point.
     if (routeLiteralFile && routeLiteralFile !== targetFile && index.symbolsByFile.has(routeLiteralFile)) {
       for (const sym of index.symbolsByFile.get(routeLiteralFile) ?? []) {
         if (!sym.exported) continue;
-        const ev = symbolEvidence(sym, routeLiteralFile, model, queryTokens, handlerRefs, inputLower);
+        const ev = symbolEvidence(sym, routeLiteralFile, model, queryTokens, handlerRefs, inputLower, importBoosts);
         push(sym, routeLiteralFile, primarySet.has(routeLiteralFile) ? "rule" : "related", ev.total, ev);
       }
     }
@@ -762,7 +959,7 @@ export function createRouter(index) {
         // Dependency / prop / state bags describe wiring, not behaviour; they
         // are only emitted when they are the explicit target file's surface.
         if (/(Deps|Props|State)$/.test(simple)) continue;
-        const ev = symbolEvidence(sym, file, model, queryTokens, handlerRefs, inputLower);
+        const ev = symbolEvidence(sym, file, model, queryTokens, handlerRefs, inputLower, importBoosts);
         pool.push({ sym, file, ev });
       }
     }
@@ -790,7 +987,50 @@ export function createRouter(index) {
       chosen.push(x);
     }
     chosen.sort((a, b) => b.ev.total - a.ev.total || byPath(a.file, b.file) || a.sym.start - b.sym.start);
-    for (const x of chosen) push(x.sym, x.file, primarySet.has(x.file) ? "rule" : "related", x.ev.total, x.ev);
+
+    // Per-primary-file diversity top-slice: keep top 4 overall by score (plus any
+    // explicitly named symbols), then promote the leading behavioral symbol from
+    // each remaining qualified primary file that is structurally coupled
+    // (imported by primary) or scores strongly (>= 65% of top score).
+    const isBehavioral = (sym) => sym.kind === "function" || sym.kind === "method" || sym.kind === "class" || sym.kind === "const" || sym.kind === "enum";
+    const keyOf = (x) => `${x.file}#${x.sym.qualifiedName}`;
+    const topScore = chosen[0]?.ev.total ?? 0;
+    const topPrefix = [];
+    const placed = new Set();
+    for (const x of chosen.slice(0, 4)) {
+      topPrefix.push(x);
+      placed.add(keyOf(x));
+    }
+    for (const x of chosen) {
+      if (x.ev.explicitMention && !placed.has(keyOf(x)) && topPrefix.length < 6) {
+        topPrefix.push(x);
+        placed.add(keyOf(x));
+      }
+    }
+    const coveredPrimary = new Set(topPrefix.filter((x) => primarySet.has(x.file)).map((x) => x.file));
+    const promoted = [];
+    for (const file of files.primary) {
+      if (file === targetFile || file === routeLiteralFile || coveredPrimary.has(file)) continue;
+      if (index.graph.getReferrers(file).count > 25) continue;
+      if (decision.kind !== "route" && /\/routes\.ts$/.test(file)) continue;
+      const bestForFile = chosen.find(
+        (x) =>
+          x.file === file &&
+          !placed.has(keyOf(x)) &&
+          isBehavioral(x.sym) &&
+          x.ev.qScore >= PRIMARY_MIN_Q &&
+          (x.ev.importedBoost || x.ev.total >= topScore * 0.65)
+      );
+      if (bestForFile) {
+        promoted.push(bestForFile);
+        placed.add(keyOf(bestForFile));
+      }
+    }
+    promoted.sort((a, b) => b.ev.total - a.ev.total || byPath(a.file, b.file) || a.sym.start - b.sym.start);
+    const rest = chosen.filter((x) => !placed.has(keyOf(x)));
+    for (const x of [...topPrefix, ...promoted, ...rest]) {
+      push(x.sym, x.file, primarySet.has(x.file) ? "rule" : "related", x.ev.total, x.ev);
+    }
     return selected;
   }
 
@@ -954,12 +1194,75 @@ export function createRouter(index) {
     return output;
   }
 
-  function selectTests(model, decision, queryTokens, targetFile) {
+  function selectTests(model, decision, queryTokens, targetFile, { narrowFastpath = false } = {}) {
     const querySet = new Set(queryTokens);
     const declaredInvariantByTestId = new Map();
     for (const inv of model.rule.invariants ?? []) {
       if (inv.verification?.testFile) declaredInvariantByTestId.set(`${inv.verification.testFile}::${inv.verification.testId ?? inv.id}`, inv.id);
     }
+
+    if (narrowFastpath && targetFile) {
+      const targetStem = path.posix.basename(targetFile).replace(/\.[^.]+$/, "");
+      const directReferrers = new Set(index.graph.getReferrers(targetFile).referrers);
+      const indirectTestImporters = new Set();
+      for (const ref of directReferrers) {
+        if (/(^|\/)test\//.test(ref)) indirectTestImporters.add(ref);
+        for (const r2 of index.graph.getReferrers(ref).referrers) {
+          if (/(^|\/)test\//.test(r2)) indirectTestImporters.add(r2);
+        }
+      }
+      const uiCandidates = [];
+      for (const file of index.scanned.testFiles) {
+        const info = index.extracted.byFile.get(file);
+        const tests = info?.tests ?? [];
+        if (tests.length === 0) continue;
+        const isUiPath = /(^|\/)test\/ui\//.test(file);
+        const importsTarget = indirectTestImporters.has(file);
+        const pathHit = model.domainKeywords.some((k) => isWordMention(file.replaceAll("/", " ").replaceAll("-", " "), k) || file.includes(`/${k}`));
+        const srcText = index.testTexts.get(file) ?? "";
+        const mentionsTarget = isWordMention(srcText, targetStem);
+        if (!importsTarget && !mentionsTarget && !(isUiPath && pathHit)) continue;
+        for (const test of tests) {
+          const titleToks = new Set(tokenize(test.fullName));
+          const titleHits = countOverlap(querySet, titleToks);
+          const contextHits = countOverlap(model.contextTokens, titleToks);
+          let score = 4.0 * titleHits + 1.5 * contextHits;
+          const matchedBy = [];
+          if (importsTarget) {
+            score += 12;
+            matchedBy.push("imports_target_component");
+          }
+          if (mentionsTarget) {
+            score += 6;
+            matchedBy.push("mentions_target_component");
+          }
+          if (isUiPath && pathHit) {
+            score += 8;
+            matchedBy.push("ui_test_matches_domain");
+          }
+          if (titleHits > 0) matchedBy.push("title_overlap");
+          uiCandidates.push({
+            file,
+            line: test.line,
+            testId: test.testId,
+            name: test.name,
+            fullName: test.fullName,
+            declaredInvariantFor: null,
+            matchedBy,
+            score: round(score),
+          });
+        }
+      }
+      uiCandidates.sort((a, b) => b.score - a.score || byPath(a.file, b.file) || a.line - b.line);
+      if (uiCandidates.length > 0) {
+        return uiCandidates.slice(0, 5).map(({ score, ...rest }) => ({ ...rest, relevanceScore: score }));
+      }
+    }
+
+    const targetPkgDir = targetFile ? packageRootForFile(targetFile) : null;
+    const targetTestReferrers = new Set(
+      targetFile ? index.graph.getReferrers(targetFile).referrers.filter((r) => /(^|\/)test\//.test(r)) : []
+    );
     const candidates = [];
     for (const file of index.scanned.testFiles) {
       const info = index.extracted.byFile.get(file);
@@ -968,32 +1271,34 @@ export function createRouter(index) {
       const declared = model.declaredInvariantTestFiles.includes(file);
       const pathHit = model.domainKeywords.some((k) => isWordMention(file.replaceAll("/", " ").replaceAll("-", " "), k) || file.includes(`/${k}`));
       const mention = model.testMentions.has(file);
-      // Mention-only expansion is intentionally narrow:
-      //   - another rule's invariant test may exercise this rule's domain
-      //     (e.g. checkout.retry-deduct-once also covers inventory);
-      //   - a contract test may mention every domain, in which case only
-      //     cases whose title names this domain (or overlaps the query) count.
-      // Plain unit/UI tests from another domain are NOT pulled in just because
-      // their fixture happens to mention this domain word.
-      const crossInvariant = mention && /^test\/invariants\//.test(file) && !declared;
-      const contractTest = mention && /contracts\.openapi\.test\.ts$/.test(file);
-      if (!declared && !pathHit && !crossInvariant && !contractTest) continue;
+      const crossInvariant = !isMonorepo && mention && /^test\/invariants\//.test(file) && !declared;
+      const contractTest = !isMonorepo && mention && /contracts\.openapi\.test\.ts$/.test(file);
+      const samePkg = isMonorepo && model.packageDirs.some((dir) => file.startsWith(`${dir}/test/`));
+      const importsTarget = targetTestReferrers.has(file);
+      const sameTargetPkg = Boolean(targetPkgDir && file.startsWith(`${targetPkgDir}/test/`));
+      if (!declared && !pathHit && !crossInvariant && !contractTest && !samePkg && !importsTarget) continue;
+      const filePathToks = new Set(tokenize(file.replace(/\.[^.]+$/, "")));
+      const filePathQueryHits = countOverlap(querySet, filePathToks);
       for (const test of tests) {
         const titleToks = new Set(tokenize(test.fullName));
         const titleHits = countOverlap(querySet, titleToks);
         const contextHits = countOverlap(model.contextTokens, titleToks);
         const titleHasDomain = model.domainKeywords.some((k) => isWordMention(test.fullName, k) || titleToks.has(k));
-        // Mention-only test files (e.g. a contract test that mentions every domain)
-        // contribute only cases whose title is actually related to this rule.
         if (contractTest && !declared && !pathHit) {
           if (titleHits === 0 && !titleHasDomain) continue;
         }
-        // A foreign rule's invariant test only contributes when the query (or
-        // the test title's own domain word) makes it relevant; a route query
-        // like /api/inventory/restocks must not pull in the refund invariant.
         if (crossInvariant && !declared && !pathHit && titleHits === 0 && !titleHasDomain) continue;
-        let score = 3.0 * titleHits + 2.2 * contextHits;
+        if (samePkg && !declared && !pathHit && !importsTarget && titleHits === 0 && filePathQueryHits === 0) continue;
+        let score = 3.0 * titleHits + 2.2 * contextHits + (isMonorepo ? 2.5 * filePathQueryHits : 0);
         const matchedBy = [];
+        if (importsTarget) {
+          score += 12;
+          matchedBy.push("imports_target_file");
+        }
+        if (sameTargetPkg) {
+          score += 8;
+          matchedBy.push("same_package_as_target");
+        }
         if (declared) {
           score += 6;
           matchedBy.push("declared_invariant_test_file");
@@ -1067,6 +1372,11 @@ export function createRouter(index) {
         declaredInvariantFor: findInvariantExact(t.testId ?? "")?.invariant?.id ?? null,
         matchedBy: ["target_test_file"],
       }));
+      const rawOneHop = selectOneHop({}, decision, { primary: [decision.file] }, []);
+      const oneHop = {
+        ...rawOneHop,
+        importedSymbols: rawOneHop.importedSymbols.filter((s) => /(^|\/)test\//.test(s.file)),
+      };
       return {
         decision,
         context: {
@@ -1078,7 +1388,7 @@ export function createRouter(index) {
           candidates: [],
           files: { primary: [decision.file], related: [] },
           symbols: [],
-          oneHop: selectOneHop({}, decision, { primary: [decision.file] }, []),
+          oneHop,
           contracts: [],
           tests,
           message: "Target is a test file. Only its own test cases are returned; no production symbol is attributed to this file.",
@@ -1116,12 +1426,32 @@ export function createRouter(index) {
     // `qScore` uses only query evidence, `cScore` uses rule vocabulary, and a
     // non-primary file only enters the symbol pool on strong query evidence.
     const queryTokens = new Set(decision.queryTokens ?? tokenize(decision.input ?? ""));
-    const targetFile = decision.targetFile ?? null;
+    const pureUi = (decision.kind === "text" || decision.kind === "component") && isPureVisualUiQuery(decision.input, queryTokens);
+    const fileScores = rankFiles(model, decision, queryTokens, { pureUi });
 
-    const fileScores = rankFiles(model, decision, queryTokens);
+    // Narrow single-file UI/component edit fastpath: when a text/component query
+    // carries visual/style cues, zero cross-layer/backend cues, and cleanly
+    // resolves to a single frontend component under src/features/*/components/.
+    let targetFile = decision.targetFile ?? null;
+    let narrowFastpath = false;
+    if (pureUi) {
+      if (targetFile && /^src\/features\/[^/]+\/components\//.test(targetFile)) {
+        narrowFastpath = true;
+      } else if (!targetFile && fileScores[0] && /^src\/features\/[^/]+\/components\//.test(fileScores[0].file)) {
+        const second = fileScores[1];
+        if (!second || fileScores[0].score >= second.score + 4) {
+          targetFile = fileScores[0].file;
+          narrowFastpath = true;
+        }
+      }
+    }
+
     let primary;
     let related;
-    if (decision.kind === "file" && decision.contractTarget) {
+    if (narrowFastpath && targetFile) {
+      primary = [targetFile];
+      related = [];
+    } else if (decision.kind === "file" && decision.contractTarget) {
       primary = [];
       related = fileScores.map((s) => s.file);
     } else if (decision.kind === "file" && targetFile) {
@@ -1132,17 +1462,18 @@ export function createRouter(index) {
       related = fileScores.slice(5).map((s) => s.file);
     }
     const files = { primary, related };
-    const selectedSymbols = selectSymbols(model, decision, files, queryTokens);
-    const oneHop = selectOneHop(model, decision, files, selectedSymbols);
-    const contracts = selectContracts(model, decision, queryTokens, decision.kind === "route" ? [] : null, targetFile);
-    const tests = selectTests(model, decision, queryTokens, targetFile);
+    const effectiveDecision = targetFile && targetFile !== decision.targetFile ? { ...decision, targetFile, narrowFastpath } : { ...decision, narrowFastpath };
+    const selectedSymbols = selectSymbols(model, effectiveDecision, files, queryTokens, { narrowFastpath, targetFileOverride: targetFile });
+    const oneHop = selectOneHop(model, effectiveDecision, files, selectedSymbols);
+    const contracts = narrowFastpath ? [] : selectContracts(model, effectiveDecision, queryTokens, decision.kind === "route" ? [] : null, targetFile);
+    const tests = selectTests(model, effectiveDecision, queryTokens, targetFile, { narrowFastpath });
     const ruleScore = (decision.ruleScores ?? []).find((s) => s.ruleId === model.id) ?? null;
     let confidence = "high";
     if (decision.kind === "text") confidence = ruleScore && decision.ruleScores[1]?.score > 0 && ruleScore.score < decision.ruleScores[1].score * 1.75 ? "medium" : "high";
     if (decision.confidence === "low") confidence = "low";
 
     return {
-      decision,
+      decision: effectiveDecision,
       context: {
         status: "ok",
         confidence,
@@ -1152,7 +1483,7 @@ export function createRouter(index) {
           ...(targetFile ? { resolvedFile: targetFile } : {}),
           ...(decision.routePattern ? { routePattern: decision.routePattern } : {}),
           ...(decision.routeLiterals?.length ? { routeLiterals: decision.routeLiterals.map((l) => `${l.method} ${l.path}`) } : {}),
-          mapping: decision.via,
+          mapping: narrowFastpath ? `${decision.via ?? "lexical"}:narrow_ui_fastpath` : decision.via,
         },
         rules: [{ id: model.id, role: "primary", ...(ruleScore ? { lexicalScore: ruleScore.score } : {}) }],
         ...(model.rule.invariants?.length ? { invariants: model.rule.invariants.map((inv) => ({ id: inv.id, severity: inv.severity, testFile: inv.verification?.testFile ?? null, testId: inv.verification?.testId ?? null })) } : {}),
