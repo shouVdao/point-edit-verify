@@ -1162,8 +1162,16 @@ describe("formal-analysis disk loader & CLI end-to-end self-check", () => {
         '{"sha256": "ea719f68eb4ffad522086e8e2ffeb2647042b7a720b936de2cfd3e3bbe824f57"}',
         "Authorization: Bearer [REDACTED]",
         '{"mcpToken": "[REDACTED]"}',
+        "apiKey: [REDACTED]",
       ].join("\n");
       assert.deepEqual(scanTextForSecrets(benign), []);
+
+      // Verify raw sk-* API key tokens trigger api_key_sk_token without echoing the raw value
+      const fakeApiKey = "sk-syntheticLeakCheck0123456789abcdef";
+      const skFindings = scanTextForSecrets(`api_key=${fakeApiKey}\n`);
+      assert.equal(skFindings.length, 1);
+      assert.equal(skFindings[0].rule, "api_key_sk_token");
+      assert.equal(JSON.stringify(skFindings).includes(fakeApiKey), false);
 
       // Verify extractProductEventsFromMcpJsonl ignores non-verdict read-only tools
       const extracted = extractProductEventsFromMcpJsonl([

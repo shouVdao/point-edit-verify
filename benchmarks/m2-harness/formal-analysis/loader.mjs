@@ -71,6 +71,10 @@ const SECRET_RULES = [
     id: "pev_session_cookie",
     regex: /\bpev_session=(?!\[REDACTED\])[^\s;"']{8,}/gi,
   },
+  {
+    id: "api_key_sk_token",
+    regex: /\bsk-[A-Za-z0-9_-]{20,}\b/g,
+  },
 ];
 
 function toPosix(filePath) {
