@@ -94,6 +94,9 @@ Options:
   --force                allow replacing an existing non-empty clone directory
   --node-modules <mode>  junction (default) | copy | none
   --pev-commit <sha>     forwarded to overlays/arm-b/apply.mjs when Arm B
+  --arm-b-mirror <dir>   Arm B only: pre-built mirror dir from overlays/arm-b/build-runtime-mirror.mjs
+  --tarballs <dir>       Arm B only: local @pev/* tarball dir copied into .pev/pev-tarballs/
+  --arm-b-node-modules <dir>  Arm B only: frozen node_modules dir with @pev/* installed
   --meta <file>          override prepare.json path
   --hashes <file>        override hashes.json path
   --skip-evidence        T4 only: do not install evidence bundles
@@ -345,7 +348,7 @@ function applyLayoutMtimes(cloneDir, layout) {
 }
 
 /** Arm B: copy `.agent/skill` from S0 and invoke the overlay apply script. */
-function applyArmB(cloneDir, s0Dir, { pevCommit }) {
+function applyArmB(cloneDir, s0Dir, { pevCommit, tarballsDir }) {
   const skillSource = path.join(s0Dir, ".agent");
   const agentResult = { copied: false, files: [], source: skillSource };
   if (existsSync(skillSource)) {
@@ -356,12 +359,30 @@ function applyArmB(cloneDir, s0Dir, { pevCommit }) {
     throw new Error(`Arm B requires .agent/skill in the S0 tree: ${skillSource} is missing`);
   }
 
+  let cloneTarballsDir = null;
+  const copiedTarballs = [];
+  if (tarballsDir) {
+    if (!existsSync(tarballsDir)) {
+      throw new Error(`Arm B tarballs directory not found: ${tarballsDir}`);
+    }
+    cloneTarballsDir = path.join(cloneDir, ".pev", "pev-tarballs");
+    mkdirSync(cloneTarballsDir, { recursive: true });
+    for (const name of readdirSync(tarballsDir).sort()) {
+      if (!name.endsWith(".tgz")) continue;
+      copyFileSync(path.join(tarballsDir, name), path.join(cloneTarballsDir, name));
+      copiedTarballs.push(name);
+    }
+  }
+
   const applyScript = path.join(OVERLAY_DIR, "apply.mjs");
   let overlay;
   if (existsSync(applyScript)) {
     const args = [applyScript, "--clone", cloneDir, "--s0", s0Dir];
     if (pevCommit) {
       args.push("--pev-commit", pevCommit);
+    }
+    if (cloneTarballsDir && copiedTarballs.length > 0) {
+      args.push("--tarballs", cloneTarballsDir);
     }
     const result = run(process.execPath, args, REPO_ROOT, { allowFailure: true });
     let parsed = null;
@@ -460,22 +481,22 @@ function walkRelative(dir, base = dir, out = []) {
   return out;
 }
 
-function setupNodeModules(cloneDir, s0Dir, mode) {
+function setupNodeModules(cloneDir, s0Dir, mode, { sourceOverride = null } = {}) {
   if (mode === "none") {
-    return { mode: "none", target: null };
+    return { mode: "none", target: null, source: null };
   }
-  const source = path.join(s0Dir, "node_modules");
+  const source = sourceOverride ? path.resolve(sourceOverride) : path.join(s0Dir, "node_modules");
   if (!existsSync(source)) {
-    return { mode: "missing", target: null, warning: `S0 node_modules not found at ${source}` };
+    return { mode: "missing", target: null, source, warning: `node_modules source not found at ${source}` };
   }
   const target = path.join(cloneDir, "node_modules");
   if (existsSync(target)) {
-    return { mode: "existing", target };
+    return { mode: "existing", target, source };
   }
   if (mode === "copy") {
     try {
       cpSync(source, target, { recursive: true, verbatimSymlinks: true });
-      return { mode: "copy", target };
+      return { mode: "copy", target, source };
     } catch (error) {
       // Fall through to a junction rather than failing the whole preparation.
       console.warn(`[prepare-run] node_modules copy failed (${error instanceof Error ? error.message : String(error)}); falling back to junction`);
@@ -483,7 +504,7 @@ function setupNodeModules(cloneDir, s0Dir, mode) {
   }
   const linkType = process.platform === "win32" ? "junction" : "dir";
   symlinkSync(realpathSync(source), target, linkType);
-  return { mode: mode === "copy" ? "junction(fallback)" : "junction", target };
+  return { mode: mode === "copy" ? "junction(fallback)" : "junction", target, source };
 }
 
 function hashClone(cloneDir, s0FileList, agentFiles) {
@@ -573,6 +594,14 @@ function main() {
     if (arm !== "A" && arm !== "B") {
       throw new UsageError(`--arm must be A or B (got ${args.arm})`);
     }
+    if (
+      arm === "A" &&
+      (args["arm-b-mirror"] || args.tarballs || args["arm-b-node-modules"])
+    ) {
+      throw new UsageError(
+        "--arm-b-mirror / --tarballs / --arm-b-node-modules are strictly forbidden for --arm A."
+      );
+    }
     if (args["run-dir"] && args["out-dir"]) {
       throw new UsageError("Use either --run-dir or --out-dir, not both");
     }
@@ -633,11 +662,53 @@ function main() {
     }
 
     let armB = null;
+    let armBMirrorMeta = null;
+    let armBNodeModulesOverride = args["arm-b-node-modules"]
+      ? path.resolve(args["arm-b-node-modules"])
+      : null;
     if (arm === "B") {
-      armB = applyArmB(cloneDir, s0Dir, { pevCommit: args["pev-commit"] });
+      let resolvedTarballsDir = args.tarballs ? path.resolve(args.tarballs) : null;
+      let resolvedPevCommit = args["pev-commit"];
+      if (args["arm-b-mirror"]) {
+        const mirrorDir = path.resolve(args["arm-b-mirror"]);
+        const manifestFile = path.join(mirrorDir, "mirror-manifest.json");
+        if (!existsSync(manifestFile)) {
+          throw new Error(
+            `Arm B mirror manifest missing at ${manifestFile}. Run overlays/arm-b/build-runtime-mirror.mjs first.`
+          );
+        }
+        const mirrorManifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+        if (mirrorManifest.format !== "pev.m2.arm-b-runtime-mirror") {
+          throw new Error(`Invalid Arm B mirror manifest format at ${manifestFile}`);
+        }
+        if (!resolvedTarballsDir) {
+          resolvedTarballsDir = path.resolve(mirrorDir, "tarballs");
+        }
+        if (!armBNodeModulesOverride) {
+          armBNodeModulesOverride = path.resolve(mirrorDir, "workspace", "node_modules");
+        }
+        if (!resolvedPevCommit && mirrorManifest.pevCommit) {
+          resolvedPevCommit = mirrorManifest.pevCommit;
+        }
+        armBMirrorMeta = {
+          mirrorDir: toPosix(mirrorDir),
+          manifestPath: toPosix(manifestFile),
+          pevCommit: mirrorManifest.pevCommit ?? null,
+          binDir: toPosix(path.resolve(mirrorDir, "bin")),
+        };
+      }
+      armB = applyArmB(cloneDir, s0Dir, {
+        pevCommit: resolvedPevCommit,
+        tarballsDir: resolvedTarballsDir,
+      });
     }
 
-    const nodeModules = setupNodeModules(cloneDir, s0Dir, args["node-modules"] ?? "junction");
+    const nodeModules = setupNodeModules(
+      cloneDir,
+      s0Dir,
+      args["node-modules"] ?? "junction",
+      { sourceOverride: arm === "B" ? armBNodeModulesOverride : null }
+    );
 
     const head = git(cloneDir, ["rev-parse", "HEAD"]).stdout;
     const statusRaw = git(cloneDir, ["status", "--porcelain"]).stdout;
@@ -698,6 +769,7 @@ function main() {
       armB: armB
         ? {
             agent: armB.agent,
+            mirror: armBMirrorMeta,
             overlay: {
               method: armB.overlay.method,
               status: armB.overlay.status,

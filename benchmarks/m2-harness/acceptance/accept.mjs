@@ -112,6 +112,8 @@ function findRunMeta(runDir, metaDir) {
     path.join(metaDir, "run.json"),
     path.join(runDir, "hashes.json"),
     path.join(metaDir, "hashes.json"),
+    path.join(runDir, "prepare.json"),
+    path.join(metaDir, "prepare.json"),
   ];
   const out = {};
   for (const file of candidates) {
@@ -429,9 +431,24 @@ function applyArmBBaseline(baseDir, task, arm, meta, cloneDir) {
   }
   const pevCommit = runJson.pevCommit ?? runJson.overlay?.pevCommit ?? marker.pevCommit ?? "local";
   result.pevCommit = pevCommit;
+  const hashesArmB = meta["hashes.json"]?.armB ?? null;
+  const prepareArmB = meta["prepare.json"]?.armB ?? null;
+  const hasTrustedArmBMeta = Boolean(hashesArmB || prepareArmB);
+  const tarballsExpected = hasTrustedArmBMeta
+    ? hashesArmB?.overlayNeedsInstall === false || prepareArmB?.overlay?.needsInstall === false
+    : existsSync(path.join(cloneDir, ".pev", "pev-tarballs"));
   const applyScript = path.join(HARNESS_DIR, "overlays", "arm-b", "apply.mjs");
   if (existsSync(applyScript)) {
-    const res = runProcess(process.execPath, [applyScript, "--clone", baseDir, "--s0", S0_DIR, "--pev-commit", String(pevCommit)], {
+    const applyArgs = [applyScript, "--clone", baseDir, "--s0", S0_DIR, "--pev-commit", String(pevCommit)];
+    if (tarballsExpected) {
+      const baseTarballsDir = path.join(baseDir, ".pev", "pev-tarballs");
+      mkdirSync(baseTarballsDir, { recursive: true });
+      for (const short of ["protocol", "core", "adapter-react", "adapter-vue", "overlay", "vite", "daemon", "mcp"]) {
+        writeFileSync(path.join(baseTarballsDir, `${short}-0.2.0.tgz`), "");
+      }
+      applyArgs.push("--tarballs", baseTarballsDir);
+    }
+    const res = runProcess(process.execPath, applyArgs, {
       timeoutMs: 60_000,
     });
     if (res.exitCode === 0) {
@@ -1684,10 +1701,9 @@ async function main() {
   let result;
   try {
     const appliedSetup = buildStartState(task, baseDir);
-    let baseHashes = hashTree(baseDir, { mode: "worker" });
-    const overlayInfo = applyArmBBaseline(baseDir, task, arm, meta, layout.cloneDir);
     workerBaselineDir = makeTempDir(`pev-wbase-${TASK}`);
     copyTree(baseDir, workerBaselineDir);
+    const overlayInfo = applyArmBBaseline(workerBaselineDir, task, arm, meta, layout.cloneDir);
     const workerBaselineHashes = hashTree(workerBaselineDir, { mode: "worker" });
 
     if (TASK === "T4") {

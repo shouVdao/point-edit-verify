@@ -4,6 +4,7 @@
 # the full per-run repository clones.
 acceptance/calibration/*/repo/
 acceptance/calibration/_*/repo/
+.cache/
 **/node_modules/
 **/.pev/
 **/dist/

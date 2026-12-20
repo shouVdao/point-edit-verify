@@ -18,26 +18,35 @@ worker-diff baseline (worker edits to overlay files are still flagged).
 ## Usage
 
 ```bash
+# 1) Build commit-pinned offline tarballs + frozen Arm B node_modules mirror (once per pevCommit)
+node benchmarks/m2-harness/overlays/arm-b/build-runtime-mirror.mjs
+
+# 2) Prepare an Arm B clone wired to the frozen mirror (copies tarballs to .pev/pev-tarballs & links Arm B node_modules)
+node benchmarks/m2-harness/prepare-run.mjs --task T2 --arm B \
+  --arm-b-mirror benchmarks/m2-harness/.cache/arm-b-runtime/<pevCommit> \
+  --run-dir <runDir>
+
+# Or apply the static overlay only (without offline mirror; needsInstall=true)
 node benchmarks/m2-harness/overlays/arm-b/apply.mjs \
   --clone <runDir>/repo --s0 benchmarks/midsize-commerce-probe \
   --pev-commit <git-sha|local>
 ```
 
-`prepare-run.mjs --arm B` invokes this automatically.
+`prepare-run.mjs --arm B` invokes `apply.mjs` automatically; passing
+`--arm-b-mirror` (Arm B only — rejected on Arm A) attaches the pre-built
+tarballs and frozen Arm B `node_modules` without modifying `pnpm-lock.yaml` or
+contaminating S0/Arm A.
 
-## Known gaps (P0, honest)
+## Known gaps (honest)
 
-- **Offline tarball build/install is not wired.** `apply.mjs` writes
-  `file:.pev/pev-tarballs/<pkg>-0.2.0.tgz` references and sets
-  `tarballsAvailable:false` / `needsInstall:true` unless `--tarballs <dir>` is
-  supplied with pre-built tarballs. A fully assembled Arm B run still needs:
-  `pnpm -r pack`-equivalent tarballs for the `@pev/*` packages (all workspace
-  dependencies rewritten), an offline `pnpm install --offline` into a frozen
-  `node_modules` mirror, and a `pev` launcher on PATH for the worker side.
-- **Live Vite/Chromium warm-up is not exercised in P0.** `T1-F`/browser
-  pre-heating is `not_run` in this environment (no manual Chromium driver);
-  do not reuse old sample numbers.
-- `preflight.mjs --arm B` audits what can be verified statically (marker,
-  `.agent`, Vite/package wiring, MCP registration) and reports
-  `runtimeReady:false` until the deps + daemon health + 8 MCP tools are all
-  present. It never prints `.pev/daemon.json` contents.
+- **Offline tarball mirror (`build-runtime-mirror.mjs`) is now implemented**
+  under `.cache/arm-b-runtime/<pevCommit>/` (gitignored): packs all 8 `@pev/*`
+  tarballs, runs offline `pnpm install` with `overrides` + `packageExtensions`
+  (`@pev/daemon` -> optional `@pev/mcp`), generates isolated `bin/pev(.cmd)`
+  launchers, and passes `@pev/vite` / `pev --help` / `@pev/mcp` smoke checks.
+- **Live Vite/Chromium warm-up & isomorphic worker runner** are still separate
+  next steps (`T1-F` / formal 2×2 remain `not_run` / `INCONCLUSIVE`).
+- `preflight.mjs --arm B --require-daemon --mcp-smoke` now reaches
+  `runtimeReady: true` once an Arm B clone is prepared with `--arm-b-mirror`
+  and a live `pev dev` daemon is running against that clone. It never prints
+  `.pev/daemon.json` contents.
