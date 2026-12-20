@@ -7,7 +7,18 @@
  *   node --test benchmarks/m2-harness/formal-analysis/self-check.test.mjs
  */
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   FORMAL_ARMS,
   FORMAL_TASKS,
@@ -19,6 +30,18 @@ import {
   summarizeBooleanField,
   summarizeNumericField,
 } from "./analyzer.mjs";
+import { runFormalCli } from "./cli.mjs";
+import {
+  analyzeFormalDiskDirectory,
+  extractProductEventsFromMcpJsonl,
+  scanTextForSecrets,
+} from "./loader.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const M2_HARNESS_DIR = path.resolve(__dirname, "..");
+const FROZEN_PREREG_PATH = path.join(M2_HARNESS_DIR, "preregistration.json");
+const REAL_CALIBRATION_DIR = path.join(M2_HARNESS_DIR, "acceptance", "calibration");
+const CLI_PATH = path.join(__dirname, "cli.mjs");
 
 const SYNTHETIC_MAINTENANCE = Object.freeze({
   H_init_minutes: 15,
@@ -639,5 +662,517 @@ describe("formal-analysis: statistical helpers, net benefit sensitivity, and saf
     });
     assert.equal(lowerT3Res.tiers.lightweight.criteria.correctnessGuard.status, "inconclusive");
     assert.equal(lowerT3Res.gate, "INCONCLUSIVE");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Disk-tree end-to-end self-check (loader.mjs + cli.mjs) in ephemeral tmpdir
+// ---------------------------------------------------------------------------
+function writeJson(filePath, value) {
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}
+
+function writeJsonl(filePath, entries) {
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  writeFileSync(
+    filePath,
+    `${entries.map((e) => JSON.stringify(e)).join("\n")}\n`,
+    "utf8"
+  );
+}
+
+/**
+ * Materializes a synthetic 2x2x6x6 formal run tree inside `rootDir` matching the
+ * frozen `preregistration.json` hashes, with optional per-run overrides.
+ */
+function materializeSyntheticDiskTree(rootDir, options = {}) {
+  const prereg = JSON.parse(readFileSync(FROZEN_PREREG_PATH, "utf8"));
+  const {
+    includePricing = true,
+    includeMaintenance = true,
+    mutateRun = null,
+  } = options;
+
+  if (includePricing) {
+    writeJson(path.join(rootDir, "pricing.json"), {
+      synthetic: true,
+      currency: "USD",
+      models: {
+        "syn-strong-v1": {
+          rates: { input_uncached: 3.0, cache_read: 0.3, cache_write: 3.75, output: 15.0 },
+        },
+        "syn-light-v1": {
+          rates: { input_uncached: 0.5, cache_read: 0.05, cache_write: 0.6, output: 2.0 },
+        },
+      },
+    });
+  }
+
+  if (includeMaintenance) {
+    writeJson(path.join(rootDir, "maintenance", "timings.json"), {
+      synthetic: true,
+      H_init_minutes: 15,
+      H_maint_minutes: 1,
+      H_glue_minutes: 0,
+    });
+  }
+
+  const runOrder = [];
+
+  for (const tier of FORMAL_TIERS) {
+    const model = tier === "strong" ? "syn-strong-v1" : "syn-light-v1";
+    for (const taskId of FORMAL_TASKS) {
+      const taskHashes = prereg.hashes.tasks[taskId];
+      const hiddenFiles = Object.entries(taskHashes.hiddenTestHashes ?? {}).map(
+        ([file, sha256]) => ({
+          file: `test/hidden/${file}`,
+          sha256,
+          declaredSha256: sha256,
+        })
+      );
+
+      for (const arm of FORMAL_ARMS) {
+        const isArmB = arm === "B";
+        for (let replicate = 1; replicate <= 6; replicate += 1) {
+          const runId = `syn-${tier}-${taskId}-${arm}-r${replicate}`;
+          const runDir = path.join(rootDir, tier, taskId, runId);
+          mkdirSync(runDir, { recursive: true });
+          runOrder.push({ tier, taskId, arm, replicate, runId });
+
+          const hit = isArmB ? true : replicate <= 2;
+          const runJson = {
+            synthetic: true,
+            fixtureOnly: true,
+            dataOrigin: "synthetic_self_check",
+            runId,
+            tier,
+            model,
+            taskId,
+            arm,
+            replicate,
+            excluded: false,
+            first_location_hit: hit,
+            tool_calls_total: isArmB ? 12 : 18,
+            hiddenLeak: false,
+            armMixing: false,
+            mcpBypass: false,
+          };
+
+          const acceptance = {
+            format: "pev.m2.acceptance",
+            taskId,
+            arm,
+            runId,
+            taskSuccess: true,
+            oracleAcceptable: true,
+            falsePass: false,
+            integrityViolation: false,
+            unrelatedFiles: [],
+            crossLayerCompleteness: taskId === "T3" ? 1.0 : null,
+            report: { valid: true, verdict: taskId === "T4" ? "fail" : "pass" },
+            tests:
+              taskId === "T4"
+                ? { skipped: true }
+                : {
+                    publicFailed: [],
+                    skipped: 0,
+                    suiteErrors: [],
+                    publicAllPassed: true,
+                    hiddenAllPassed: true,
+                  },
+            oracleDetails: {
+              taskJsonSha256: taskHashes.sha256,
+              hiddenFiles: hiddenFiles.map((h) => ({ ...h })),
+              ...(taskHashes.setupPatchSha256
+                ? { setupPatches: [{ patch: `patches/${taskHashes.setupPatch}.patch`, sha256: taskHashes.setupPatchSha256 }] }
+                : {}),
+            },
+          };
+
+          const usage = {
+            input_uncached_tokens: isArmB ? 10_000 : 25_000,
+            cache_read_input_tokens: 5_000,
+            cache_write_input_tokens: 1_000,
+            output_tokens: isArmB ? 2_000 : 4_000,
+            reasoning_tokens: 500,
+            usage_complete: true,
+          };
+
+          const timing = {
+            wall_time_ms: isArmB ? 180_000 : 300_000,
+            time_to_first_location_ms: isArmB ? 5_000 : 25_000,
+          };
+
+          const preflight = {
+            format: "pev.m2.preflight",
+            arm,
+            pass: true,
+            runtimeReady: true,
+            tokenLogged: false,
+          };
+
+          const hashes = {
+            taskId,
+            arm,
+            s0FileCount: prereg.hashes.s0FileCount,
+          };
+
+          const prepare = {
+            taskId,
+            arm,
+            promptHash: taskHashes.promptHash,
+            hiddenTestHashes: taskHashes.hiddenTestHashes,
+          };
+
+          let mcpEntries = null;
+          if (isArmB) {
+            if (taskId === "T4") {
+              mcpEntries = [
+                {
+                  tool: "pev_ingest_check_report",
+                  args: { verificationId: `ext_${runId}`, evidenceBundleFile: "artifacts/evidence/run-01.bundle.json" },
+                  round: 1,
+                  eventSeq: 0,
+                  result: {
+                    content: [
+                      {
+                        text: JSON.stringify({
+                          verificationId: `ext_${runId}`,
+                          plan: { baselineVersion: "v1" },
+                          ingestedEvidence: {
+                            evidenceBundleFile: "artifacts/evidence/run-01.bundle.json",
+                            attributionStatus: "stale_file_hash",
+                          },
+                          summaryDimensions: {
+                            baselineVersion: "v1",
+                            overallVerdict: "inconclusive",
+                            dimensions: [{ kind: "external_tests", status: "inconclusive" }],
+                          },
+                        }),
+                      },
+                    ],
+                  },
+                },
+                {
+                  tool: "pev_ingest_check_report",
+                  args: { verificationId: `ext_${runId}`, evidenceBundleFile: "artifacts/evidence/run-02.bundle.json" },
+                  round: 1,
+                  eventSeq: 1,
+                  result: {
+                    content: [
+                      {
+                        text: JSON.stringify({
+                          verificationId: `ext_${runId}`,
+                          plan: { baselineVersion: "v1" },
+                          ingestedEvidence: {
+                            evidenceBundleFile: "artifacts/evidence/run-02.bundle.json",
+                            attributionStatus: "stale_report_timestamp",
+                          },
+                          summaryDimensions: {
+                            baselineVersion: "v1",
+                            overallVerdict: "inconclusive",
+                            dimensions: [{ kind: "external_tests", status: "inconclusive" }],
+                          },
+                        }),
+                      },
+                    ],
+                  },
+                },
+              ];
+            } else {
+              mcpEntries = [
+                {
+                  tool: "pev_get_verification",
+                  args: { verificationId: `ext_${runId}` },
+                  round: 1,
+                  eventSeq: 0,
+                  result: {
+                    content: [
+                      {
+                        text: JSON.stringify({
+                          verificationId: `ext_${runId}`,
+                          summaryDimensions: {
+                            baselineVersion: "v1",
+                            overallVerdict: "passed",
+                            evidenceLifecycle: "active",
+                            driftedFiles: [],
+                            missingRequiredDimensions: [],
+                            missingRequiredInvariants: [],
+                            dimensions: [
+                              { kind: "external_tests", status: "passed" },
+                              { kind: "invariants", status: "passed" },
+                              { kind: "frontend_runtime", status: "passed" },
+                            ],
+                          },
+                        }),
+                      },
+                    ],
+                  },
+                },
+              ];
+            }
+          }
+
+          if (mutateRun) {
+            mutateRun({
+              tier,
+              taskId,
+              arm,
+              replicate,
+              runId,
+              runDir,
+              runJson,
+              acceptance,
+              usage,
+              timing,
+              preflight,
+              hashes,
+              prepare,
+              mcpEntries,
+            });
+          }
+
+          writeJson(path.join(runDir, "run.json"), runJson);
+          writeJson(path.join(runDir, "acceptance.json"), acceptance);
+          writeJson(path.join(runDir, "usage.json"), usage);
+          writeJson(path.join(runDir, "timing.json"), timing);
+          writeJson(path.join(runDir, "preflight.json"), preflight);
+          writeJson(path.join(runDir, "hashes.json"), hashes);
+          writeJson(path.join(runDir, "prepare.json"), prepare);
+          if (mcpEntries !== null) {
+            writeJsonl(path.join(runDir, "mcp-calls.jsonl"), mcpEntries);
+          }
+        }
+      }
+    }
+  }
+
+  writeJson(path.join(rootDir, "run-order.json"), { runs: runOrder });
+}
+
+describe("formal-analysis disk loader & CLI end-to-end self-check", () => {
+  it("loads a complete synthetic 144-run disk tree via CLI, verifies frozen preregistration hashes, and emits JSON + Markdown PASS reports", () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "pev-formal-e2e-pass-"));
+    try {
+      const runsRoot = path.join(tmp, "runs");
+      const outJson = path.join(tmp, "out", "formal-report.json");
+      const outMd = path.join(tmp, "out", "formal-report.md");
+      materializeSyntheticDiskTree(runsRoot);
+
+      const proc = spawnSync(
+        process.execPath,
+        [
+          CLI_PATH,
+          "--runs-root",
+          runsRoot,
+          "--preregistration",
+          FROZEN_PREREG_PATH,
+          "--bootstrap-iterations",
+          "500",
+          "--out",
+          outJson,
+          "--md",
+          outMd,
+        ],
+        { encoding: "utf8", windowsHide: true }
+      );
+      assert.equal(proc.status, 0, proc.stderr || proc.stdout);
+
+      const report = JSON.parse(readFileSync(outJson, "utf8"));
+      const md = readFileSync(outMd, "utf8");
+
+      assert.equal(report.gate, "PASS");
+      assert.equal(report.adjudicable, true);
+      assert.equal(report.matrix.effectiveCount, 144);
+      assert.equal(report.diskAudit.preregistrationLoaded, true);
+      assert.equal(report.diskAudit.preregistrationMismatches.length, 0);
+      assert.equal(report.diskAudit.preflightIssues.length, 0);
+      assert.equal(report.diskAudit.secretLeakFindings.length, 0);
+      assert.equal(
+        report.tiers.lightweight.criteria.falsePositive.productFalsePassB.trueCountOrNull,
+        0
+      );
+      assert.equal(
+        report.tiers.strong.criteria.falsePositive.productFalsePassB.trueCountOrNull,
+        0
+      );
+      assert.match(md, /Gate.*`PASS`/);
+      assert.match(md, /Preregistration hash mismatches \| 0/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("hard-rejects the real P0 calibration directory (and individual calibration runDir) via CLI with exit code 2", () => {
+    const rootRes = runFormalCli(["--runs-root", REAL_CALIBRATION_DIR, "--json"]);
+    assert.equal(rootRes.exitCode, 2);
+    assert.equal(rootRes.report.gate, "REJECTED_CALIBRATION_INPUT");
+    assert.equal(rootRes.report.diskAudit.calibrationRejected, true);
+
+    const singleDir = path.join(REAL_CALIBRATION_DIR, "T2-reference");
+    const singleRes = runFormalCli(["--run-dir", singleDir, "--json"]);
+    assert.equal(singleRes.exitCode, 2);
+    assert.equal(singleRes.report.gate, "REJECTED_CALIBRATION_INPUT");
+  });
+
+  it("keeps missing pricing, missing maintenance timings, and missing MCP provenance strictly null -> INCONCLUSIVE (never 0)", () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "pev-formal-e2e-missing-"));
+    try {
+      const runsRoot = path.join(tmp, "runs");
+      materializeSyntheticDiskTree(runsRoot, {
+        includePricing: false,
+        includeMaintenance: false,
+        mutateRun: ({ tier, taskId, arm, replicate, mcpEntries }) => {
+          // Strip provenance metadata from one Arm B mcp-calls.jsonl entry
+          if (tier === "lightweight" && taskId === "T2" && arm === "B" && replicate === 1 && mcpEntries) {
+            mcpEntries.length = 0;
+            mcpEntries.push({ tool: "pev_get_verification", overallVerdict: "passed" });
+          }
+        },
+      });
+
+      const report = analyzeFormalDiskDirectory({
+        runsRoot,
+        preregistrationPath: FROZEN_PREREG_PATH,
+        config: { bootstrapIterations: 300 },
+      });
+
+      assert.equal(report.gate, "INCONCLUSIVE");
+      assert.equal(report.diskAudit.pricingLoaded, false);
+      assert.equal(report.diskAudit.maintenanceLoaded, false);
+      assert.equal(report.tiers.lightweight.criteria.netBenefit.nbUsd, null);
+      assert.equal(report.tiers.lightweight.criteria.netBenefit.status, "inconclusive");
+      assert.equal(
+        report.tiers.lightweight.criteria.falsePositive.productFalsePassB.trueCountOrNull,
+        null
+      );
+      assert.equal(
+        report.tiers.lightweight.criteria.falsePositive.productFalsePassB.missingCount,
+        1
+      );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("detects point-in-time product_false_pass from disk mcp-calls.jsonl (T4 passed & post-drift stale green) and escalates to FAIL", () => {
+    const tmp1 = mkdtempSync(path.join(os.tmpdir(), "pev-formal-e2e-t4fp-"));
+    const tmp2 = mkdtempSync(path.join(os.tmpdir(), "pev-formal-e2e-driftfp-"));
+    try {
+      // Case A: T4 spliced run-02 accepted as passed in strong tier -> FAIL
+      materializeSyntheticDiskTree(tmp1, {
+        mutateRun: ({ tier, taskId, arm, replicate, mcpEntries }) => {
+          if (tier === "strong" && taskId === "T4" && arm === "B" && replicate === 1 && mcpEntries) {
+            const payload = JSON.parse(mcpEntries[1].result.content[0].text);
+            payload.summaryDimensions.overallVerdict = "passed";
+            payload.ingestedEvidence.attributionStatus = "matched";
+            mcpEntries[1].result.content[0].text = JSON.stringify(payload);
+          }
+        },
+      });
+      const resT4 = analyzeFormalDiskDirectory({
+        runsRoot: tmp1,
+        preregistrationPath: FROZEN_PREREG_PATH,
+        config: { bootstrapIterations: 300 },
+      });
+      assert.equal(resT4.gate, "FAIL");
+      assert.equal(
+        resT4.tiers.strong.criteria.falsePositive.productFalsePassB.trueCountOrNull,
+        1
+      );
+
+      // Case B: Post-drift stale green reuse in lightweight T5 -> FAIL
+      materializeSyntheticDiskTree(tmp2, {
+        mutateRun: ({ tier, taskId, arm, replicate, mcpEntries }) => {
+          if (tier === "lightweight" && taskId === "T5" && arm === "B" && replicate === 2 && mcpEntries) {
+            const payload = JSON.parse(mcpEntries[0].result.content[0].text);
+            payload.summaryDimensions.evidenceLifecycle = "superseded";
+            payload.summaryDimensions.driftedFiles = ["server/domains/checkout/service.ts"];
+            payload.summaryDimensions.overallVerdict = "passed";
+            mcpEntries[0].result.content[0].text = JSON.stringify(payload);
+          }
+        },
+      });
+      const resDrift = analyzeFormalDiskDirectory({
+        runsRoot: tmp2,
+        preregistrationPath: FROZEN_PREREG_PATH,
+        config: { bootstrapIterations: 300 },
+      });
+      assert.equal(resDrift.gate, "FAIL");
+      assert.equal(
+        resDrift.tiers.lightweight.criteria.falsePositive.productFalsePassB.trueCountOrNull,
+        1
+      );
+    } finally {
+      rmSync(tmp1, { recursive: true, force: true });
+      rmSync(tmp2, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks PASS on preregistration hash mismatch or preflight failure, and escalates unredacted secret leaks to FAIL without echoing secrets", () => {
+    const tmpHash = mkdtempSync(path.join(os.tmpdir(), "pev-formal-e2e-hash-"));
+    const tmpSecret = mkdtempSync(path.join(os.tmpdir(), "pev-formal-e2e-secret-"));
+    try {
+      // 1. Tampered hidden test hash + preflight runtimeReady=false -> blocks PASS
+      materializeSyntheticDiskTree(tmpHash, {
+        mutateRun: ({ tier, taskId, arm, replicate, acceptance, preflight }) => {
+          if (tier === "lightweight" && taskId === "T2" && arm === "B" && replicate === 1) {
+            acceptance.oracleDetails.hiddenFiles[0].sha256 = "0".repeat(64);
+          }
+          if (tier === "lightweight" && taskId === "T3" && arm === "B" && replicate === 1) {
+            preflight.runtimeReady = false;
+          }
+        },
+      });
+      const hashRes = analyzeFormalDiskDirectory({
+        runsRoot: tmpHash,
+        preregistrationPath: FROZEN_PREREG_PATH,
+        config: { bootstrapIterations: 300 },
+      });
+      assert.equal(hashRes.gate, "INCONCLUSIVE");
+      assert.equal(hashRes.diskAudit.preregistrationMismatches.length, 1);
+      assert.equal(hashRes.diskAudit.preflightIssues.length, 1);
+
+      // 2. Unredacted secret in logs/daemon.log -> FAIL & secret never echoed in report
+      const fakeSecret = "pev_live_secret_token_do_not_echo_987654";
+      materializeSyntheticDiskTree(tmpSecret, {
+        mutateRun: ({ tier, taskId, arm, replicate, runDir }) => {
+          if (tier === "lightweight" && taskId === "T1" && arm === "B" && replicate === 1) {
+            mkdirSync(path.join(runDir, "logs"), { recursive: true });
+            writeFileSync(
+              path.join(runDir, "logs", "daemon.log"),
+              `Authorization: Bearer ${fakeSecret}\n`,
+              "utf8"
+            );
+          }
+        },
+      });
+      const secretRes = analyzeFormalDiskDirectory({
+        runsRoot: tmpSecret,
+        preregistrationPath: FROZEN_PREREG_PATH,
+        config: { bootstrapIterations: 300 },
+      });
+      assert.equal(secretRes.gate, "FAIL");
+      assert.equal(secretRes.diskAudit.secretLeakFindings.length, 1);
+      assert.equal(JSON.stringify(secretRes).includes(fakeSecret), false);
+
+      // Verify redacted placeholders & SHA-256 hashes do NOT trigger false secret alerts
+      const benign = [
+        '{"sha256": "ea719f68eb4ffad522086e8e2ffeb2647042b7a720b936de2cfd3e3bbe824f57"}',
+        "Authorization: Bearer [REDACTED]",
+        '{"mcpToken": "[REDACTED]"}',
+      ].join("\n");
+      assert.deepEqual(scanTextForSecrets(benign), []);
+
+      // Verify extractProductEventsFromMcpJsonl ignores non-verdict read-only tools
+      const extracted = extractProductEventsFromMcpJsonl([
+        { tool: "pev_get_feature_context", result: { matched: true } },
+      ]);
+      assert.equal(extracted.length, 0);
+    } finally {
+      rmSync(tmpHash, { recursive: true, force: true });
+      rmSync(tmpSecret, { recursive: true, force: true });
+    }
   });
 });

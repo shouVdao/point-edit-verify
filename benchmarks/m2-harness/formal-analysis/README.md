@@ -11,8 +11,32 @@
 ## 运行方式
 
 ```bash
+# 1. 零模型成本本地自检（含内存统计自检 + 临时磁盘树端到端自检）
 node --test benchmarks/m2-harness/formal-analysis/self-check.test.mjs
+
+# 2. 针对真实正式运行目录执行只读磁盘采集与复算
+node benchmarks/m2-harness/formal-analysis/cli.mjs \
+  --runs-root benchmarks/m2-results/formal \
+  --preregistration benchmarks/m2-harness/preregistration.json \
+  --pricing benchmarks/m2-results/formal/pricing.json \
+  --maintenance benchmarks/m2-results/formal/maintenance/timings.json \
+  --out benchmarks/m2-results/formal/formal-report.json \
+  --md benchmarks/m2-results/formal/formal-report.md
 ```
+
+- CLI 退出码：`0` 表示分析完成（具体结论见输出中的 `gate: PASS | FAIL | INCONCLUSIVE`）；`2` 表示参数错误、目录不存在或命中 `REJECTED_CALIBRATION_INPUT`（校准目录被硬拦截）。
+
+## 模块组成
+
+- `analyzer.mjs`：纯内存 2×2 统计分析与点时 `product_false_pass` 裁决器。
+- `loader.mjs`：只读磁盘加载器与治理审计器（`loadFormalRunsFromDisk` / `analyzeFormalDiskDirectory` / `extractProductEventsFromMcpJsonl` / `verifyRunAgainstPreregistration` / `scanTextForSecrets`）。
+  - 硬拦截含 `calibration-manifest.json` 或 `mode: "P0_calibration"` 的校准目录（及指向其子目录的 `--run-dir`）。
+  - 从 `mcp-calls.jsonl` 组装点时 `productEvents[]`（不伪造缺失的 `sessionId` / `baselineVersion` / `round` / `requiredEvidenceStateAtTime`）。
+  - 核验 `acceptance.json`、`prepare.json`、`hashes.json` 与 `preregistration.json` 的任务/隐藏测试/补丁哈希。
+  - 扫描 `run.json`、`preflight.json`、`env.json`、`mcp-calls.jsonl`、`transcript.jsonl` 与 `logs/*` 的未脱敏凭据（仅报规则与行号，绝不回显原始密钥）；发现泄漏直接升级总体 `FAIL`。
+  - 校验 `preflight.json`（`pass === true && runtimeReady === true && tokenLogged === false`）、`usage.json` + `pricing.json`（缺项保持 `null`）、`exclusions.jsonl` 与 `run-order.json`。
+- `cli.mjs`：零三方依赖命令行入口，原子写入 JSON 与 Markdown 报告。
+- `self-check.test.mjs`：零 LLM 本地自检（含基于 `os.tmpdir()` 的合成 144-run 磁盘树端到端自检与真实校准目录拒入自检）。
 
 ## 已覆盖的统计与诚实性规则
 
