@@ -227,12 +227,15 @@ describe("hmr-bridge file-version binding (S2)", () => {
     expect(listeners.get(HMR_FILE_VERSIONS_EVENT)).toEqual([]);
   });
 
-  it("falls back to latestVersionByFile when timestamp is omitted and supports acceptedPath fallback", () => {
+  it("NEVER falls back to latestVersionByFile when timestamp is missing or unmatched, while preserving exact (file, timestamp) hits and acceptedPath resolution", () => {
     const { emitHot, getHmrEvents } = createBridgeHarness();
 
     const hApp = sha256Hex("app-latest");
     const hUtil = sha256Hex("util-latest");
+    const hExact = sha256Hex("app-exact-ts100");
+    const hNewer = sha256Hex("app-newer-ts200");
 
+    // Broadcast untimestamped hash for App.tsx and timestamped hash for utils.ts
     emitHot(HMR_FILE_VERSIONS_EVENT, {
       files: { "src/App.tsx": hApp },
     });
@@ -241,7 +244,7 @@ describe("hmr-bridge file-version binding (S2)", () => {
       timestamp: 5555,
     });
 
-    // No timestamp on update item + acceptedPath fallback
+    // No timestamp on update item + acceptedPath fallback: MUST NOT promote latestVersionByFile
     emitHot("vite:afterUpdate", {
       type: "update",
       updates: [
@@ -250,21 +253,118 @@ describe("hmr-bridge file-version binding (S2)", () => {
       ],
     });
 
-    // Update item with timestamp that has no exact ts match falls back to latestVersionByFile
+    // Broadcast newer (App.tsx, timestamp=200, H2), then emit older timestamp=100 update:
+    // MUST NOT attach H2 (no fallback to latestVersionByFile)!
+    emitHot(HMR_FILE_VERSIONS_EVENT, {
+      files: { "src/App.tsx": hNewer },
+      timestamp: 200,
+    });
     emitHot("vite:afterUpdate", {
       type: "update",
-      updates: [{ path: "/src/App.tsx", timestamp: 7777 }],
+      updates: [{ path: "/src/App.tsx", timestamp: 100 }],
+    });
+
+    // Exact (App.tsx, timestamp=100, H1) hit STILL binds H1 strictly
+    emitHot(HMR_FILE_VERSIONS_EVENT, {
+      files: { "src/App.tsx": hExact },
+      timestamp: 100,
+    });
+    emitHot("vite:afterUpdate", {
+      type: "update",
+      updates: [{ path: "/src/App.tsx", timestamp: 100 }],
+    });
+
+    // Wildcard update MUST NEVER attach any hash or pollute unverifiedFiles
+    emitHot("vite:afterUpdate", {
+      type: "update",
+      updates: [{ path: "*", timestamp: 200 }],
     });
 
     const events = getHmrEvents();
-    expect(events).toHaveLength(2);
-    expect(events[0]?.fileHashes).toEqual({
-      "src/App.tsx": hApp,
-      "src/utils.ts": hUtil,
+    expect(events).toHaveLength(4);
+    expect(events[0]?.fileHashes).toBeUndefined();
+    expect((events[0] as HmrBridgeEvent & { unverifiedFiles?: string[] }).unverifiedFiles).toEqual([
+      "src/App.tsx",
+      "src/utils.ts",
+    ]);
+    expect(events[1]?.fileHashes).toBeUndefined();
+    expect((events[1] as HmrBridgeEvent & { unverifiedFiles?: string[] }).unverifiedFiles).toEqual([
+      "src/App.tsx",
+    ]);
+    expect(events[2]?.fileHashes).toEqual({
+      "src/App.tsx": hExact,
     });
-    expect(events[1]?.fileHashes).toEqual({
-      "src/App.tsx": hApp,
+    expect((events[2] as HmrBridgeEvent & { unverifiedFiles?: string[] }).unverifiedFiles).toBeUndefined();
+    expect(events[3]?.fileHashes).toBeUndefined();
+  });
+
+  it("clears version tables and disables stale emissions on dispose even without hot.off, and starts fresh on bridge rebuild", () => {
+    const code = generateHmrBridgeCode();
+    const runnable = code
+      .replace(/import\.meta\.hot/g, "__hot")
+      .replace(/export\s*\{\s*\};?/g, "");
+
+    const listeners = new Map<string, Array<(payload?: unknown) => void>>();
+    const disposeCallbacks: Array<() => void> = [];
+    // Deliberately omit `off` to simulate a client where listeners linger after dispose
+    const hotWithoutOff = {
+      on(event: string, cb: (payload?: unknown) => void) {
+        const arr = listeners.get(event) ?? [];
+        arr.push(cb);
+        listeners.set(event, arr);
+      },
+      dispose(cb: () => void) {
+        disposeCallbacks.push(cb);
+      },
+    };
+    const dispatched: Array<{ type: string; detail?: unknown }> = [];
+    const mockDocument = {
+      documentElement: { dataset: {} as Record<string, string> },
+      dispatchEvent(ev: { type: string; detail?: unknown }) {
+        dispatched.push(ev);
+        return true;
+      },
+    };
+    class MockCustomEvent {
+      readonly type: string;
+      readonly detail: unknown;
+      constructor(type: string, init?: { detail?: unknown }) {
+        this.type = type;
+        this.detail = init?.detail;
+      }
+    }
+    const runner = new Function("__hot", "document", "CustomEvent", runnable) as (
+      hot: typeof hotWithoutOff,
+      doc: typeof mockDocument,
+      ce: typeof MockCustomEvent
+    ) => void;
+    runner(hotWithoutOff, mockDocument, MockCustomEvent);
+
+    const h1 = sha256Hex("before-dispose");
+    for (const fn of listeners.get(HMR_FILE_VERSIONS_EVENT) ?? []) {
+      fn({ files: { "src/App.tsx": h1 }, timestamp: 300 });
+    }
+    disposeCallbacks[0]?.();
+
+    // Even if lingering listener is invoked after dispose, NO stale event or hash may be emitted
+    for (const fn of listeners.get("vite:afterUpdate") ?? []) {
+      fn({ updates: [{ path: "/src/App.tsx", timestamp: 300 }] });
+    }
+    for (const fn of listeners.get("vite:beforeFullReload") ?? []) {
+      fn({ path: "/src/App.tsx" });
+    }
+    expect(dispatched.filter((e) => e.type === HMR_BRIDGE_EVENT_NAME)).toHaveLength(0);
+
+    // Rebuilt bridge instance starts with an empty version table (no cross-instance leak)
+    const rebuilt = createBridgeHarness();
+    rebuilt.emitHot("vite:afterUpdate", {
+      updates: [{ path: "/src/App.tsx", timestamp: 300 }],
     });
+    const rebuiltEvent = rebuilt.getHmrEvents()[0];
+    expect(rebuiltEvent?.fileHashes).toBeUndefined();
+    expect(
+      (rebuiltEvent as HmrBridgeEvent & { unverifiedFiles?: string[] }).unverifiedFiles
+    ).toEqual(["src/App.tsx"]);
   });
 
   it("attaches fileHashes on before_full_reload for specific paths and omits fileHashes for wildcard '*'", () => {

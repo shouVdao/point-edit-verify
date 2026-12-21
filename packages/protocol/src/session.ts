@@ -77,6 +77,12 @@ export interface HmrBridgeEvent {
   files?: string[];
   /** Optional raw-file SHA-256 hex digests emitted by `@pev/vite` for this HMR update/reload (v0.3 S2). */
   fileHashes?: Record<string, string>;
+  /**
+   * Optional normalized file paths whose HMR version hash could not be bound
+   * strictly (e.g. missing/unmatched update timestamp or evicted cache entry).
+   * Overlay must not substitute DOM `[data-pev-loc]` hashes for these files.
+   */
+  unverifiedFiles?: string[];
   errorMessage?: string;
   errorStack?: string;
   id?: string;

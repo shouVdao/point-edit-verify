@@ -58,6 +58,12 @@ export interface BuildExternalObservationOptions extends BuildObservationOptions
    * pre-existing baseline events (so Daemon baseline diffing remains authoritative).
    */
   excludeNonBaselineErrorsAtOrBeforeSeq?: number;
+  /**
+   * Files whose HMR version binding failed strictly (e.g. missing/unmatched
+   * update timestamp); DOM `[data-pev-loc]` fallback must skip these files so
+   * stale/newer rendered hashes are never attached to an unproven update.
+   */
+  excludeDomFallbackFiles?: readonly string[];
 }
 
 export interface RuntimeObserverCallbacks {
@@ -529,6 +535,14 @@ function isHmrBridgeEvent(value: unknown): value is HmrBridgeEvent {
       }
     }
   }
+  if (record.unverifiedFiles !== undefined) {
+    if (
+      !Array.isArray(record.unverifiedFiles) ||
+      !record.unverifiedFiles.every((entry) => typeof entry === "string")
+    ) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -758,14 +772,25 @@ export class RuntimeObserver {
     }
 
     const sanitizedFileHashes = sanitizeFileHashes(rawDetail.fileHashes);
+    const sanitizedUnverifiedFiles = Array.isArray(rawDetail.unverifiedFiles)
+      ? rawDetail.unverifiedFiles
+          .map((file) => file.trim())
+          .filter((file) => file.length > 0 && file !== "*")
+      : undefined;
     const detail: HmrBridgeEvent =
-      rawDetail.fileHashes !== undefined
+      rawDetail.fileHashes !== undefined ||
+      rawDetail.unverifiedFiles !== undefined
         ? (() => {
             const copy: HmrBridgeEvent = { ...rawDetail };
             if (sanitizedFileHashes) {
               copy.fileHashes = sanitizedFileHashes;
             } else {
               delete copy.fileHashes;
+            }
+            if (sanitizedUnverifiedFiles && sanitizedUnverifiedFiles.length > 0) {
+              copy.unverifiedFiles = sanitizedUnverifiedFiles;
+            } else {
+              delete copy.unverifiedFiles;
             }
             return copy;
           })()
@@ -1244,8 +1269,23 @@ export class RuntimeObserver {
       }
     }
 
+    const excludedDomFallbackPaths = new Set<string>();
+    if (options.excludeDomFallbackFiles) {
+      for (const rawExcluded of options.excludeDomFallbackFiles) {
+        const trimmed = rawExcluded.trim();
+        if (trimmed.length === 0) {
+          continue;
+        }
+        const parsed = normalizeBrowserHmrPath(trimmed);
+        if (!parsed.isAbsoluteFs && parsed.normalized.length > 0) {
+          excludedDomFallbackPaths.add(parsed.normalized);
+        }
+      }
+    }
+
     // Pure-browser [data-pev-loc] fallback ONLY for explicitly named (non-wildcard)
-    // files in `options.appliedFiles` when the update actually applied (NEVER wildcard "*").
+    // files in `options.appliedFiles` when the update actually applied (NEVER wildcard "*"),
+    // and NEVER for files whose HMR bridge version binding failed strictly.
     if (
       options.updateApplied &&
       options.appliedFiles &&
@@ -1262,7 +1302,8 @@ export class RuntimeObserver {
         if (
           !parsed.isAbsoluteFs &&
           parsed.normalized.length > 0 &&
-          !coveredNormalizedPaths.has(parsed.normalized)
+          !coveredNormalizedPaths.has(parsed.normalized) &&
+          !excludedDomFallbackPaths.has(parsed.normalized)
         ) {
           missingExplicitFiles.push(parsed.normalized);
         }

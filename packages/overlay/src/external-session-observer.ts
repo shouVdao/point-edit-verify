@@ -34,6 +34,7 @@ interface BufferedHmrEvent {
   timestampMs: number;
   files?: string[];
   fileHashes?: Record<string, string>;
+  unverifiedFiles?: string[];
   beforeUpdateSeq: number;
   preUpdateSnapshot: PreUpdateBaselineSnapshot;
 }
@@ -87,6 +88,7 @@ interface TrackedExternalSession {
   lastRoundStartSeq: number;
   lastMatchedAppliedFiles?: string[];
   lastMatchedAppliedFileHashes?: Record<string, string>;
+  lastMatchedUnverifiedFiles?: string[];
   observedCrossedFullReload: boolean;
   /** Highest buffered HMR event seqId already enqueued into pendingDeliveries. */
   lastEnqueuedEventSeqId: number;
@@ -512,6 +514,10 @@ export class ExternalSessionObserver {
           ? [...event.files]
           : undefined;
     const eventFileHashes = sanitizeFileHashes(event.fileHashes);
+    const eventUnverifiedFiles =
+      event.unverifiedFiles && event.unverifiedFiles.length > 0
+        ? [...event.unverifiedFiles]
+        : undefined;
     const snapshot =
       preUpdateSnapshot ?? this.#runtimeObserver.captureSnapshot(eventFiles);
     const beforeUpdateSeq = snapshot.eventSeq;
@@ -524,6 +530,7 @@ export class ExternalSessionObserver {
       timestampMs,
       ...(eventFiles ? { files: eventFiles } : {}),
       ...(eventFileHashes ? { fileHashes: { ...eventFileHashes } } : {}),
+      ...(eventUnverifiedFiles ? { unverifiedFiles: eventUnverifiedFiles } : {}),
       beforeUpdateSeq,
       preUpdateSnapshot: snapshot,
     };
@@ -894,6 +901,9 @@ export class ExternalSessionObserver {
       ...(buffered.fileHashes !== undefined
         ? { appliedFileHashes: buffered.fileHashes }
         : {}),
+      ...(buffered.unverifiedFiles !== undefined
+        ? { excludeDomFallbackFiles: buffered.unverifiedFiles }
+        : {}),
       crossedFullReload: false,
       excludeCompileErrorsAtOrBeforeSeq: buffered.beforeUpdateSeq,
       ...(isSubsequentRound
@@ -905,6 +915,11 @@ export class ExternalSessionObserver {
       entry.lastMatchedAppliedFileHashes = { ...observation.appliedFileHashes };
     } else {
       delete entry.lastMatchedAppliedFileHashes;
+    }
+    if (buffered.unverifiedFiles && buffered.unverifiedFiles.length > 0) {
+      entry.lastMatchedUnverifiedFiles = [...buffered.unverifiedFiles];
+    } else {
+      delete entry.lastMatchedUnverifiedFiles;
     }
     this.#enqueueDelivery(entry, {
       observation,
@@ -942,6 +957,9 @@ export class ExternalSessionObserver {
           : {}),
         ...(entry.lastMatchedAppliedFileHashes !== undefined
           ? { appliedFileHashes: entry.lastMatchedAppliedFileHashes }
+          : {}),
+        ...(entry.lastMatchedUnverifiedFiles !== undefined
+          ? { excludeDomFallbackFiles: entry.lastMatchedUnverifiedFiles }
           : {}),
         crossedFullReload: entry.observedCrossedFullReload,
         excludeCompileErrorsAtOrBeforeSeq: entry.lastRoundStartSeq,

@@ -176,10 +176,11 @@ function setupHmrBridge() {
   const cleanups = [];
   const versionsByFileAndTs = new Map();
   const latestVersionByFile = new Map();
+  let disposed = false;
 
   function recordFileVersions(payload) {
     try {
-      if (!payload || typeof payload !== "object") {
+      if (disposed || !payload || typeof payload !== "object") {
         return;
       }
       const files = payload.files;
@@ -214,9 +215,10 @@ function setupHmrBridge() {
   function extractUpdateFileHashes(payload) {
     try {
       if (!payload || !Array.isArray(payload.updates)) {
-        return undefined;
+        return { fileHashes: undefined, unverifiedFiles: undefined };
       }
       const fileHashes = {};
+      const unverifiedSet = new Set();
       let count = 0;
       for (const item of payload.updates) {
         if (!item || typeof item !== "object") {
@@ -237,19 +239,28 @@ function setupHmrBridge() {
         }
         const hasTimestamp =
           typeof item.timestamp === "number" && Number.isFinite(item.timestamp);
-        const tsHash = hasTimestamp
-          ? versionsByFileAndTs.get(norm + "@" + item.timestamp)
-          : undefined;
-        const hash =
-          tsHash !== undefined ? tsHash : latestVersionByFile.get(norm);
-        if (typeof hash === "string" && SHA256_HEX_RE.test(hash)) {
-          fileHashes[norm] = hash;
+        if (!hasTimestamp) {
+          // Without an update timestamp, latestVersionByFile cannot prove which
+          // source revision this update applied; leave unbound.
+          unverifiedSet.add(norm);
+          continue;
+        }
+        const tsHash = versionsByFileAndTs.get(norm + "@" + item.timestamp);
+        if (typeof tsHash === "string" && SHA256_HEX_RE.test(tsHash)) {
+          fileHashes[norm] = tsHash;
           count += 1;
+        } else {
+          // Timestamp present but missing/evicted: NEVER fall back to latestVersionByFile.
+          unverifiedSet.add(norm);
         }
       }
-      return count > 0 ? fileHashes : undefined;
+      return {
+        fileHashes: count > 0 ? fileHashes : undefined,
+        unverifiedFiles:
+          unverifiedSet.size > 0 ? Array.from(unverifiedSet) : undefined,
+      };
     } catch {
-      return undefined;
+      return { fileHashes: undefined, unverifiedFiles: undefined };
     }
   }
 
@@ -260,6 +271,9 @@ function setupHmrBridge() {
       }
       const listener = (payload) => {
         try {
+          if (disposed) {
+            return;
+          }
           const event = mapPayload(payload);
           if (event) {
             dispatchHmrEvent(event);
@@ -299,12 +313,13 @@ function setupHmrBridge() {
 
   subscribe("vite:afterUpdate", (payload) => {
     const files = extractUpdateFiles(payload);
-    const fileHashes = extractUpdateFileHashes(payload);
+    const { fileHashes, unverifiedFiles } = extractUpdateFileHashes(payload);
     return {
       kind: "after_update",
       timestamp: nowIso(),
       ...(files ? { files } : {}),
       ...(fileHashes ? { fileHashes } : {}),
+      ...(unverifiedFiles ? { unverifiedFiles } : {}),
     };
   });
 
@@ -350,6 +365,7 @@ function setupHmrBridge() {
   try {
     if (hot && typeof hot.dispose === "function") {
       hot.dispose(() => {
+        disposed = true;
         versionsByFileAndTs.clear();
         latestVersionByFile.clear();
         for (const cleanup of cleanups) {
