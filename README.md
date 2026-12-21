@@ -6,7 +6,7 @@
 
 Point. Edit. Verify. 是一个本地优先、寄生于现有 Dev Server 的真实源码可视化编辑与验证层：开发者留在原有浏览器与 IDE 中，点选页面真实渲染元素，以**可解释、可验证、可撤销的局部编辑事务**修改确定性源码；超出安全边界或开放式需求时，再通过可选集成层无缝移交外部 Coding Agent。为保持包名、CLI、路径与代码标识符简洁一致，技术命名统一采用缩写 **PEV**。
 
-完整架构与演进文档见：[docs/pev-architecture-v0.1.md](./docs/pev-architecture-v0.1.md)、[docs/pev-architecture-v0.2.md](./docs/pev-architecture-v0.2.md)、[docs/pev-architecture-v0.3.md](./docs/pev-architecture-v0.3.md)（v0.3 演进架构：VerificationPlan、性能与设计蒸馏方向）、[docs/v0.3-task-checklist-and-model-routing.md](./docs/v0.3-task-checklist-and-model-routing.md)（v0.3 任务清单与模型分级投放）、[docs/v0.2-to-v0.3-transition.md](./docs/v0.2-to-v0.3-transition.md)（v0.2 → v0.3 承上启下与真实对照基准报告）、实现基线审计 [docs/implementation-baseline-audit.md](./docs/implementation-baseline-audit.md) 与用户可选项说明页 [docs/optional-modes-guide.md](./docs/optional-modes-guide.md)。
+完整架构、发布说明与接入文档见：[CHANGELOG.md](./CHANGELOG.md)、[docs/installation-and-release-v0.2.0.md](./docs/installation-and-release-v0.2.0.md)（外部项目 GitHub Release 安装与发布指南）、[docs/pev-architecture-v0.1.md](./docs/pev-architecture-v0.1.md)、[docs/pev-architecture-v0.2.md](./docs/pev-architecture-v0.2.md)、[docs/pev-architecture-v0.3.md](./docs/pev-architecture-v0.3.md)（v0.3 演进架构：VerificationPlan、性能与设计蒸馏方向）、[docs/v0.3-task-checklist-and-model-routing.md](./docs/v0.3-task-checklist-and-model-routing.md)（v0.3 任务清单与模型分级投放）、[docs/v0.2-to-v0.3-transition.md](./docs/v0.2-to-v0.3-transition.md)（v0.2 → v0.3 承上启下与真实对照基准报告）、实现基线审计 [docs/implementation-baseline-audit.md](./docs/implementation-baseline-audit.md) 与用户可选项说明页 [docs/optional-modes-guide.md](./docs/optional-modes-guide.md)。
 
 ## 四层职责隔离红线
 
@@ -31,11 +31,24 @@ Point. Edit. Verify. 是一个本地优先、寄生于现有 Dev Server 的真�
 | [packages/integrations/mcp](./packages/integrations/mcp/README.md) | `@pev/mcp` | v0.2 已实现 | `pev-mcp` 无状态 stdio 转发桥与 Streamable HTTP 客户端，使用独立 `mcpToken` 暴露 8 个只读 / 事后审查 / 轻量观测工具 |
 | [packages/integrations/agent-runner](./packages/integrations/agent-runner/README.md) | `@pev/agent-runner` | 已实现 | 默认 `PullOnlyAgentBackend`、受决策门保护的 L3 `WorktreeIsolatedAgentBackend`、CLI 凭据参数检测与三层权限表述校验 |
 | `examples/react-vite-tw` | `@pev/example-react-vite-tw` | 已实现 | React 19 + Vite + Tailwind v4 端到端探针示例（Portal/Fragment、共享 `.map()`、CJK/Emoji/CRLF、动态降级边界、生产构建零残留扫描测试与分位数微基准） |
-| `examples/fullstack-checkout-probe` | `@pev/example-fullstack-checkout-probe` | v0.2 + v0.3 M1 已实现 | 最小全栈垂直切片样例（React `PayButton` + Vite 8/Tailwind v4 真实点选入口 → Node API → OpenAPI 3.0.3 → 数据模型 → 幂等性集成测试 → 原子证据包摄取与 A/B 对照基准规范） |
+| `examples/vue-vite-probe` | `@pev/example-vue-vite-probe` | v0.2 已实现 | Vue 3 + Vite 8 + `@vitejs/plugin-vue` 真实 Chromium 端到端探针（多根 / `inheritAttrs: false` 零警告、Overlay 点选改码、HMR `checks_passed`、L1 撤销、动态降级与生产构建零残留扫描） |
+| `examples/fullstack-checkout-probe` | `@pev/example-fullstack-checkout-probe` | v0.2 + v0.3 M1 已实现 | 最小全栈垂直切片样例（React `PayButton` + Vite 8/Tailwind v4 真实点选入口 → Node API → OpenAPI 3.0.3 → 数据模型 → 幂等性集成测试 → 原子证据包摄取与真实 Chromium 多会话稳定性 E2E） |
+
+## 在外部项目中安装（GitHub Release `v0.2.0`）
+
+`v0.2.0` 通过 GitHub Release 分发全部 9 份 `@pev/*` 预构建 `.tgz` 压缩包、`SHA256SUMS.txt` 与依赖覆盖片段（暂不推送公开 npm）。外部独立项目的完整下载校验、pnpm 10/11 / npm 9+ 安装、`vite.config.ts` 接入与 MCP 配置步骤见：[docs/installation-and-release-v0.2.0.md](./docs/installation-and-release-v0.2.0.md)。
+
+在本仓库本地生成并验收外部项目独立安装产物：
+
+```bash
+pnpm build
+pnpm release:pack     # 打包全部 9 个 @pev/* .tgz 并审计零 workspace:* / 零开发文件残留
+pnpm release:verify   # 在临时目录模拟外部项目独立安装并验通 CLI / vite build / MCP / Vite dev
+```
 
 ## 快速开始
 
-> 环境要求：Node.js `>= 20.0.0`、pnpm `11.x`（Windows PowerShell 5.1 下若受执行策略限制请使用 `pnpm.cmd`）。
+> 环境要求：Node.js `>= 22.13.0`（Node 22 LTS+）、pnpm `11.x`（`pnpm@11.28.5`；Windows PowerShell 5.1 下若受执行策略限制请使用 `pnpm.cmd`）。
 
 ### 1. 安装、构建、类型检查与全量测试
 

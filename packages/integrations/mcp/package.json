@@ -1,9 +1,35 @@
 {
   "name": "@pev/mcp",
   "version": "0.2.0",
-  "private": true,
+  "description": "Read-only stateless stdio MCP bridge and Streamable HTTP client for Point. Edit. Verify. (PEV).",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shouVdao/point-edit-verify.git",
+    "directory": "packages/integrations/mcp"
+  },
+  "homepage": "https://github.com/shouVdao/point-edit-verify#readme",
+  "bugs": {
+    "url": "https://github.com/shouVdao/point-edit-verify/issues"
+  },
+  "keywords": [
+    "pev",
+    "point-edit-verify",
+    "mcp",
+    "model-context-protocol",
+    "coding-agent"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {

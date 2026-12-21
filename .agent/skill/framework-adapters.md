@@ -25,4 +25,5 @@
 
 - React 插桩、定位与快通道编辑：`pnpm --filter @pev/adapter-react test`
 - Vue 3 插桩、定位与协议一致性（含零警告校验）：`pnpm --filter @pev/adapter-vue test`
+- Vue 3 + Vite 8 真实 Chromium 端到端闭环（点选、快通道编辑、HMR、L1 撤销、动态降级、零警告与生产零残留）：`pnpm --filter @pev/example-vue-vite-probe test`
 - 浏览器端 `boot.js` 零 Node 依赖校验：`pnpm --filter @pev/overlay build && pnpm --filter @pev/overlay test`

@@ -11,6 +11,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
 
 export const EXAMPLE_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -99,6 +100,16 @@ export function resolveBrowserExecutable(): string {
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate;
   }
+
+  try {
+    const playwrightBundled = chromium.executablePath();
+    if (playwrightBundled && existsSync(playwrightBundled)) {
+      return playwrightBundled;
+    }
+  } catch {
+    // Fall through to actionable error below.
+  }
+
   throw new Error(
     "M1.2-6 real-browser E2E requires Chrome, Chromium, or Edge. " +
       "Install one or set PEV_BROWSER_EXECUTABLE to its executable path."

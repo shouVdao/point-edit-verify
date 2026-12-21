@@ -1,9 +1,35 @@
 {
   "name": "@pev/adapter-vue",
   "version": "0.2.0",
-  "private": true,
+  "description": "Vue 3 SFC native template instrumentation, runtime ownership inspection, and static fast-path adapter for Point. Edit. Verify. (PEV).",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shouVdao/point-edit-verify.git",
+    "directory": "packages/adapters/vue"
+  },
+  "homepage": "https://github.com/shouVdao/point-edit-verify#readme",
+  "bugs": {
+    "url": "https://github.com/shouVdao/point-edit-verify/issues"
+  },
+  "keywords": [
+    "pev",
+    "point-edit-verify",
+    "vue",
+    "vue3",
+    "sfc"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

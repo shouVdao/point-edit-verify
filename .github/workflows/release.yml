@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build, pack, and verify release artifacts without publishing a GitHub Release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  pack-and-release:
+    name: Build, Verify & Publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Ensure Chromium is available for real-browser E2E
+        run: |
+          if [ ! -x "/usr/bin/google-chrome" ] && [ ! -x "/usr/bin/chromium" ] && [ ! -x "/usr/bin/chromium-browser" ]; then
+            pnpm --filter @pev/example-fullstack-checkout-probe exec playwright-core install --with-deps chromium
+          fi
+
+      - name: Verify tag matches workspace package version
+        id: version
+        run: |
+          PKG_VERSION=$(node -p "JSON.parse(require('fs').readFileSync('packages/daemon/package.json','utf8')).version")
+          EXPECTED_TAG="v${PKG_VERSION}"
+          echo "version=${PKG_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${EXPECTED_TAG}" >> "${GITHUB_OUTPUT}"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            ACTUAL_TAG="${GITHUB_REF#refs/tags/}"
+            if [ "${ACTUAL_TAG}" != "${EXPECTED_TAG}" ]; then
+              echo "Tag mismatch: pushed tag '${ACTUAL_TAG}' does not match package version '${EXPECTED_TAG}'."
+              exit 1
+            fi
+          fi
+
+      - name: Build all packages and examples
+        run: pnpm build
+
+      - name: Typecheck all workspaces
+        run: pnpm typecheck
+
+      - name: Run full test suite
+        run: pnpm test
+
+      - name: Validate repository memory and Skill invariants
+        run: pnpm memory:check
+
+      - name: Pack release tarballs and checksums
+        run: pnpm release:pack
+
+      - name: Verify standalone external-project tarball installation
+        run: pnpm release:verify
+
+      - name: Upload packed release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pev-release-${{ steps.version.outputs.tag }}
+          path: release/${{ steps.version.outputs.tag }}/*
+          if-no-files-found: error
+
+      - name: Extract release notes from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          node -e '
+            const fs = require("fs");
+            const version = process.env.REL_VERSION;
+            const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
+            const header = "## [" + version + "]";
+            const start = changelog.indexOf(header);
+            if (start === -1) {
+              fs.writeFileSync("release-notes.md", "Point. Edit. Verify. v" + version + "\n");
+              process.exit(0);
+            }
+            const rest = changelog.slice(start);
+            const next = rest.indexOf("\n## [", header.length);
+            const section = (next === -1 ? rest : rest.slice(0, next)).trim();
+            fs.writeFileSync("release-notes.md", section + "\n");
+          '
+        env:
+          REL_VERSION: ${{ steps.version.outputs.version }}
+
+      - name: Publish GitHub Release with tarballs and SHA256SUMS
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REL_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "${REL_TAG}" \
+            release/${REL_TAG}/*.tgz \
+            release/${REL_TAG}/SHA256SUMS.txt \
+            release/${REL_TAG}/release-manifest.json \
+            release/${REL_TAG}/pnpm-workspace.overrides.yaml \
+            release/${REL_TAG}/npm-overrides.snippet.json \
+            release/${REL_TAG}/LICENSE \
+            --title "Point. Edit. Verify. ${REL_TAG}" \
+            --notes-file release-notes.md

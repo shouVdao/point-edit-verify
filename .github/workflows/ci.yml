@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: 22
+            parallelStress: true
+          - os: windows-latest
+            node: 22
+            parallelStress: false
+          - os: macos-latest
+            node: 22
+            parallelStress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Ensure Chromium is available for real-browser E2E
+        shell: bash
+        run: |
+          if [ -x "/usr/bin/google-chrome" ] || [ -x "/usr/bin/chromium" ] || [ -x "/usr/bin/chromium-browser" ] || [ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ] || [ -f "/c/Program Files/Google/Chrome/Application/chrome.exe" ] || [ -f "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" ]; then
+            echo "Detected preinstalled Chromium-compatible browser."
+          else
+            echo "Installing Playwright Chromium fallback..."
+            if [ "${RUNNER_OS}" = "Linux" ]; then
+              pnpm --filter @pev/example-fullstack-checkout-probe exec playwright-core install --with-deps chromium
+            else
+              pnpm --filter @pev/example-fullstack-checkout-probe exec playwright-core install chromium
+            fi
+          fi
+
+      - name: Build all packages and examples
+        run: pnpm build
+
+      - name: Typecheck all workspaces
+        run: pnpm typecheck
+
+      - name: Run full unit and integration test suite
+        run: pnpm test
+
+      - name: Validate repository memory and Skill invariants
+        run: pnpm memory:check
+
+      - name: Pack release tarballs and audit package hygiene
+        run: pnpm release:pack
+
+      - name: Verify standalone external-project tarball installation
+        run: pnpm release:verify
+
+      - name: Run full parallel stress test suite
+        if: matrix.parallelStress
+        run: pnpm run test:parallel-stress

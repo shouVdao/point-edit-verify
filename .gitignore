@@ -3,5 +3,6 @@ dist/
 .pev/
 *.tsbuildinfo
 coverage/
+release/
 .DS_Store
 Thumbs.db

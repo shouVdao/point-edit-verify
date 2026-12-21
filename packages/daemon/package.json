@@ -1,9 +1,35 @@
 {
   "name": "@pev/daemon",
   "version": "0.2.0",
-  "private": true,
+  "description": "Loopback project supervisor daemon and `pev` CLI (dev, health, mcp, report pack) for Point. Edit. Verify. (PEV).",
   "license": "AGPL-3.0-only",
   "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shouVdao/point-edit-verify.git",
+    "directory": "packages/daemon"
+  },
+  "homepage": "https://github.com/shouVdao/point-edit-verify#readme",
+  "bugs": {
+    "url": "https://github.com/shouVdao/point-edit-verify/issues"
+  },
+  "keywords": [
+    "pev",
+    "point-edit-verify",
+    "daemon",
+    "cli",
+    "mcp"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
@@ -21,6 +47,18 @@
     "@pev/adapter-react": "workspace:*",
     "@pev/adapter-vue": "workspace:*",
     "@pev/overlay": "workspace:*"
+  },
+  "peerDependencies": {
+    "@pev/mcp": "workspace:*",
+    "vite": ">=6.0.0 <9.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@pev/mcp": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "vite": "^8.0.0",

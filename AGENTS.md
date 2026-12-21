@@ -46,7 +46,7 @@
 
 ## 4. 必跑门禁与 Memory-Sync 流程
 
-> 环境：Node.js `>= 20.0.0`、pnpm `11.x`（Windows PowerShell 5.1 下如受策略限制请使用 `pnpm.cmd`）。
+> 环境：Node.js `>= 22.13.0`（Node 22 LTS+）、pnpm `11.x`（`pnpm@11.28.5`；Windows PowerShell 5.1 下如受策略限制请使用 `pnpm.cmd`）。
 
 1. **全量验证门禁**：
    ```bash
