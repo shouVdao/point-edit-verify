@@ -151,19 +151,29 @@ export class OverlayEditTransactions {
         state.journalEntries = [...state.journalEntries, applied.entry];
       }
 
-      state.verification = applyResponse.verification ?? {
-        changeId: applied.changeId,
-        status: "waiting_for_runtime",
-        tabId: this.#runtimeObserver.tabId,
-        documentId: this.#runtimeObserver.documentId,
-        crossedFullReload: false,
-        newErrors: [],
-        suspectedLayoutAnomalies: [],
-        summary: "Patch applied on disk; waiting for runtime confirmation from browser.",
-        observedAt: new Date().toISOString(),
-      };
+      const alreadyObserved =
+        state.verification?.changeId === applied.changeId &&
+        state.verification.status !== "waiting_for_runtime";
+      if (!alreadyObserved) {
+        state.verification = applyResponse.verification ?? {
+          changeId: applied.changeId,
+          status: "waiting_for_runtime",
+          tabId: this.#runtimeObserver.tabId,
+          documentId: this.#runtimeObserver.documentId,
+          crossedFullReload: false,
+          newErrors: [],
+          suspectedLayoutAnomalies: [],
+          summary:
+            "Patch applied on disk; waiting for runtime confirmation from browser.",
+          observedAt: new Date().toISOString(),
+        };
+      }
 
-      this.#sessionSync.startHmrObservationTimeout(applied.changeId);
+      if (state.verification?.status === "waiting_for_runtime") {
+        this.#sessionSync.startHmrObservationTimeout(applied.changeId);
+      } else {
+        this.#sessionSync.clearHmrTimeout();
+      }
 
       this.#renderDrawer();
       return true;

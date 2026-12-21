@@ -561,6 +561,12 @@ export class WorktreeIsolatedAgentBackend implements AgentBackend {
       await this.cancel(runId);
     }
 
+    if (!managed.worktreeCreated) {
+      this.runs.delete(runId);
+      return;
+    }
+
+    let removedByGit = false;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         await runGit(this.repoRoot, [
@@ -569,6 +575,7 @@ export class WorktreeIsolatedAgentBackend implements AgentBackend {
           "--force",
           managed.worktreePath,
         ]);
+        removedByGit = true;
         break;
       } catch {
         if (attempt < 2) {
@@ -577,21 +584,23 @@ export class WorktreeIsolatedAgentBackend implements AgentBackend {
       }
     }
 
-    try {
-      await rm(managed.worktreePath, {
-        recursive: true,
-        force: true,
-        maxRetries: 5,
-        retryDelay: 50,
-      });
-    } catch {
-      // Best-effort filesystem cleanup.
-    }
+    if (!removedByGit) {
+      try {
+        await rm(managed.worktreePath, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 50,
+        });
+      } catch {
+        // Best-effort filesystem cleanup.
+      }
 
-    try {
-      await runGit(this.repoRoot, ["worktree", "prune"]);
-    } catch {
-      // Best-effort metadata prune.
+      try {
+        await runGit(this.repoRoot, ["worktree", "prune"]);
+      } catch {
+        // Best-effort metadata prune.
+      }
     }
 
     try {

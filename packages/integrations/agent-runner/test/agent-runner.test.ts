@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import {
   access,
   appendFile,
+  cp,
   mkdtemp,
   mkdir,
   readFile,
@@ -10,7 +11,7 @@ import {
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import type { AgentRequest } from "@pev/protocol";
 import {
   PULL_ONLY_SUMMARY,
@@ -22,11 +23,49 @@ import {
 } from "../src/index.js";
 
 const tempDirs: string[] = [];
+let seedRepoPromise: Promise<string> | null = null;
+let seedRepoDir: string | null = null;
 
 async function makeTempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
   tempDirs.push(dir);
   return dir;
+}
+
+function getSeedGitRepo(): Promise<string> {
+  if (!seedRepoPromise) {
+    seedRepoPromise = (async () => {
+      const container = await mkdtemp(path.join(os.tmpdir(), "pev-wt-seed-"));
+      seedRepoDir = container;
+      const repoRoot = path.join(container, "repo");
+      await mkdir(path.join(repoRoot, "src"), { recursive: true });
+      await runGit(repoRoot, ["init"]);
+      await appendFile(
+        path.join(repoRoot, ".git", "config"),
+        [
+          "",
+          "[user]",
+          "\tname = Point. Edit. Verify. Test",
+          "\temail = test@pev.local",
+          "[core]",
+          "\tautocrlf = false",
+          "[commit]",
+          "\tgpgsign = false",
+          "",
+        ].join("\n"),
+        "utf8"
+      );
+      await writeFile(
+        path.join(repoRoot, "src", "App.tsx"),
+        'export function App() {\n  return <button className="p-2">Original</button>;\n}\n',
+        "utf8"
+      );
+      await runGit(repoRoot, ["add", "."]);
+      await runGit(repoRoot, ["commit", "-m", "Initial commit"]);
+      return repoRoot;
+    })();
+  }
+  return seedRepoPromise;
 }
 
 function runGit(cwd: string, args: readonly string[]): Promise<string> {
@@ -50,38 +89,11 @@ async function createTempGitRepo(): Promise<{
   repoRoot: string;
   worktreeBaseDir: string;
 }> {
+  const seedRepo = await getSeedGitRepo();
   const container = await makeTempDir("pev-wt-test-");
   const repoRoot = path.join(container, "repo");
   const worktreeBaseDir = path.join(container, "worktrees");
-  await mkdir(path.join(repoRoot, "src"), { recursive: true });
-
-  await runGit(repoRoot, ["init"]);
-  // Write local git config in a single file append instead of spawning 4 sequential `git config` processes.
-  await appendFile(
-    path.join(repoRoot, ".git", "config"),
-    [
-      "",
-      "[user]",
-      "\tname = Point. Edit. Verify. Test",
-      "\temail = test@pev.local",
-      "[core]",
-      "\tautocrlf = false",
-      "[commit]",
-      "\tgpgsign = false",
-      "",
-    ].join("\n"),
-    "utf8"
-  );
-
-  await writeFile(
-    path.join(repoRoot, "src", "App.tsx"),
-    'export function App() {\n  return <button className="p-2">Original</button>;\n}\n',
-    "utf8"
-  );
-
-  await runGit(repoRoot, ["add", "."]);
-  await runGit(repoRoot, ["commit", "-m", "Initial commit"]);
-
+  await cp(seedRepo, repoRoot, { recursive: true });
   return { repoRoot, worktreeBaseDir };
 }
 
@@ -104,6 +116,14 @@ afterEach(async () => {
     if (dir) {
       await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     }
+  }
+});
+
+afterAll(async () => {
+  if (seedRepoDir) {
+    await rm(seedRepoDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    seedRepoDir = null;
+    seedRepoPromise = null;
   }
 });
 

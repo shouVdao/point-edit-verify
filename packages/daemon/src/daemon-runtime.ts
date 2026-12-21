@@ -132,19 +132,22 @@ export function createDaemonRuntime(options: DaemonRuntimeOptions): DaemonRuntim
     now: options.now,
     nowMs: options.nowMs,
     captureBaseline: (baseline) => {
+      sessionStore.deleteObservation(baseline.changeId);
       sessionStore.setRuntimeBaseline(baseline);
     },
     onEditApplied: (changeId) => {
-      sessionStore.deleteObservation(changeId);
-      startHmrObservationTimeout(changeId, {
-        verifier,
-        tabRegistry,
-        sessionStore,
-        hmrTimeoutMs: options.hmrTimeoutMs,
-        now: options.now,
-        getConnectedTabIds,
-      });
-      return getVerificationEvidence(changeId);
+      const evidence = getVerificationEvidence(changeId);
+      if (evidence.status === "waiting_for_runtime") {
+        startHmrObservationTimeout(changeId, {
+          verifier,
+          tabRegistry,
+          sessionStore,
+          hmrTimeoutMs: options.hmrTimeoutMs,
+          now: options.now,
+          getConnectedTabIds,
+        });
+      }
+      return evidence;
     },
     onEditUndo: (changeId) => {
       sessionStore.cancelHmrTimer(changeId);
