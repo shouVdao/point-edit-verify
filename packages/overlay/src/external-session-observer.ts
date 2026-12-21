@@ -40,6 +40,7 @@ interface BufferedHmrEvent {
 }
 
 interface PendingObservationDelivery {
+  readonly id: number;
   readonly observation: RuntimeObservation;
   readonly sequence: ObservationSequence;
   readonly preUpdateSnapshot?: PreUpdateBaselineSnapshot;
@@ -48,6 +49,13 @@ interface PendingObservationDelivery {
   readonly marksReloadReplayed: boolean;
   attempts: number;
   lastError?: string;
+}
+
+interface DeliveryQueue {
+  inFlight: PendingObservationDelivery | null;
+  pending: PendingObservationDelivery[];
+  lastConfirmedSequence?: ObservationSequence;
+  permanentFailure?: ExternalSessionDeliveryFailure;
 }
 
 export interface ExternalSessionDeliveryFailure
@@ -90,15 +98,15 @@ interface TrackedExternalSession {
   lastMatchedAppliedFileHashes?: Record<string, string>;
   lastMatchedUnverifiedFiles?: string[];
   observedCrossedFullReload: boolean;
-  /** Highest buffered HMR event seqId already enqueued into pendingDeliveries. */
+  /** Highest buffered HMR event seqId already enqueued into deliveryQueue. */
   lastEnqueuedEventSeqId: number;
   reportedErrorFingerprints: Set<string>;
-  /** Bounded FIFO queue of frozen observations awaiting Daemon confirmation (S5). */
-  pendingDeliveries: PendingObservationDelivery[];
+  /** Explicit in-flight + bounded FIFO pending observation queue (S5 / P1-A). */
+  deliveryQueue: DeliveryQueue;
   /** Single-flight per-session delivery drain promise (prevents concurrent out-of-order POSTs). */
   drainPromise: Promise<void> | null;
-  lastConfirmedSequence?: ObservationSequence;
-  permanentFailure?: ExternalSessionDeliveryFailure;
+  /** Normalized specific files covered by the observation that triggered `deliveryQueue.permanentFailure`. */
+  permanentFailureFiles?: string[];
   permanentFailureReported: boolean;
 }
 
@@ -178,6 +186,53 @@ function normalizeHashLookupKey(rawKey: string): {
     isAbsoluteFs: false,
     normalized: withoutQuery.replace(/^\.\//, "").replace(/^\/+/, ""),
   };
+}
+
+function extractNormalizedSpecificFiles(
+  files?: readonly string[]
+): string[] | undefined {
+  if (!files || files.length === 0) {
+    return undefined;
+  }
+  const out = new Set<string>();
+  for (const raw of files) {
+    const trimmed = raw.trim();
+    if (trimmed === "*") {
+      return undefined;
+    }
+    if (trimmed.length === 0) {
+      continue;
+    }
+    const parsed = normalizeHashLookupKey(trimmed);
+    if (parsed.normalized.length > 0) {
+      out.add(parsed.normalized);
+    }
+  }
+  return out.size > 0 ? Array.from(out).sort() : undefined;
+}
+
+function doesObservationSupersedeFailure(
+  verificationId: string,
+  observation: RuntimeObservation,
+  confirmedSequence: ObservationSequence,
+  failure: ExternalSessionDeliveryFailure,
+  failureFiles?: readonly string[]
+): boolean {
+  if (failure.verificationId !== verificationId) {
+    return false;
+  }
+  if (compareObservationSequence(confirmedSequence, failure.sequence) <= 0) {
+    return false;
+  }
+  if (!failureFiles || failureFiles.length === 0) {
+    return true;
+  }
+  const confirmedFiles = extractNormalizedSpecificFiles(observation.appliedFiles);
+  if (!confirmedFiles || confirmedFiles.length === 0) {
+    return false;
+  }
+  const confirmedSet = new Set(confirmedFiles);
+  return failureFiles.every((file) => confirmedSet.has(file));
 }
 
 function mergeReloadFileHashesWithDomPrecedence(
@@ -291,6 +346,7 @@ export class ExternalSessionObserver {
   readonly #pendingErrorFlushIds = new Set<string>();
 
   #bufferedEventSeq = 0;
+  #nextDeliveryId = 0;
   #postReloadContext: {
     marker: PendingReloadMarker;
     markedAtMs: number;
@@ -329,8 +385,8 @@ export class ExternalSessionObserver {
   getActiveDeliveryFailures(): ObservationDeliveryFailure[] {
     const out: ObservationDeliveryFailure[] = [];
     for (const entry of this.#sessions.values()) {
-      if (entry.permanentFailure) {
-        out.push(cloneDeliveryFailure(entry.permanentFailure));
+      if (entry.deliveryQueue.permanentFailure) {
+        out.push(cloneDeliveryFailure(entry.deliveryQueue.permanentFailure));
       }
     }
     return out;
@@ -339,8 +395,8 @@ export class ExternalSessionObserver {
   getUnreportedDeliveryFailures(): ObservationDeliveryFailure[] {
     const out: ObservationDeliveryFailure[] = [];
     for (const entry of this.#sessions.values()) {
-      if (entry.permanentFailure && !entry.permanentFailureReported) {
-        out.push(cloneDeliveryFailure(entry.permanentFailure));
+      if (entry.deliveryQueue.permanentFailure && !entry.permanentFailureReported) {
+        out.push(cloneDeliveryFailure(entry.deliveryQueue.permanentFailure));
       }
     }
     return out;
@@ -355,8 +411,8 @@ export class ExternalSessionObserver {
       }
       const entry = this.#sessions.get(reported.verificationId);
       if (
-        entry?.permanentFailure &&
-        isSameDeliveryFailure(entry.permanentFailure, reported)
+        entry?.deliveryQueue.permanentFailure &&
+        isSameDeliveryFailure(entry.deliveryQueue.permanentFailure, reported)
       ) {
         entry.permanentFailureReported = true;
       }
@@ -370,15 +426,19 @@ export class ExternalSessionObserver {
     if (!entry) {
       return undefined;
     }
+    const { deliveryQueue } = entry;
     return {
       verificationId: entry.verificationId,
-      pendingCount: entry.pendingDeliveries.length,
-      ...(entry.lastConfirmedSequence
-        ? { lastConfirmedSequence: { ...entry.lastConfirmedSequence } }
+      pendingCount:
+        deliveryQueue.pending.length + (deliveryQueue.inFlight ? 1 : 0),
+      ...(deliveryQueue.lastConfirmedSequence
+        ? { lastConfirmedSequence: { ...deliveryQueue.lastConfirmedSequence } }
         : {}),
-      ...(entry.permanentFailure
+      ...(deliveryQueue.permanentFailure
         ? {
-            permanentFailure: cloneDeliveryFailure(entry.permanentFailure),
+            permanentFailure: cloneDeliveryFailure(
+              deliveryQueue.permanentFailure
+            ),
           }
         : {}),
     };
@@ -435,7 +495,10 @@ export class ExternalSessionObserver {
           observedCrossedFullReload: false,
           lastEnqueuedEventSeqId: 0,
           reportedErrorFingerprints: new Set<string>(),
-          pendingDeliveries: [],
+          deliveryQueue: {
+            inFlight: null,
+            pending: [],
+          },
           drainPromise: null,
           permanentFailureReported: false,
         };
@@ -467,7 +530,7 @@ export class ExternalSessionObserver {
     for (const existingId of Array.from(this.#sessions.keys())) {
       if (!activeIds.has(existingId)) {
         const removed = this.#sessions.get(existingId);
-        if (removed?.permanentFailure) {
+        if (removed?.deliveryQueue.permanentFailure) {
           removedAnyFailure = true;
         }
         this.#sessions.delete(existingId);
@@ -648,7 +711,10 @@ export class ExternalSessionObserver {
     this.#pruneExpiredDeliveries(entry);
 
     // 1. Retry any previously queued unconfirmed observations before new work (S5).
-    if (entry.pendingDeliveries.length > 0) {
+    if (
+      entry.deliveryQueue.inFlight !== null ||
+      entry.deliveryQueue.pending.length > 0
+    ) {
       await this.#drainPendingDeliveries(entry);
       if (this.#disposed || entry.rejected) {
         return;
@@ -980,9 +1046,10 @@ export class ExternalSessionObserver {
   #setPermanentFailure(
     entry: TrackedExternalSession,
     failure: Omit<ExternalSessionDeliveryFailure, "verificationId">,
+    failureFiles?: readonly string[],
     notify = true
   ): void {
-    entry.permanentFailure = {
+    entry.deliveryQueue.permanentFailure = {
       verificationId: entry.verificationId,
       kind: failure.kind,
       sequence: { ...failure.sequence },
@@ -990,6 +1057,11 @@ export class ExternalSessionObserver {
       reason: failure.reason,
       failedAt: failure.failedAt,
     };
+    if (failureFiles && failureFiles.length > 0) {
+      entry.permanentFailureFiles = [...failureFiles];
+    } else {
+      delete entry.permanentFailureFiles;
+    }
     entry.permanentFailureReported = false;
     if (notify) {
       this.#notifyDeliveryStateChange();
@@ -1008,36 +1080,20 @@ export class ExternalSessionObserver {
     });
   }
 
-  #enqueueDelivery(
+  /**
+   * Enforces `maxPendingDeliveriesPerSession` strictly on `deliveryQueue.pending`.
+   * The active `deliveryQueue.inFlight` slot NEVER participates in capacity eviction.
+   */
+  #enforcePendingCapacity(
     entry: TrackedExternalSession,
-    input: {
-      observation: RuntimeObservation;
-      sequence: ObservationSequence;
-      preUpdateSnapshot?: PreUpdateBaselineSnapshot;
-      marksReloadReplayed: boolean;
-    }
-  ): void {
-    const nowMs = Date.now();
-    this.#pruneExpiredDeliveries(entry, nowMs);
-
-    const delivery: PendingObservationDelivery = {
-      observation: structuredClone(input.observation),
-      sequence: { ...input.sequence },
-      ...(input.preUpdateSnapshot
-        ? { preUpdateSnapshot: structuredClone(input.preUpdateSnapshot) }
-        : {}),
-      createdAtMs: nowMs,
-      expiresAtMs: nowMs + this.#pendingDeliveryTtlMs,
-      marksReloadReplayed: input.marksReloadReplayed,
-      attempts: 0,
-    };
-
-    entry.pendingDeliveries.push(delivery);
+    nowMs: number
+  ): boolean {
     let evictedAny = false;
     while (
-      entry.pendingDeliveries.length > this.#maxPendingDeliveriesPerSession
+      entry.deliveryQueue.pending.length >
+      this.#maxPendingDeliveriesPerSession
     ) {
-      const dropped = entry.pendingDeliveries.shift()!;
+      const dropped = entry.deliveryQueue.pending.shift()!;
       if (dropped.marksReloadReplayed) {
         this.#enqueuedReloadSessionIds.delete(entry.verificationId);
       }
@@ -1051,11 +1107,42 @@ export class ExternalSessionObserver {
             "Pending observation queue capacity exceeded; oldest unconfirmed snapshot evicted.",
           failedAt: new Date(nowMs).toISOString(),
         },
+        extractNormalizedSpecificFiles(dropped.observation.appliedFiles),
         false
       );
       evictedAny = true;
     }
-    if (evictedAny) {
+    return evictedAny;
+  }
+
+  #enqueueDelivery(
+    entry: TrackedExternalSession,
+    input: {
+      observation: RuntimeObservation;
+      sequence: ObservationSequence;
+      preUpdateSnapshot?: PreUpdateBaselineSnapshot;
+      marksReloadReplayed: boolean;
+    }
+  ): void {
+    const nowMs = Date.now();
+    this.#pruneExpiredDeliveries(entry, nowMs);
+
+    this.#nextDeliveryId += 1;
+    const delivery: PendingObservationDelivery = {
+      id: this.#nextDeliveryId,
+      observation: structuredClone(input.observation),
+      sequence: { ...input.sequence },
+      ...(input.preUpdateSnapshot
+        ? { preUpdateSnapshot: structuredClone(input.preUpdateSnapshot) }
+        : {}),
+      createdAtMs: nowMs,
+      expiresAtMs: nowMs + this.#pendingDeliveryTtlMs,
+      marksReloadReplayed: input.marksReloadReplayed,
+      attempts: 0,
+    };
+
+    entry.deliveryQueue.pending.push(delivery);
+    if (this.#enforcePendingCapacity(entry, nowMs)) {
       this.#notifyDeliveryStateChange();
     }
   }
@@ -1066,7 +1153,7 @@ export class ExternalSessionObserver {
   ): void {
     const remaining: PendingObservationDelivery[] = [];
     let expiredAny = false;
-    for (const item of entry.pendingDeliveries) {
+    for (const item of entry.deliveryQueue.pending) {
       if (nowMs >= item.expiresAtMs) {
         if (item.marksReloadReplayed) {
           this.#enqueuedReloadSessionIds.delete(entry.verificationId);
@@ -1082,6 +1169,7 @@ export class ExternalSessionObserver {
               "Pending observation expired before Daemon confirmation.",
             failedAt: new Date(nowMs).toISOString(),
           },
+          extractNormalizedSpecificFiles(item.observation.appliedFiles),
           false
         );
         expiredAny = true;
@@ -1089,7 +1177,7 @@ export class ExternalSessionObserver {
         remaining.push(item);
       }
     }
-    entry.pendingDeliveries = remaining;
+    entry.deliveryQueue.pending = remaining;
     if (expiredAny) {
       this.#notifyDeliveryStateChange();
     }
@@ -1108,35 +1196,76 @@ export class ExternalSessionObserver {
       while (
         !this.#disposed &&
         !entry.rejected &&
-        entry.pendingDeliveries.length > 0
+        (entry.deliveryQueue.inFlight !== null ||
+          entry.deliveryQueue.pending.length > 0)
       ) {
         this.#pruneExpiredDeliveries(entry);
-        const current = entry.pendingDeliveries[0];
-        if (!current) {
-          break;
+        let current = entry.deliveryQueue.inFlight;
+        if (current === null) {
+          const next = entry.deliveryQueue.pending.shift();
+          if (!next) {
+            break;
+          }
+          current = next;
+          entry.deliveryQueue.inFlight = current;
+        } else if (Date.now() >= current.expiresAtMs) {
+          const expiredId = current.id;
+          if (entry.deliveryQueue.inFlight?.id === expiredId) {
+            entry.deliveryQueue.inFlight = null;
+          }
+          if (current.marksReloadReplayed) {
+            this.#enqueuedReloadSessionIds.delete(entry.verificationId);
+          }
+          this.#setPermanentFailure(
+            entry,
+            {
+              kind: "ttl_expired",
+              sequence: current.sequence,
+              attempts: current.attempts,
+              reason:
+                current.lastError ??
+                "Pending observation expired before Daemon confirmation.",
+              failedAt: new Date().toISOString(),
+            },
+            extractNormalizedSpecificFiles(current.observation.appliedFiles)
+          );
+          continue;
         }
 
+        const currentId = current.id;
         const baselineOk = await this.#ensureBaselineReady(
           entry,
           current.preUpdateSnapshot
         );
         if (!baselineOk || this.#disposed || entry.rejected) {
-          if (!this.#disposed && !entry.rejected) {
+          if (entry.deliveryQueue.inFlight?.id === currentId) {
+            entry.deliveryQueue.inFlight = null;
+          }
+          if (entry.rejected) {
+            entry.deliveryQueue.pending.length = 0;
+          } else if (!this.#disposed) {
             current.attempts += 1;
             current.lastError = "Baseline handshake failed temporarily.";
             if (current.attempts >= this.#maxDeliveryRetries) {
-              entry.pendingDeliveries.shift();
               if (current.marksReloadReplayed) {
                 this.#enqueuedReloadSessionIds.delete(entry.verificationId);
               }
-              this.#setPermanentFailure(entry, {
-                kind: "retries_exhausted",
-                sequence: current.sequence,
-                attempts: current.attempts,
-                reason: current.lastError,
-                failedAt: new Date().toISOString(),
-              });
+              this.#setPermanentFailure(
+                entry,
+                {
+                  kind: "retries_exhausted",
+                  sequence: current.sequence,
+                  attempts: current.attempts,
+                  reason: current.lastError,
+                  failedAt: new Date().toISOString(),
+                },
+                extractNormalizedSpecificFiles(current.observation.appliedFiles)
+              );
               continue;
+            }
+            entry.deliveryQueue.pending.unshift(current);
+            if (this.#enforcePendingCapacity(entry, Date.now())) {
+              this.#notifyDeliveryStateChange();
             }
           }
           break;
@@ -1144,46 +1273,69 @@ export class ExternalSessionObserver {
 
         current.attempts += 1;
         const result = await this.#postObservation(entry, current.observation);
+        // Release in-flight slot strictly by delivery identity — never shift `pending`.
+        if (entry.deliveryQueue.inFlight?.id === currentId) {
+          entry.deliveryQueue.inFlight = null;
+        }
+
         if (result.status === "accepted") {
-          entry.pendingDeliveries.shift();
-          entry.lastConfirmedSequence = { ...current.sequence };
+          if (
+            !entry.deliveryQueue.lastConfirmedSequence ||
+            compareObservationSequence(
+              current.sequence,
+              entry.deliveryQueue.lastConfirmedSequence
+            ) > 0
+          ) {
+            entry.deliveryQueue.lastConfirmedSequence = { ...current.sequence };
+          }
           if (current.marksReloadReplayed) {
             this.#reloadedSessionIds.add(entry.verificationId);
           }
           if (
-            entry.permanentFailure &&
-            compareObservationSequence(
+            entry.deliveryQueue.permanentFailure &&
+            doesObservationSupersedeFailure(
+              entry.verificationId,
+              current.observation,
               current.sequence,
-              entry.permanentFailure.sequence
-            ) > 0
+              entry.deliveryQueue.permanentFailure,
+              entry.permanentFailureFiles
+            )
           ) {
-            delete entry.permanentFailure;
+            delete entry.deliveryQueue.permanentFailure;
+            delete entry.permanentFailureFiles;
             entry.permanentFailureReported = false;
             this.#notifyDeliveryStateChange();
           }
           continue;
         }
         if (result.status === "rejected_terminal") {
-          entry.pendingDeliveries.length = 0;
+          entry.deliveryQueue.pending.length = 0;
           break;
         }
 
         // Transient failure: mark permanent failure once retry cap is reached;
-        // otherwise keep frozen snapshot at queue head for next heartbeat retry.
+        // otherwise return frozen snapshot to head of `pending` for next heartbeat retry.
         current.lastError = result.reason;
         if (current.attempts >= this.#maxDeliveryRetries) {
-          entry.pendingDeliveries.shift();
           if (current.marksReloadReplayed) {
             this.#enqueuedReloadSessionIds.delete(entry.verificationId);
           }
-          this.#setPermanentFailure(entry, {
-            kind: "retries_exhausted",
-            sequence: current.sequence,
-            attempts: current.attempts,
-            reason: result.reason,
-            failedAt: new Date().toISOString(),
-          });
+          this.#setPermanentFailure(
+            entry,
+            {
+              kind: "retries_exhausted",
+              sequence: current.sequence,
+              attempts: current.attempts,
+              reason: result.reason,
+              failedAt: new Date().toISOString(),
+            },
+            extractNormalizedSpecificFiles(current.observation.appliedFiles)
+          );
           continue;
+        }
+        entry.deliveryQueue.pending.unshift(current);
+        if (this.#enforcePendingCapacity(entry, Date.now())) {
+          this.#notifyDeliveryStateChange();
         }
         break;
       }
