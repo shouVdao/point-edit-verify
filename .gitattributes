@@ -1,0 +1,2 @@
+# Preserve exact CRLF bytes for the cross-OS CRLF + UTF-16 byte-drift test fixture
+examples/react-vite-tw/src/components/UnicodeCrlfCard.tsx -text
