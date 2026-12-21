@@ -357,6 +357,7 @@ function dedupSortedStrings(items: Iterable<string>): string[] {
  */
 export class VerificationSessionStore {
   private readonly projectRoot: string;
+  private readonly canonicalProjectRoot: string;
   private readonly fs: NodeFileSystemPort;
   private readonly verifier: ChangeVerifier;
   private readonly maxExternalSessions: number;
@@ -373,6 +374,13 @@ export class VerificationSessionStore {
 
   constructor(options: VerificationSessionStoreOptions) {
     this.projectRoot = path.resolve(options.projectRoot);
+    let canonicalRoot = this.projectRoot;
+    try {
+      canonicalRoot = realpathSync(this.projectRoot);
+    } catch {
+      canonicalRoot = this.projectRoot;
+    }
+    this.canonicalProjectRoot = canonicalRoot;
     this.fs = options.fs;
     this.verifier = options.verifier;
     this.maxExternalSessions =
@@ -657,10 +665,50 @@ export class VerificationSessionStore {
    * Attempts to record a runtime observation with monotonic sequence enforcement (S1),
    * unrelated-file protection (S3/S4), and per-file hash preservation (S2).
    */
+  private normalizeObservationRootAliases(
+    observation: RuntimeObservation
+  ): RuntimeObservation {
+    const logicalRoot = normalizeWorktreeRoot(this.projectRoot);
+    const canonicalRoot = normalizeWorktreeRoot(this.canonicalProjectRoot);
+    if (logicalRoot === canonicalRoot || !canonicalRoot.startsWith("/")) {
+      return observation;
+    }
+    const rewritePath = (raw: string): string => {
+      const normalized = raw.replaceAll("\\", "/");
+      if (normalized.startsWith(`${canonicalRoot}/`)) {
+        return `${logicalRoot}${normalized.slice(canonicalRoot.length)}`;
+      }
+      if (normalized.startsWith(`/@fs${canonicalRoot}/`)) {
+        return `/@fs${logicalRoot}${normalized.slice(`/@fs${canonicalRoot}`.length)}`;
+      }
+      return raw;
+    };
+    const cloned = structuredClone(observation);
+    if (cloned.appliedFiles) {
+      cloned.appliedFiles = cloned.appliedFiles.map(rewritePath);
+    }
+    if (cloned.appliedFileHashes) {
+      const remapped: Record<string, string> = {};
+      for (const [k, v] of Object.entries(cloned.appliedFileHashes)) {
+        remapped[rewritePath(k)] = v;
+      }
+      cloned.appliedFileHashes = remapped;
+    }
+    if (cloned.events) {
+      for (const ev of cloned.events) {
+        if (ev.sourceFile) {
+          ev.sourceFile = rewritePath(ev.sourceFile);
+        }
+      }
+    }
+    return cloned;
+  }
+
   trySetObservation(
     changeId: string,
-    observation: RuntimeObservation
+    rawObservation: RuntimeObservation
   ): TrySetObservationResult {
+    const observation = this.normalizeObservationRootAliases(rawObservation);
     const tombstone = this.expiredTombstones.get(changeId);
     if (tombstone) {
       throw new VerificationSessionConflictError(
@@ -804,8 +852,9 @@ export class VerificationSessionStore {
    */
   evaluateRawIncomingObservation(
     changeId: string,
-    observation: RuntimeObservation
+    rawObservation: RuntimeObservation
   ): VerificationEvidence {
+    const observation = this.normalizeObservationRootAliases(rawObservation);
     const record = this.getOrCreateFastPath(changeId);
     return this.evaluateRawObservation(record, observation);
   }
@@ -931,9 +980,10 @@ export class VerificationSessionStore {
    */
   snapshotObservedFrontendHashes(
     changeId: string,
-    observation: RuntimeObservation,
+    rawObservation: RuntimeObservation,
     evidence: VerificationEvidence
   ): void {
+    const observation = this.normalizeObservationRootAliases(rawObservation);
     const record = this.records.get(changeId);
     if (
       !record ||

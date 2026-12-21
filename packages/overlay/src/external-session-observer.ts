@@ -367,12 +367,41 @@ function compileErrorMatchesSession(
   watchedFiles: readonly string[],
   eventFiles?: readonly string[]
 ): boolean {
-  if (hasSpecificFiles(eventFiles)) {
-    return matchesExpectedHmrFiles(watchedFiles, eventFiles);
+  if (!hasSpecificFiles(eventFiles)) {
+    // Unattributable compile error without a specific file: forward to Daemon so Core
+    // can distinguish "page blocked" from an attributed regression.
+    return true;
   }
-  // Unattributable compile error without a specific file: forward to Daemon so Core
-  // can distinguish "page blocked" from an attributed regression.
-  return true;
+  if (matchesExpectedHmrFiles(watchedFiles, eventFiles)) {
+    return true;
+  }
+  // On POSIX (Linux/macOS), Vite `vite:error` reports OS absolute filesystem paths
+  // (e.g. `/tmp/.../src/App.tsx` or `/private/var/.../src/App.tsx`) rather than `/@fs/`
+  // or drive-letter paths. Forward leading-`/` candidates ending in `/<watchedFile>`
+  // to Daemon so Core's `evaluateHmrFileAttribution` resolves them strictly against
+  // `projectRoot` (never used to grant `checks_passed`).
+  const expectedRelative = watchedFiles
+    .map((file) =>
+      file.replaceAll("\\", "/").trim().replace(/^\.\//, "").replace(/^\/+/, "")
+    )
+    .filter((file) => file.length > 0);
+  if (expectedRelative.length === 0) {
+    return false;
+  }
+  for (const rawFile of eventFiles) {
+    const withoutQuery = (rawFile.split(/[?#]/, 1)[0] ?? rawFile)
+      .replaceAll("\\", "/")
+      .trim();
+    if (!withoutQuery.startsWith("/")) {
+      continue;
+    }
+    for (const expected of expectedRelative) {
+      if (withoutQuery.endsWith(`/${expected}`)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
