@@ -111,8 +111,14 @@ function assertContainedPath(rootDir, targetPath, label) {
   };
 }
 
+function nativeRealpathSync(targetPath) {
+  return typeof realpathSync.native === "function"
+    ? realpathSync.native(targetPath)
+    : realpathSync(targetPath);
+}
+
 function assertRealpathContained(rootRealpath, targetPath, label) {
-  const targetRealpath = realpathSync(targetPath);
+  const targetRealpath = nativeRealpathSync(targetPath);
   const rel = path.relative(rootRealpath, targetRealpath);
   if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
     throw new Error(
@@ -127,7 +133,7 @@ function loadFeatureMap(repoRoot) {
   if (!existsSync(mapLocation.resolvedTarget)) {
     throw new Error(`Missing feature map at "${DEFAULT_MAP_FILE}".`);
   }
-  const repoRealpath = realpathSync(repoRoot);
+  const repoRealpath = nativeRealpathSync(repoRoot);
   assertRealpathContained(repoRealpath, mapLocation.resolvedTarget, "feature-map");
 
   const raw = readFileSync(mapLocation.resolvedTarget, "utf8");

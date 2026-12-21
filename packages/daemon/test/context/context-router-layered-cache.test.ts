@@ -1,5 +1,6 @@
 import {
   mkdir,
+  realpath,
   rename,
   rm,
   symlink,
@@ -298,5 +299,50 @@ describe("v0.3 M1.2-2 ContextRouter layered interface & secure cache invalidatio
         file: "src/a.ts",
       })
     ).rejects.toThrow(PathEscapeError);
+  });
+
+  it("canonicalizes projectRealpath identically to fs.promises.realpath (Windows 8.3 short paths & aliased roots)", async () => {
+    const container = await makeTempDir("pev-ctx-native-real-");
+    const realRoot = path.join(container, "long-workspace-root-name");
+    const aliasRoot = path.join(container, "alias-root");
+    await mkdir(path.join(realRoot, ".agent", "skill"), { recursive: true });
+    await mkdir(path.join(realRoot, "src"), { recursive: true });
+    await writeFile(
+      path.join(realRoot, ".agent", "skill", "guide.md"),
+      "# Native Realpath Skill\nNATIVE_REALPATH_OK\n",
+      "utf8"
+    );
+    await writeFile(
+      path.join(realRoot, ".agent", "skill", "feature-map.json"),
+      JSON.stringify({
+        version: 1,
+        skillDir: ".agent/skill",
+        rules: [
+          {
+            id: "native-real-rule",
+            files: ["src/a.ts"],
+            skills: [".agent/skill/guide.md"],
+          },
+        ],
+      }),
+      "utf8"
+    );
+    await symlink(
+      realRoot,
+      aliasRoot,
+      process.platform === "win32" ? "junction" : "dir"
+    );
+
+    const loaded = loadValidatedFeatureMap(aliasRoot);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.projectRealpath).toBe(await realpath(aliasRoot));
+
+    const ctx = await resolveFeatureContext({
+      projectRoot: aliasRoot,
+      file: "src/a.ts",
+      includeContent: true,
+    });
+    expect(ctx.skills).toHaveLength(1);
+    expect(ctx.skills[0]?.content).toContain("NATIVE_REALPATH_OK");
   });
 });

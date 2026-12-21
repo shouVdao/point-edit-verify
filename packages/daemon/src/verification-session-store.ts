@@ -292,8 +292,14 @@ function probeContainedFileHashSync(
         reason: `Watched path "${normalized}" is not a regular file.`,
       };
     }
-    const realRoot = realpathSync(projectRoot);
-    const realTarget = realpathSync(absPath);
+    const realRoot =
+      typeof realpathSync.native === "function"
+        ? realpathSync.native(projectRoot)
+        : realpathSync(projectRoot);
+    const realTarget =
+      typeof realpathSync.native === "function"
+        ? realpathSync.native(absPath)
+        : realpathSync(absPath);
     const rel = path.relative(realRoot, realTarget);
     if (
       rel === "" ||

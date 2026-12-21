@@ -469,6 +469,12 @@ function isRelativeOutside(rel: string): boolean {
   );
 }
 
+function nativeRealpathSync(targetPath: string): string {
+  return typeof realpathSync.native === "function"
+    ? realpathSync.native(targetPath)
+    : realpathSync(targetPath);
+}
+
 /**
  * Checks an already-resolved realpath against a validated containment root.
  * Callers must pass paths returned by realpath(), never untrusted lexical paths.
@@ -487,7 +493,7 @@ export function assertResolvedPathContained(
 }
 
 function readMapIdentity(absPath: string): MapFileIdentity {
-  const targetRealpath = realpathSync(absPath);
+  const targetRealpath = nativeRealpathSync(absPath);
   const stat = statSync(targetRealpath);
   return {
     realpath: targetRealpath,
@@ -563,7 +569,7 @@ export function loadValidatedFeatureMap(
   let projectRealpath: string;
   let mapIdentity: MapFileIdentity;
   try {
-    projectRealpath = realpathSync(resolvedRoot);
+    projectRealpath = nativeRealpathSync(resolvedRoot);
     mapIdentity = readMapIdentity(mapAbsPath);
     assertResolvedPathContained(
       projectRealpath,
@@ -584,7 +590,7 @@ export function loadValidatedFeatureMap(
   ) {
     let currentSkillDirRealpath: string | undefined;
     try {
-      currentSkillDirRealpath = realpathSync(cached.skillDirAbsPath);
+      currentSkillDirRealpath = nativeRealpathSync(cached.skillDirAbsPath);
     } catch {
       currentSkillDirRealpath = undefined;
     }
@@ -644,7 +650,7 @@ export function loadValidatedFeatureMap(
 
   let skillDirRealpath: string;
   try {
-    skillDirRealpath = realpathSync(skillDirAbsPath);
+    skillDirRealpath = nativeRealpathSync(skillDirAbsPath);
     assertResolvedPathContained(
       projectRealpath,
       skillDirRealpath,
