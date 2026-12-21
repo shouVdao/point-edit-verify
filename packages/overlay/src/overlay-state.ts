@@ -9,6 +9,7 @@ import type {
 } from "@pev/protocol";
 import type { PreviewSessionHandle } from "./approx-preview.js";
 import type { ConnectionState } from "./crash-rescue.js";
+import type { ExternalSessionObservationRejection } from "./external-session-observer.js";
 import type { InspectedElementResult } from "./inspector.js";
 
 export const CHECKS_PASSED_HONESTY_NOTICE =
@@ -152,6 +153,7 @@ export class OverlayState {
   activeChangeId: string | null = null;
   verification: VerificationEvidence | null = null;
   externalDeliveryFailures: ObservationDeliveryFailure[] = [];
+  externalObservationRejections: ExternalSessionObservationRejection[] = [];
   journalEntries: TransactionJournalEntry[] = [];
   editError: OverlayEditError | null = null;
   undoAlert: OverlayUndoAlert | null = null;

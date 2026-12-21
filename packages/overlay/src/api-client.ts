@@ -461,11 +461,36 @@ export class PevApiClient {
         observation,
       }
     );
-    return this.#assertOkResponse<VerifyObservationResponse>(
+    const payload = this.#assertOkResponse<VerifyObservationResponse>(
       response,
       data,
       "Report runtime observation"
     );
+    if (
+      !isRecord(payload) ||
+      payload.ok !== true ||
+      !isRecord(payload.evidence)
+    ) {
+      const message =
+        isRecord(payload) && typeof payload.message === "string"
+          ? payload.message
+          : isRecord(payload) && typeof payload.error === "string"
+            ? payload.error
+            : `Report runtime observation returned malformed payload (HTTP ${response.status})`;
+      throw new PevApiError(response.status, message, data);
+    }
+    const accepted = payload.accepted !== false;
+    const rejectionReason =
+      typeof payload.rejectionReason === "string" &&
+      payload.rejectionReason.trim().length > 0
+        ? payload.rejectionReason.trim()
+        : undefined;
+    return {
+      ok: true,
+      accepted,
+      ...(rejectionReason !== undefined ? { rejectionReason } : {}),
+      evidence: payload.evidence as unknown as VerificationEvidence,
+    };
   }
 
   async getVerification(changeId: string): Promise<VerifyStatusResponse> {

@@ -14,6 +14,7 @@ import type {
   FrontendFileStateIssue,
   IngestedExternalEvidence,
   ObservationDeliveryFailure,
+  ObservationRejectionRecord,
   ObservationSequence,
   PendingExternalVerificationSession,
   RuntimeBaseline,
@@ -92,6 +93,8 @@ export interface VerificationSessionRecord {
   unprovenObservedFiles?: string[];
   /** Active unrecovered permanent browser observation delivery failure reported by bound tab (v0.3 S5). */
   deliveryFailure?: ObservationDeliveryFailure;
+  /** Latest non-accepted observation rejection recorded on this session, cleared on newer accepted observation (v0.3 P1-B). */
+  lastObservationRejection?: ObservationRejectionRecord;
   /** Historical + active ingested external evidence synced with ChangeVerifier. */
   externalEvidence: IngestedExternalEvidence[];
   invariants: VerifiableInvariantRef[];
@@ -707,6 +710,19 @@ export class VerificationSessionStore {
     const record = this.getOrCreateFastPath(changeId);
     const prev = record.observation;
 
+    const rejectObservation = (
+      reason: NonNullable<TrySetObservationResult["reason"]>
+    ): TrySetObservationResult => {
+      record.lastObservationRejection = {
+        reason,
+        rejectedAt: this.now(),
+        ...(observation.sequence
+          ? { sequence: { ...observation.sequence } }
+          : {}),
+      };
+      return { record, accepted: false, reason };
+    };
+
     if (prev) {
       // S3/S4: Do not let a mismatched observation for an unrelated file overwrite
       // an already-recorded matched/failed/inconclusive observation on an external session.
@@ -717,11 +733,7 @@ export class VerificationSessionStore {
           incomingRaw.fileAttribution === "mismatched" &&
           prevRaw.fileAttribution !== "mismatched"
         ) {
-          return {
-            record,
-            accepted: false,
-            reason: "unrelated_file_ignored",
-          };
+          return rejectObservation("unrelated_file_ignored");
         }
       }
 
@@ -732,38 +744,30 @@ export class VerificationSessionStore {
           prev.sequence
         );
         if (cmp < 0) {
-          return { record, accepted: false, reason: "stale_sequence" };
+          return rejectObservation("stale_sequence");
         }
         if (cmp === 0) {
-          return { record, accepted: false, reason: "duplicate_sequence" };
+          return rejectObservation("duplicate_sequence");
         }
       } else if (prev.sequence && !observation.sequence) {
         // Once a session has accepted a sequenced observation, an unsequenced legacy
         // payload can NEVER overwrite sequenced evidence or erase the sequence watermark.
         if (observation.pageGeneration < prev.sequence.documentGeneration) {
-          return { record, accepted: false, reason: "stale_generation" };
+          return rejectObservation("stale_generation");
         }
-        return {
-          record,
-          accepted: false,
-          reason: "legacy_cannot_override_sequenced",
-        };
+        return rejectObservation("legacy_cannot_override_sequenced");
       } else if (!prev.sequence && observation.sequence) {
         if (observation.sequence.documentGeneration < prev.pageGeneration) {
-          return { record, accepted: false, reason: "stale_generation" };
+          return rejectObservation("stale_generation");
         }
       } else {
         // Both legacy (unsequenced) observations
         if (observation.pageGeneration < prev.pageGeneration) {
-          return { record, accepted: false, reason: "stale_generation" };
+          return rejectObservation("stale_generation");
         }
         if (observation.pageGeneration === prev.pageGeneration) {
           if (observation.documentId !== prev.documentId) {
-            return {
-              record,
-              accepted: false,
-              reason: "legacy_document_mismatch",
-            };
+            return rejectObservation("legacy_document_mismatch");
           }
           const prevRaw = this.evaluateRawObservation(record, prev);
           const incomingRaw = this.evaluateRawObservation(record, observation);
@@ -771,11 +775,7 @@ export class VerificationSessionStore {
             prevRaw.status === "regression_detected" &&
             incomingRaw.status !== "regression_detected"
           ) {
-            return {
-              record,
-              accepted: false,
-              reason: "legacy_conflict_with_failure",
-            };
+            return rejectObservation("legacy_conflict_with_failure");
           }
           if (
             prevRaw.status === "regression_detected" &&
@@ -784,17 +784,14 @@ export class VerificationSessionStore {
             const prevTs = parseIsoMsSafe(prev.observedAt);
             const incomingTs = parseIsoMsSafe(observation.observedAt);
             if (prevTs !== null && incomingTs !== null && incomingTs < prevTs) {
-              return {
-                record,
-                accepted: false,
-                reason: "legacy_stale_timestamp",
-              };
+              return rejectObservation("legacy_stale_timestamp");
             }
           }
         }
       }
     }
 
+    delete record.lastObservationRejection;
     record.observation = structuredClone(observation);
     record.updatedAtMs = this.nowMs();
     return { record, accepted: true };
@@ -1336,6 +1333,17 @@ export class VerificationSessionStore {
       now: this.now,
     });
 
+    const lastObservationRejection: ObservationRejectionRecord | undefined =
+      record?.lastObservationRejection
+        ? {
+            reason: record.lastObservationRejection.reason,
+            rejectedAt: record.lastObservationRejection.rejectedAt,
+            ...(record.lastObservationRejection.sequence
+              ? { sequence: { ...record.lastObservationRejection.sequence } }
+              : {}),
+          }
+        : undefined;
+
     if (
       record &&
       record.origin === "external_agent" &&
@@ -1357,6 +1365,16 @@ export class VerificationSessionStore {
       return {
         ...evidence,
         browserBaseline,
+        ...(lastObservationRejection !== undefined
+          ? { lastObservationRejection }
+          : {}),
+      };
+    }
+
+    if (lastObservationRejection !== undefined) {
+      return {
+        ...evidence,
+        lastObservationRejection,
       };
     }
 

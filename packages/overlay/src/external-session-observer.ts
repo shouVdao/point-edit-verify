@@ -7,6 +7,7 @@ import type {
   PendingExternalVerificationSession,
   RuntimeEvent,
   RuntimeObservation,
+  VerificationEvidence,
 } from "@pev/protocol";
 import { PevApiError, type PevApiClient } from "./api-client.js";
 import {
@@ -68,11 +69,29 @@ export interface ExternalSessionDeliveryFailure
   readonly failedAt: string;
 }
 
+export type ObservationRejectionCategory =
+  | "stale_or_duplicate"
+  | "version_mismatch"
+  | "other";
+
+export interface ExternalSessionObservationRejection {
+  readonly verificationId: string;
+  readonly category: ObservationRejectionCategory;
+  readonly reason: string;
+  readonly sequence: ObservationSequence;
+  readonly rejectedAt: string;
+  readonly evidenceStatus?: VerificationEvidence["status"];
+}
+
 export interface ExternalSessionDeliveryState {
   readonly verificationId: string;
   readonly pendingCount: number;
   readonly lastConfirmedSequence?: ObservationSequence;
   readonly permanentFailure?: ExternalSessionDeliveryFailure;
+  readonly lastRejection?: ExternalSessionObservationRejection;
+  readonly lastServerEvidence?: VerificationEvidence;
+  readonly terminated?: boolean;
+  readonly terminalReason?: string;
 }
 
 interface TrackedExternalSession {
@@ -108,11 +127,15 @@ interface TrackedExternalSession {
   /** Normalized specific files covered by the observation that triggered `deliveryQueue.permanentFailure`. */
   permanentFailureFiles?: string[];
   permanentFailureReported: boolean;
+  lastRejection?: ExternalSessionObservationRejection;
+  lastServerEvidence?: VerificationEvidence;
+  terminalReason?: string;
 }
 
 export interface ExternalSessionDeliveryStateChange {
   hasUnreportedFailure: boolean;
   activeFailures: ObservationDeliveryFailure[];
+  activeRejections: ExternalSessionObservationRejection[];
 }
 
 export interface ExternalSessionObserverDeps {
@@ -154,6 +177,46 @@ function cloneDeliveryFailure(
     reason: failure.reason,
     failedAt: failure.failedAt,
   };
+}
+
+function cloneObservationRejection(
+  rejection: ExternalSessionObservationRejection
+): ExternalSessionObservationRejection {
+  return {
+    verificationId: rejection.verificationId,
+    category: rejection.category,
+    reason: rejection.reason,
+    sequence: { ...rejection.sequence },
+    rejectedAt: rejection.rejectedAt,
+    ...(rejection.evidenceStatus !== undefined
+      ? { evidenceStatus: rejection.evidenceStatus }
+      : {}),
+  };
+}
+
+function classifyObservationRejection(
+  reason: string
+): ObservationRejectionCategory {
+  const lower = reason.toLowerCase();
+  if (
+    lower === "version_mismatch" ||
+    lower === "stale_file_hash" ||
+    lower === "missing_version_binding" ||
+    lower === "file_hash_mismatch" ||
+    /version|hash|binding|drift|superseded/.test(lower)
+  ) {
+    return "version_mismatch";
+  }
+  if (
+    lower === "stale_sequence" ||
+    lower === "duplicate_sequence" ||
+    lower === "stale_generation" ||
+    lower === "unrelated_file_ignored" ||
+    lower.startsWith("legacy_")
+  ) {
+    return "stale_or_duplicate";
+  }
+  return "other";
 }
 
 function isSameDeliveryFailure(
@@ -392,6 +455,16 @@ export class ExternalSessionObserver {
     return out;
   }
 
+  getActiveObservationRejections(): ExternalSessionObservationRejection[] {
+    const out: ExternalSessionObservationRejection[] = [];
+    for (const entry of this.#sessions.values()) {
+      if (entry.lastRejection) {
+        out.push(cloneObservationRejection(entry.lastRejection));
+      }
+    }
+    return out;
+  }
+
   getUnreportedDeliveryFailures(): ObservationDeliveryFailure[] {
     const out: ObservationDeliveryFailure[] = [];
     for (const entry of this.#sessions.values()) {
@@ -440,6 +513,16 @@ export class ExternalSessionObserver {
               deliveryQueue.permanentFailure
             ),
           }
+        : {}),
+      ...(entry.lastRejection
+        ? { lastRejection: cloneObservationRejection(entry.lastRejection) }
+        : {}),
+      ...(entry.lastServerEvidence
+        ? { lastServerEvidence: structuredClone(entry.lastServerEvidence) }
+        : {}),
+      ...(entry.rejected ? { terminated: true } : {}),
+      ...(entry.terminalReason !== undefined
+        ? { terminalReason: entry.terminalReason }
         : {}),
     };
   }
@@ -526,12 +609,12 @@ export class ExternalSessionObserver {
       tasks.push(this.#reconcileSession(entry));
     }
 
-    let removedAnyFailure = false;
+    let removedAnyState = false;
     for (const existingId of Array.from(this.#sessions.keys())) {
       if (!activeIds.has(existingId)) {
         const removed = this.#sessions.get(existingId);
-        if (removed?.deliveryQueue.permanentFailure) {
-          removedAnyFailure = true;
+        if (removed?.deliveryQueue.permanentFailure || removed?.lastRejection) {
+          removedAnyState = true;
         }
         this.#sessions.delete(existingId);
         this.#pendingErrorFlushIds.delete(existingId);
@@ -541,7 +624,7 @@ export class ExternalSessionObserver {
       }
     }
 
-    if (removedAnyFailure) {
+    if (removedAnyState) {
       this.#notifyDeliveryStateChange();
     }
 
@@ -1073,10 +1156,12 @@ export class ExternalSessionObserver {
       return;
     }
     const activeFailures = this.getActiveDeliveryFailures();
+    const activeRejections = this.getActiveObservationRejections();
     const hasUnreportedFailure = this.getUnreportedDeliveryFailures().length > 0;
     this.#onDeliveryStateChange({
       hasUnreportedFailure,
       activeFailures,
+      activeRejections,
     });
   }
 
@@ -1279,6 +1364,7 @@ export class ExternalSessionObserver {
         }
 
         if (result.status === "accepted") {
+          entry.lastServerEvidence = structuredClone(result.evidence);
           if (
             !entry.deliveryQueue.lastConfirmedSequence ||
             compareObservationSequence(
@@ -1290,6 +1376,17 @@ export class ExternalSessionObserver {
           }
           if (current.marksReloadReplayed) {
             this.#reloadedSessionIds.add(entry.verificationId);
+          }
+          let stateChanged = false;
+          if (
+            entry.lastRejection &&
+            compareObservationSequence(
+              current.sequence,
+              entry.lastRejection.sequence
+            ) > 0
+          ) {
+            delete entry.lastRejection;
+            stateChanged = true;
           }
           if (
             entry.deliveryQueue.permanentFailure &&
@@ -1304,12 +1401,45 @@ export class ExternalSessionObserver {
             delete entry.deliveryQueue.permanentFailure;
             delete entry.permanentFailureFiles;
             entry.permanentFailureReported = false;
+            stateChanged = true;
+          }
+          if (stateChanged) {
             this.#notifyDeliveryStateChange();
           }
           continue;
         }
+        if (
+          result.status === "rejected_stale_or_duplicate" ||
+          result.status === "rejected_version_mismatch" ||
+          result.status === "rejected_other"
+        ) {
+          // Business-level rejection (HTTP 200 accepted: false):
+          // NEVER advance lastConfirmedSequence, NEVER clear prior permanentFailure,
+          // retain authoritative server evidence + rejection metadata, and end this delivery.
+          if (current.marksReloadReplayed) {
+            this.#enqueuedReloadSessionIds.delete(entry.verificationId);
+          }
+          entry.lastServerEvidence = structuredClone(result.evidence);
+          entry.lastRejection = {
+            verificationId: entry.verificationId,
+            category:
+              result.status === "rejected_version_mismatch"
+                ? "version_mismatch"
+                : result.status === "rejected_stale_or_duplicate"
+                  ? "stale_or_duplicate"
+                  : "other",
+            reason: result.reason,
+            sequence: { ...current.sequence },
+            rejectedAt: new Date().toISOString(),
+            evidenceStatus: result.evidence.status,
+          };
+          this.#notifyDeliveryStateChange();
+          continue;
+        }
         if (result.status === "rejected_terminal") {
+          entry.terminalReason = result.reason;
           entry.deliveryQueue.pending.length = 0;
+          this.#notifyDeliveryStateChange();
           break;
         }
 
@@ -1395,6 +1525,7 @@ export class ExternalSessionObserver {
       } catch (error: unknown) {
         if (error instanceof PevApiError && error.status === 409) {
           entry.rejected = true;
+          entry.terminalReason = error.message;
           this.#runtimeObserver.untrackExternalSession(entry.verificationId);
         }
         return false;
@@ -1415,21 +1546,60 @@ export class ExternalSessionObserver {
     entry: TrackedExternalSession,
     observation: RuntimeObservation
   ): Promise<
-    | { status: "accepted" }
+    | { status: "accepted"; evidence: VerificationEvidence }
+    | {
+        status: "rejected_stale_or_duplicate";
+        reason: string;
+        evidence: VerificationEvidence;
+      }
+    | {
+        status: "rejected_version_mismatch";
+        reason: string;
+        evidence: VerificationEvidence;
+      }
+    | {
+        status: "rejected_other";
+        reason: string;
+        evidence: VerificationEvidence;
+      }
     | { status: "rejected_terminal"; reason: string }
     | { status: "transient_error"; reason: string }
   > {
     try {
-      await this.#apiClient.reportObservation(
+      const response = await this.#apiClient.reportObservation(
         entry.verificationId,
         observation
       );
-      return { status: "accepted" };
+      if (response.accepted === false) {
+        const reason = response.rejectionReason ?? "observation_rejected";
+        const category = classifyObservationRejection(reason);
+        if (category === "version_mismatch") {
+          return {
+            status: "rejected_version_mismatch",
+            reason,
+            evidence: response.evidence,
+          };
+        }
+        if (category === "stale_or_duplicate") {
+          return {
+            status: "rejected_stale_or_duplicate",
+            reason,
+            evidence: response.evidence,
+          };
+        }
+        return {
+          status: "rejected_other",
+          reason,
+          evidence: response.evidence,
+        };
+      }
+      return { status: "accepted", evidence: response.evidence };
     } catch (error: unknown) {
       const reason =
         error instanceof Error ? error.message : String(error ?? "Transport error");
       if (error instanceof PevApiError && error.status === 409) {
         entry.rejected = true;
+        entry.terminalReason = reason;
         this.#runtimeObserver.untrackExternalSession(entry.verificationId);
         return { status: "rejected_terminal", reason };
       }

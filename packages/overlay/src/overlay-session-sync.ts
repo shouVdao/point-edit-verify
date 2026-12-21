@@ -8,6 +8,7 @@ import type { PevApiClient } from "./api-client.js";
 import type { ConnectionState, CrashRescueBar } from "./crash-rescue.js";
 import {
   ExternalSessionObserver,
+  type ExternalSessionObservationRejection,
   type ExternalSessionObserverDeps,
 } from "./external-session-observer.js";
 import {
@@ -32,6 +33,32 @@ function sameDeliveryFailureList(
       left.attempts !== right.attempts ||
       left.failedAt !== right.failedAt ||
       left.reason !== right.reason ||
+      left.sequence.documentGeneration !== right.sequence.documentGeneration ||
+      left.sequence.updateRound !== right.sequence.updateRound ||
+      left.sequence.eventSeq !== right.sequence.eventSeq
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameObservationRejectionList(
+  a: readonly ExternalSessionObservationRejection[],
+  b: readonly ExternalSessionObservationRejection[]
+): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i]!;
+    const right = b[i]!;
+    if (
+      left.verificationId !== right.verificationId ||
+      left.category !== right.category ||
+      left.reason !== right.reason ||
+      left.rejectedAt !== right.rejectedAt ||
+      left.evidenceStatus !== right.evidenceStatus ||
       left.sequence.documentGeneration !== right.sequence.documentGeneration ||
       left.sequence.updateRound !== right.sequence.updateRound ||
       left.sequence.eventSeq !== right.sequence.eventSeq
@@ -93,8 +120,13 @@ export class OverlaySessionSync {
       apiClient: deps.apiClient,
       runtimeObserver: deps.runtimeObserver,
       ...(deps.externalObserverOptions ?? {}),
-      onDeliveryStateChange: ({ hasUnreportedFailure, activeFailures }) => {
+      onDeliveryStateChange: ({
+        hasUnreportedFailure,
+        activeFailures,
+        activeRejections,
+      }) => {
         this.#state.externalDeliveryFailures = activeFailures;
+        this.#state.externalObservationRejections = activeRejections;
         this.#renderDrawer();
         if (hasUnreportedFailure && this.#apiClient.isBootstrapped) {
           void this.#sendHeartbeat({ followUpIfInFlight: true }).catch(() => {
@@ -195,13 +227,20 @@ export class OverlaySessionSync {
         response.pendingExternalSessions
       );
       const latestFailures = this.#externalObserver.getActiveDeliveryFailures();
+      const latestRejections =
+        this.#externalObserver.getActiveObservationRejections();
       if (
         !sameDeliveryFailureList(
           this.#state.externalDeliveryFailures,
           latestFailures
+        ) ||
+        !sameObservationRejectionList(
+          this.#state.externalObservationRejections,
+          latestRejections
         )
       ) {
         this.#state.externalDeliveryFailures = latestFailures;
+        this.#state.externalObservationRejections = latestRejections;
         this.#renderDrawer();
       }
     };

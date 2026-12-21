@@ -3,6 +3,7 @@
  * from the shared overlay state; mutations go through the injected actions.
  */
 import type { ObservationDeliveryFailure } from "@pev/protocol";
+import type { ExternalSessionObservationRejection } from "./external-session-observer.js";
 import {
   CHECKS_PASSED_HONESTY_NOTICE,
   HANDOFF_AGENT_MESSAGE,
@@ -82,6 +83,39 @@ function renderDeliveryFailureAlert(
     const id = failure.verificationId ?? "unknown";
     const seq = `(${failure.sequence.documentGeneration},${failure.sequence.updateRound},${failure.sequence.eventSeq})`;
     item.textContent = `${id} • ${failure.kind} • seq=${seq} • attempts=${failure.attempts} — ${failure.reason}`;
+    alert.appendChild(item);
+  }
+
+  return alert;
+}
+
+function renderObservationRejectionAlert(
+  doc: Document,
+  rejections: readonly ExternalSessionObservationRejection[]
+): HTMLElement {
+  const alert = doc.createElement("div");
+  alert.className = "alert";
+  alert.dataset.kind = "warning";
+  alert.dataset.pevAlert = "observation-rejected";
+
+  const heading = doc.createElement("div");
+  heading.style.fontWeight = "700";
+  heading.textContent =
+    rejections.length === 1
+      ? "Runtime observation not accepted by Daemon"
+      : `Runtime observations not accepted by Daemon (${rejections.length})`;
+  alert.appendChild(heading);
+
+  for (const rejection of rejections) {
+    const item = doc.createElement("div");
+    item.className = "mono";
+    item.style.marginTop = "4px";
+    item.style.color = "#fde68a";
+    const seq = `(${rejection.sequence.documentGeneration},${rejection.sequence.updateRound},${rejection.sequence.eventSeq})`;
+    const statusSuffix = rejection.evidenceStatus
+      ? ` • server=${rejection.evidenceStatus}`
+      : "";
+    item.textContent = `${rejection.verificationId} • ${rejection.category} • reason=${rejection.reason} • seq=${seq}${statusSuffix}`;
     alert.appendChild(item);
   }
 
@@ -389,6 +423,35 @@ export function renderVerificationSection(ctx: OverlayDrawerContext): HTMLElemen
   const deliveryFailures = collectVerificationDeliveryFailures(ctx);
   if (deliveryFailures.length > 0) {
     card.appendChild(renderDeliveryFailureAlert(ctx.doc, deliveryFailures));
+  }
+
+  const rejections: ExternalSessionObservationRejection[] = [
+    ...ctx.state.externalObservationRejections,
+  ];
+  if (
+    ctx.state.verification?.lastObservationRejection &&
+    !rejections.some(
+      (item) =>
+        item.verificationId === ctx.state.verification?.changeId &&
+        item.reason === ctx.state.verification?.lastObservationRejection?.reason
+    )
+  ) {
+    const rec = ctx.state.verification.lastObservationRejection;
+    rejections.push({
+      verificationId: ctx.state.verification.changeId,
+      category: "other",
+      reason: rec.reason,
+      sequence: rec.sequence ?? {
+        documentGeneration: 0,
+        updateRound: 0,
+        eventSeq: 0,
+      },
+      rejectedAt: rec.rejectedAt,
+      evidenceStatus: ctx.state.verification.status,
+    });
+  }
+  if (rejections.length > 0) {
+    card.appendChild(renderObservationRejectionAlert(ctx.doc, rejections));
   }
 
   if (!ctx.state.verification) {

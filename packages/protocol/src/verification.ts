@@ -162,6 +162,17 @@ export interface ObservationDeliveryFailure {
 }
 
 /**
+ * Structured metadata for a business-level non-accepted observation response
+ * (HTTP 200 `accepted: false`, e.g. `stale_sequence`, `duplicate_sequence`,
+ * `version_mismatch`, or `legacy_cannot_override_sequenced`) (v0.3 P1-B).
+ */
+export interface ObservationRejectionRecord {
+  reason: string;
+  rejectedAt: string;
+  sequence?: ObservationSequence;
+}
+
+/**
  * Explicit ownership classification for Vite compile errors (v0.3 S4):
  * - `attributed_regression`: compile error source matched this change's expectedFiles
  * - `unrelated_file`: compile error explicitly originated in an unrelated file
@@ -536,4 +547,6 @@ export interface VerificationEvidence {
   frontendFileStateIssues?: FrontendFileStateIssue[];
   /** Permanent browser observation delivery failure reported by Overlay when unrecovered (v0.3 S5). */
   deliveryFailure?: ObservationDeliveryFailure;
+  /** Latest business-rejected observation record (HTTP 200 `accepted: false`), cleared upon a newer accepted observation (v0.3 P1-B). */
+  lastObservationRejection?: ObservationRejectionRecord;
 }
