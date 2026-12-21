@@ -667,6 +667,86 @@ describe("pevVitePlugin file-version emission (S2)", () => {
     expect(wsSend).not.toHaveBeenCalled();
   });
 
+  it("handles aliased/canonical projectRoot paths (e.g. Windows 8.3 RUNNER~1 or macOS /var->/private/var) in handleHotUpdate and transform while still rejecting out-of-root paths", async () => {
+    const container = await fs.mkdtemp(
+      path.join(os.tmpdir(), "pev-vite-alias-root-")
+    );
+    cleanupTasks.push(() =>
+      fs.rm(container, { recursive: true, force: true })
+    );
+
+    const realRoot = path.join(container, "real-project");
+    const aliasRoot = path.join(container, "alias-project");
+    await fs.mkdir(path.join(realRoot, "src"), { recursive: true });
+    await fs.writeFile(
+      path.join(realRoot, "src", "Label.ts"),
+      'export const label = "v2";\n',
+      "utf8"
+    );
+    await fs.symlink(
+      realRoot,
+      aliasRoot,
+      process.platform === "win32" ? "junction" : "dir"
+    );
+
+    const plugin = pevVitePlugin();
+    const wsSend = vi.fn();
+    const mockServer = {
+      ws: { send: wsSend },
+      httpServer: new EventEmitter(),
+      middlewares: { use: vi.fn() },
+    } as unknown as ViteDevServer;
+
+    // Vite resolves config.root to canonical realRoot, while caller passes aliasRoot paths
+    getHookFn(plugin.configResolved).call(
+      {} as never,
+      { root: realRoot, command: "serve" } as never
+    );
+    getHookFn(plugin.configureServer).call({} as never, mockServer);
+
+    const handleHotUpdate = getHookFn(plugin.handleHotUpdate);
+    const transform = getHookFn(plugin.transform);
+
+    const hotContent = 'export const label = "v2";\n';
+    await handleHotUpdate.call({} as never, {
+      file: path.join(aliasRoot, "src", "Label.ts"),
+      timestamp: 1700000900000,
+      modules: [],
+      read: async () => hotContent,
+      server: mockServer,
+    } as unknown as HmrContext);
+
+    expect(wsSend).toHaveBeenCalledWith({
+      type: "custom",
+      event: HMR_FILE_VERSIONS_EVENT,
+      data: {
+        files: { "src/Label.ts": sha256Hex(hotContent) },
+        timestamp: 1700000900000,
+      },
+    });
+
+    // Transform an unsaved Vue SFC path under aliasRoot (parent `src/` exists, Card.vue does not)
+    const vueSource = `<template><section><p>Aliased</p></section></template>`;
+    const transformed = await transform.call(
+      {} as never,
+      vueSource,
+      path.join(aliasRoot, "src", "Card.vue")
+    );
+    expect(transformed).not.toBeNull();
+    expect((transformed as { code: string }).code).toContain(PEV_LOC_ATTR);
+
+    // Out-of-root file via aliasRoot/.. MUST still be rejected
+    wsSend.mockClear();
+    expect(
+      await transform.call(
+        {} as never,
+        vueSource,
+        path.join(aliasRoot, "..", "outside.vue")
+      )
+    ).toBeNull();
+    expect(wsSend).not.toHaveBeenCalled();
+  });
+
   it("broadcasts exact raw-file SHA-256 through real Vite 8 dev server transform + handleHotUpdate", async () => {
     const appSource = `import { label } from "./label.ts";
 export function App() {

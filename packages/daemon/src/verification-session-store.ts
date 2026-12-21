@@ -376,7 +376,10 @@ export class VerificationSessionStore {
     this.projectRoot = path.resolve(options.projectRoot);
     let canonicalRoot = this.projectRoot;
     try {
-      canonicalRoot = realpathSync(this.projectRoot);
+      canonicalRoot =
+        typeof realpathSync.native === "function"
+          ? realpathSync.native(this.projectRoot)
+          : realpathSync(this.projectRoot);
     } catch {
       canonicalRoot = this.projectRoot;
     }
@@ -670,16 +673,33 @@ export class VerificationSessionStore {
   ): RuntimeObservation {
     const logicalRoot = normalizeWorktreeRoot(this.projectRoot);
     const canonicalRoot = normalizeWorktreeRoot(this.canonicalProjectRoot);
-    if (logicalRoot === canonicalRoot || !canonicalRoot.startsWith("/")) {
+    if (logicalRoot === canonicalRoot) {
       return observation;
     }
+    const isWindowsDrive = /^[a-z]:\//.test(canonicalRoot);
+    const canonicalPrefix = `${canonicalRoot}/`;
+    const fsCanonicalPrefix = isWindowsDrive
+      ? `/@fs/${canonicalRoot}/`
+      : `/@fs${canonicalRoot}/`;
+    const fsLogicalPrefix = isWindowsDrive
+      ? `/@fs/${logicalRoot}`
+      : `/@fs${logicalRoot}`;
     const rewritePath = (raw: string): string => {
-      const normalized = raw.replaceAll("\\", "/");
-      if (normalized.startsWith(`${canonicalRoot}/`)) {
+      const normalized = raw
+        .replaceAll("\\", "/")
+        .replace(/^([A-Za-z]):\//, (_m, d: string) => `${d.toLowerCase()}:/`);
+      const cmpSource = isWindowsDrive ? normalized.toLowerCase() : normalized;
+      const cmpPrefix = isWindowsDrive
+        ? canonicalPrefix.toLowerCase()
+        : canonicalPrefix;
+      const cmpFsPrefix = isWindowsDrive
+        ? fsCanonicalPrefix.toLowerCase()
+        : fsCanonicalPrefix;
+      if (cmpSource.startsWith(cmpPrefix)) {
         return `${logicalRoot}${normalized.slice(canonicalRoot.length)}`;
       }
-      if (normalized.startsWith(`/@fs${canonicalRoot}/`)) {
-        return `/@fs${logicalRoot}${normalized.slice(`/@fs${canonicalRoot}`.length)}`;
+      if (cmpSource.startsWith(cmpFsPrefix)) {
+        return `${fsLogicalPrefix}${normalized.slice(fsCanonicalPrefix.length - 1)}`;
       }
       return raw;
     };

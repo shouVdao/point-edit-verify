@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import type {
   HmrContext,
@@ -38,6 +39,43 @@ export interface PevVitePluginOptions {
 
 function sha256Utf8(content: string): string {
   return createHash("sha256").update(content, "utf8").digest("hex");
+}
+
+function tryNativeRealpath(targetPath: string): string | null {
+  try {
+    return typeof realpathSync.native === "function"
+      ? realpathSync.native(targetPath)
+      : realpathSync(targetPath);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves OS path aliases (Windows 8.3 short names like `RUNNER~1` -> `runneradmin`,
+ * macOS `/var` -> `/private/var`, or symlinked workspace roots) via native realpath,
+ * walking up to the deepest existing ancestor when the leaf file is virtual/unsaved.
+ */
+function resolveCanonicalPathPreservingMissingTail(absPath: string): string {
+  const resolved = path.resolve(absPath);
+  const direct = tryNativeRealpath(resolved);
+  if (direct !== null) {
+    return direct;
+  }
+  const missingTail: string[] = [];
+  let cursor = resolved;
+  while (true) {
+    const parent = path.dirname(cursor);
+    if (parent === cursor) {
+      return resolved;
+    }
+    missingTail.push(path.basename(cursor));
+    cursor = parent;
+    const canonicalParent = tryNativeRealpath(cursor);
+    if (canonicalParent !== null) {
+      return path.join(canonicalParent, ...missingTail.reverse());
+    }
+  }
 }
 
 function extractQueryTimestamp(query: string): number | undefined {
@@ -111,9 +149,27 @@ export function pevVitePlugin(
       : undefined;
 
   let projectRoot = process.cwd();
+  let canonicalProjectRoot =
+    resolveCanonicalPathPreservingMissingTail(projectRoot);
   let isServeCommand = true;
   let devServer: ViteDevServer | null = null;
   const servedFileHashes = new Map<string, string>();
+
+  const containProjectFilePath = (targetPath: string): string | null => {
+    try {
+      return normalizeAndContainPath(projectRoot, targetPath);
+    } catch {
+      // Fall back to canonical realpath containment for OS path aliases
+      // (e.g. Windows 8.3 short paths `RUNNER~1` or macOS `/var` -> `/private/var`).
+      try {
+        const canonicalTarget =
+          resolveCanonicalPathPreservingMissingTail(targetPath);
+        return normalizeAndContainPath(canonicalProjectRoot, canonicalTarget);
+      } catch {
+        return null;
+      }
+    }
+  };
 
   const emitHmrFileVersion = (
     relPath: string,
@@ -182,6 +238,8 @@ export function pevVitePlugin(
 
     configResolved(config: ResolvedConfig) {
       projectRoot = path.resolve(config.root);
+      canonicalProjectRoot =
+        resolveCanonicalPathPreservingMissingTail(projectRoot);
       isServeCommand = config.command === "serve";
     },
 
@@ -217,10 +275,8 @@ export function pevVitePlugin(
         return undefined;
       }
 
-      let relativePath: string;
-      try {
-        relativePath = normalizeAndContainPath(projectRoot, ctx.file);
-      } catch {
+      const relativePath = containProjectFilePath(ctx.file);
+      if (relativePath === null) {
         // Skip files located outside Vite's resolved project root.
         return undefined;
       }
@@ -319,10 +375,8 @@ export function pevVitePlugin(
         return null;
       }
 
-      let relativePath: string;
-      try {
-        relativePath = normalizeAndContainPath(projectRoot, filePath);
-      } catch {
+      const relativePath = containProjectFilePath(filePath);
+      if (relativePath === null) {
         // Skip files located outside Vite's resolved project root.
         return null;
       }
